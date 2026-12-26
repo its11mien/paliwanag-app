@@ -3,11 +3,13 @@
 import { useId } from "react";
 import type { InputHTMLAttributes, ReactNode } from "react";
 import type { ComponentSize } from "@/shared/types/ui.types";
-import { cn } from "@/shared/utils/cn";
+import { cn } from "@/shared/utils/cn.utils";
 import { INPUT_STYLES } from "./input.styles";
 
-export interface InputProps
-  extends Omit<InputHTMLAttributes<HTMLInputElement>, "size"> {
+export interface InputProps extends Omit<
+  InputHTMLAttributes<HTMLInputElement>,
+  "size"
+> {
   label?: string;
   hint?: string;
   error?: string;

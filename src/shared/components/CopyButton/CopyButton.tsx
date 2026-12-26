@@ -5,11 +5,13 @@ import { Button } from "@/shared/components/Button/Button";
 import type { ButtonProps } from "@/shared/components/Button/Button";
 import { UI_CONSTANTS } from "@/shared/constants/ui.constants";
 import { useCopyToClipboard } from "@/shared/hooks/useCopyToClipboard";
-import { cn } from "@/shared/utils/cn";
+import { cn } from "@/shared/utils/cn.utils";
 import { COPY_BUTTON_STYLES } from "./copyButton.styles";
 
-export interface CopyButtonProps
-  extends Omit<ButtonProps, "children" | "onClick" | "leftIcon"> {
+export interface CopyButtonProps extends Omit<
+  ButtonProps,
+  "children" | "onClick" | "leftIcon"
+> {
   text: string;
   label?: string;
   copiedLabel?: string;

@@ -8,7 +8,7 @@ import {
 } from "react-icons/fi";
 import { UI_CONSTANTS } from "@/shared/constants/ui.constants";
 import type { StatusTone } from "@/shared/types/ui.types";
-import { cn } from "@/shared/utils/cn";
+import { cn } from "@/shared/utils/cn.utils";
 import { ALERT_STYLES } from "./alert.styles";
 
 const TONE_ICONS: Record<StatusTone, ReactNode> = {
