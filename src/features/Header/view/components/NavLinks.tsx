@@ -4,7 +4,6 @@ import type {
   HeaderSectionId,
 } from "@/features/Header/model/types/headerView.types";
 import { cn } from "@/shared/utils/cn.utils";
-import { HEADER_VIEW_STYLES } from "../headerView.styles";
 
 export interface NavLinksProps {
   items: readonly HeaderNavItem[];
@@ -24,7 +23,7 @@ export function NavLinks({
 }: NavLinksProps) {
   return (
     <nav aria-label={ariaLabel}>
-      <ul className={HEADER_VIEW_STYLES.NAV_LIST}>
+      <ul className="flex items-center gap-4 sm:gap-6">
         {items.map((item) => {
           const isActive = activeSection === item.id;
 
@@ -35,10 +34,10 @@ export function NavLinks({
                 aria-current={isActive ? "location" : undefined}
                 onClick={(event) => onNavClick(event, item)}
                 className={cn(
-                  HEADER_VIEW_STYLES.NAV_LINK_BASE,
+                  "rounded-md py-1 text-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background",
                   isActive
-                    ? HEADER_VIEW_STYLES.NAV_LINK_ACTIVE
-                    : HEADER_VIEW_STYLES.NAV_LINK_INACTIVE,
+                    ? "text-primary font-medium"
+                    : "text-tertiary hover:text-foreground dark:text-foreground/70 dark:hover:text-foreground",
                 )}
               >
                 {item.label}

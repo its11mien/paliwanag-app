@@ -1,6 +1,5 @@
 import Image from "next/image";
 import Link from "next/link";
-import { HEADER_VIEW_STYLES } from "../headerView.styles";
 
 export interface BrandLogoProps {
   href: string;
@@ -21,7 +20,7 @@ export function BrandLogo({
     <Link
       href={href}
       aria-label={ariaLabel}
-      className={HEADER_VIEW_STYLES.BRAND_LINK}
+      className="inline-flex items-center gap-0.5 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
     >
       <Image
         src={logoSrc}
@@ -30,9 +29,12 @@ export function BrandLogo({
         height={logoSize}
         aria-hidden="true"
         preload
-        className={HEADER_VIEW_STYLES.LOGO_IMAGE}
+        className="block shrink-0"
       />
-      <span aria-hidden="true" className={HEADER_VIEW_STYLES.WORDMARK}>
+      <span
+        aria-hidden="true"
+        className="-ml-1.5 -mt-0.5 text-xl font-semibold leading-none tracking-tight text-foreground lowercase"
+      >
         {wordmark}
       </span>
     </Link>

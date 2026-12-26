@@ -5,7 +5,6 @@ import { useActiveSection } from "@/features/Header/viewmodel/useActiveSection";
 import { ThemeToggle } from "@/shared/components/ThemeToggle/ThemeToggle";
 import { BrandLogo } from "./components/BrandLogo";
 import { NavLinks } from "./components/NavLinks";
-import { HEADER_VIEW_STYLES } from "./headerView.styles";
 
 export function HeaderView() {
   const { activeSection, handleNavClick } = useActiveSection(
@@ -13,8 +12,8 @@ export function HeaderView() {
   );
 
   return (
-    <header className={HEADER_VIEW_STYLES.HEADER}>
-      <div className={HEADER_VIEW_STYLES.CONTAINER}>
+    <header className="sticky top-0 z-50 w-full border-b border-tertiary/20 bg-background/85 backdrop-blur-md transition-colors dark:border-tertiary/25">
+      <div className="mx-auto flex h-16 max-w-[1400px] items-center justify-between gap-4 px-4 md:px-6 lg:px-8">
         <BrandLogo
           href={HEADER_CONSTANTS.BRAND.HREF}
           ariaLabel={HEADER_CONSTANTS.BRAND.ARIA_LABEL}
@@ -23,7 +22,7 @@ export function HeaderView() {
           wordmark={HEADER_CONSTANTS.BRAND.WORDMARK}
         />
 
-        <div className={HEADER_VIEW_STYLES.RIGHT_GROUP}>
+        <div className="flex items-center gap-4 sm:gap-6">
           <NavLinks
             items={HEADER_CONSTANTS.NAV_ITEMS}
             ariaLabel={HEADER_CONSTANTS.NAV_ARIA_LABEL}
