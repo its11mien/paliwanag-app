@@ -3,4 +3,5 @@ export const ROUTE_PATHS = {
   FILES: "/files",
   FILES_DEMO: "/files?mode=demo",
   KEY: "/key",
+  NOTES: "/notes",
 } as const;
