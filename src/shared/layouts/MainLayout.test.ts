@@ -11,7 +11,7 @@ describe("MainLayout", () => {
         MainLayout,
         {
           header: createElement("header", null, "Paliwanag"),
-          footer: createElement("p", null, "Built for static hosting"),
+          footer: createElement("footer", null, "Built for static hosting"),
         },
         createElement("h1", null, "Interview Notes"),
       ),
