@@ -18,7 +18,7 @@ export interface ModalProps {
   closeOnBackdropClick?: boolean;
   closeLabel?: string;
   className?: string;
-  children: ReactNode;
+  children?: ReactNode;
 }
 
 export function Modal({

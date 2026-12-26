@@ -8,7 +8,7 @@ export interface MainLayoutProps {
   footer?: ReactNode;
   skipLinkLabel?: string;
   className?: string;
-  children: ReactNode;
+  children?: ReactNode;
 }
 
 export function MainLayout({
