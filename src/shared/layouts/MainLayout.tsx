@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { UI_CONSTANTS } from "@/shared/constants/ui.constants";
-import { cn } from "@/shared/utils/cn";
+import { cn } from "@/shared/utils/cn.utils";
 import { MAIN_LAYOUT_STYLES } from "./mainLayout.styles";
 
 export interface MainLayoutProps {
@@ -27,11 +27,7 @@ export function MainLayout({
         {skipLinkLabel}
       </a>
 
-      {header && (
-        <header className={MAIN_LAYOUT_STYLES.HEADER}>
-          <div className={MAIN_LAYOUT_STYLES.HEADER_INNER}>{header}</div>
-        </header>
-      )}
+      {header}
 
       <main
         id={UI_CONSTANTS.SKIP_TO_CONTENT_ID}

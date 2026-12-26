@@ -1,5 +1,5 @@
 import type { HTMLAttributes, ReactNode } from "react";
-import { cn } from "@/shared/utils/cn";
+import { cn } from "@/shared/utils/cn.utils";
 import { CARD_STYLES } from "./card.styles";
 
 export interface CardProps extends HTMLAttributes<HTMLElement> {

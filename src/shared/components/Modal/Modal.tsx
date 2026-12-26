@@ -5,7 +5,7 @@ import type { MouseEvent, ReactNode } from "react";
 import { FiX } from "react-icons/fi";
 import { UI_CONSTANTS } from "@/shared/constants/ui.constants";
 import type { ComponentSize } from "@/shared/types/ui.types";
-import { cn } from "@/shared/utils/cn";
+import { cn } from "@/shared/utils/cn.utils";
 import { MODAL_STYLES } from "./modal.styles";
 
 export interface ModalProps {

@@ -10,7 +10,7 @@ describe("MainLayout", () => {
       createElement(
         MainLayout,
         {
-          header: createElement("nav", null, "Paliwanag"),
+          header: createElement("header", null, "Paliwanag"),
           footer: createElement("p", null, "Built for static hosting"),
         },
         createElement("h1", null, "Interview Notes"),

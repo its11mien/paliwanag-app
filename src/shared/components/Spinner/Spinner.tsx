@@ -1,6 +1,6 @@
 import { UI_CONSTANTS } from "@/shared/constants/ui.constants";
 import type { ComponentSize } from "@/shared/types/ui.types";
-import { cn } from "@/shared/utils/cn";
+import { cn } from "@/shared/utils/cn.utils";
 import { SPINNER_STYLES } from "./spinner.styles";
 
 export interface SpinnerProps {
@@ -20,7 +20,11 @@ export function Spinner({
     <span
       role="status"
       aria-label={label}
-      className={cn(SPINNER_STYLES.WRAPPER, SPINNER_STYLES.TONES[tone], className)}
+      className={cn(
+        SPINNER_STYLES.WRAPPER,
+        SPINNER_STYLES.TONES[tone],
+        className,
+      )}
     >
       <span
         aria-hidden="true"
