@@ -26,25 +26,37 @@ describe("ThemeToggle", () => {
     });
   });
 
-  it("toggles between light and dark modes with updated aria-label and aria-pressed", async () => {
+  it("starts in dark mode by default and toggles to light mode and back", async () => {
     const user = userEvent.setup();
 
     render(createElement(ThemeToggle));
 
     const toggleButton = screen.getByRole("button", {
-      name: UI_CONSTANTS.THEME_SWITCH_TO_DARK_LABEL,
+      name: UI_CONSTANTS.THEME_SWITCH_TO_LIGHT_LABEL,
     });
-    expect(toggleButton).toHaveAttribute("aria-pressed", "false");
+    expect(toggleButton).toHaveAttribute("aria-pressed", "true");
+    expect(
+      document.documentElement.classList.contains(THEME_CONSTANTS.DARK_CLASS_NAME),
+    ).toBe(true);
 
     await user.click(toggleButton);
+
+    const lightModeButton = screen.getByRole("button", {
+      name: UI_CONSTANTS.THEME_SWITCH_TO_DARK_LABEL,
+    });
+    expect(lightModeButton).toHaveAttribute("aria-pressed", "false");
+    expect(window.localStorage.getItem(THEME_CONSTANTS.STORAGE_KEY)).toBe("light");
+    expect(
+      document.documentElement.classList.contains(THEME_CONSTANTS.DARK_CLASS_NAME),
+    ).toBe(false);
+
+    await user.click(lightModeButton);
 
     expect(
       screen.getByRole("button", {
         name: UI_CONSTANTS.THEME_SWITCH_TO_LIGHT_LABEL,
       }),
     ).toHaveAttribute("aria-pressed", "true");
-    expect(
-      document.documentElement.classList.contains(THEME_CONSTANTS.DARK_CLASS_NAME),
-    ).toBe(true);
+    expect(window.localStorage.getItem(THEME_CONSTANTS.STORAGE_KEY)).toBe("dark");
   });
 });
