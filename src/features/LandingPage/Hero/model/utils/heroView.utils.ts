@@ -1,5 +1,5 @@
-import { HERO_CONSTANTS } from "@/features/Hero/model/constants/heroView.constants";
-import type { GitHubUrlValidationResult } from "@/features/Hero/model/types/heroView.types";
+import { HERO_CONSTANTS } from "@/features/LandingPage/Hero/model/constants/heroView.constants";
+import type { GitHubUrlValidationResult } from "@/features/LandingPage/Hero/model/types/heroView.types";
 
 const ALLOWED_HOSTS = new Set(["github.com", "www.github.com"]);
 const OWNER_SEGMENT_PATTERN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/;

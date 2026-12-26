@@ -1,6 +1,6 @@
 import type { IconType } from "react-icons";
 import { LuFolderSearch, LuGraduationCap, LuSparkle } from "react-icons/lu";
-import type { HowItWorksIconKey } from "@/features/HowItWorks/model/types/howItWorksView.types";
+import type { HowItWorksIconKey } from "@/features/LandingPage/HowItWorks/model/types/howItWorksView.types";
 
 const STEP_ICONS: Record<HowItWorksIconKey, IconType> = {
   scan: LuFolderSearch,

@@ -1,6 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { HERO_CONSTANTS } from "@/features/Hero/model/constants/heroView.constants";
+import { HERO_CONSTANTS } from "@/features/LandingPage/Hero/model/constants/heroView.constants";
 import { useHeroRepoForm } from "./useHeroRepoForm";
 
 describe("useHeroRepoForm", () => {

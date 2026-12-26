@@ -1,4 +1,4 @@
-import type { ComparisonCardData } from "@/features/BeforeAndAfter/model/types/beforeAndAfterView.types";
+import type { ComparisonCardData } from "@/features/LandingPage/BeforeAndAfter/model/types/beforeAndAfterView.types";
 
 const CARDS: readonly ComparisonCardData[] = [
   {

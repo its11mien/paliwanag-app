@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { PRIVACY_CONSTANTS } from "@/features/Privacy/model/constants/privacyView.constants";
+import { PRIVACY_CONSTANTS } from "@/features/LandingPage/Privacy/model/constants/privacyView.constants";
 import { PrivacyView } from "./PrivacyView";
 
 describe("PrivacyView", () => {

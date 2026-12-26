@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { HOW_IT_WORKS_CONSTANTS } from "@/features/HowItWorks/model/constants/howItWorksView.constants";
+import { HOW_IT_WORKS_CONSTANTS } from "@/features/LandingPage/HowItWorks/model/constants/howItWorksView.constants";
 import { HowItWorksView } from "./HowItWorksView";
 
 describe("HowItWorksView", () => {

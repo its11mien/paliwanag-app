@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { BEFORE_AND_AFTER_CONSTANTS } from "@/features/BeforeAndAfter/model/constants/beforeAndAfterView.constants";
+import { BEFORE_AND_AFTER_CONSTANTS } from "@/features/LandingPage/BeforeAndAfter/model/constants/beforeAndAfterView.constants";
 import { BeforeAndAfterCard } from "./components/BeforeAndAfterCard";
 
 export function BeforeAndAfterView() {

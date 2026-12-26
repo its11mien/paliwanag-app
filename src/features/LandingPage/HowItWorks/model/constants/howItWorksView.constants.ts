@@ -1,4 +1,4 @@
-import type { HowItWorksStep } from "@/features/HowItWorks/model/types/howItWorksView.types";
+import type { HowItWorksStep } from "@/features/LandingPage/HowItWorks/model/types/howItWorksView.types";
 
 const STEPS: readonly HowItWorksStep[] = [
   {

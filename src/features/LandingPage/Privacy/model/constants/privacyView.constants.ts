@@ -1,4 +1,4 @@
-import type { PrivacyCardItem } from "@/features/Privacy/model/types/privacyView.types";
+import type { PrivacyCardItem } from "@/features/LandingPage/Privacy/model/types/privacyView.types";
 
 const CARDS: readonly PrivacyCardItem[] = [
   {

@@ -2,9 +2,9 @@
 
 import { useCallback, useState, useSyncExternalStore } from "react";
 import type { FormEvent } from "react";
-import { HERO_CONSTANTS } from "@/features/Hero/model/constants/heroView.constants";
-import type { HeroSubmitPayload } from "@/features/Hero/model/types/heroView.types";
-import { validateGitHubRepoUrl } from "@/features/Hero/model/utils/heroView.utils";
+import { HERO_CONSTANTS } from "@/features/LandingPage/Hero/model/constants/heroView.constants";
+import type { HeroSubmitPayload } from "@/features/LandingPage/Hero/model/types/heroView.types";
+import { validateGitHubRepoUrl } from "@/features/LandingPage/Hero/model/utils/heroView.utils";
 import {
   getStorageItem,
   removeStorageItem,

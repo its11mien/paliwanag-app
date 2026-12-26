@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { HOW_IT_WORKS_CONSTANTS } from "@/features/HowItWorks/model/constants/howItWorksView.constants";
+import { HOW_IT_WORKS_CONSTANTS } from "@/features/LandingPage/HowItWorks/model/constants/howItWorksView.constants";
 import { HowItWorksStepCard } from "./components/HowItWorksStepCard";
 
 export function HowItWorksView() {

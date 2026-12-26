@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback } from "react";
-import { PRIVACY_CONSTANTS } from "@/features/Privacy/model/constants/privacyView.constants";
+import { PRIVACY_CONSTANTS } from "@/features/LandingPage/Privacy/model/constants/privacyView.constants";
 
 export interface UsePrivacyCtaResult {
   handleScanRepoClick: () => void;

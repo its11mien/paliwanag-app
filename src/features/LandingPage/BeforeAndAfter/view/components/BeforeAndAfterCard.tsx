@@ -4,7 +4,7 @@ import {
   FiCheckCircle,
   FiX,
 } from "react-icons/fi";
-import type { ComparisonVariant } from "@/features/BeforeAndAfter/model/types/beforeAndAfterView.types";
+import type { ComparisonVariant } from "@/features/LandingPage/BeforeAndAfter/model/types/beforeAndAfterView.types";
 import { cn } from "@/shared/utils/cn.utils";
 
 export interface BeforeAndAfterCardProps {

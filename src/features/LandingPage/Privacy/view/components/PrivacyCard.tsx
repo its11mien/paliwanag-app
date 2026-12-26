@@ -1,6 +1,6 @@
 import type { IconType } from "react-icons";
 import { LuKeyRound, LuShieldCheck, LuUserX } from "react-icons/lu";
-import type { PrivacyIconKey } from "@/features/Privacy/model/types/privacyView.types";
+import type { PrivacyIconKey } from "@/features/LandingPage/Privacy/model/types/privacyView.types";
 
 const PRIVACY_ICONS: Record<PrivacyIconKey, IconType> = {
   no_account: LuUserX,

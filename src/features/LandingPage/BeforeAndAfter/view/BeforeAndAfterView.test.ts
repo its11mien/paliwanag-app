@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { BEFORE_AND_AFTER_CONSTANTS } from "@/features/BeforeAndAfter/model/constants/beforeAndAfterView.constants";
+import { BEFORE_AND_AFTER_CONSTANTS } from "@/features/LandingPage/BeforeAndAfter/model/constants/beforeAndAfterView.constants";
 import { BeforeAndAfterView } from "./BeforeAndAfterView";
 
 describe("BeforeAndAfterView", () => {

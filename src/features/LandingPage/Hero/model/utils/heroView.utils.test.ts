@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HERO_CONSTANTS } from "@/features/Hero/model/constants/heroView.constants";
+import { HERO_CONSTANTS } from "@/features/LandingPage/Hero/model/constants/heroView.constants";
 import { validateGitHubRepoUrl } from "./heroView.utils";
 
 describe("validateGitHubRepoUrl", () => {

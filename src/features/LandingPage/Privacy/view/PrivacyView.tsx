@@ -1,8 +1,8 @@
 "use client";
 
 import { useId } from "react";
-import { PRIVACY_CONSTANTS } from "@/features/Privacy/model/constants/privacyView.constants";
-import { usePrivacyCta } from "@/features/Privacy/viewmodel/usePrivacyCta";
+import { PRIVACY_CONSTANTS } from "@/features/LandingPage/Privacy/model/constants/privacyView.constants";
+import { usePrivacyCta } from "@/features/LandingPage/Privacy/viewmodel/usePrivacyCta";
 import { PrivacyCard } from "./components/PrivacyCard";
 import { PrivacyCtaBanner } from "./components/PrivacyCtaBanner";
 

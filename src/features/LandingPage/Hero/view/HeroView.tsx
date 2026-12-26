@@ -3,10 +3,10 @@
 import { useId } from "react";
 import { FiArrowRight, FiGithub } from "react-icons/fi";
 import { HiSparkles } from "react-icons/hi";
-import { HERO_CONSTANTS } from "@/features/Hero/model/constants/heroView.constants";
-import type { HeroSubmitPayload } from "@/features/Hero/model/types/heroView.types";
-import { useHeroRepoForm } from "@/features/Hero/viewmodel/useHeroRepoForm";
-import { useSamplePreview } from "@/features/Hero/viewmodel/useSamplePreview";
+import { HERO_CONSTANTS } from "@/features/LandingPage/Hero/model/constants/heroView.constants";
+import type { HeroSubmitPayload } from "@/features/LandingPage/Hero/model/types/heroView.types";
+import { useHeroRepoForm } from "@/features/LandingPage/Hero/viewmodel/useHeroRepoForm";
+import { useSamplePreview } from "@/features/LandingPage/Hero/viewmodel/useSamplePreview";
 import { Badge } from "@/shared/components/Badge/Badge";
 import { Button } from "@/shared/components/Button/Button";
 import { cn } from "@/shared/utils/cn.utils";

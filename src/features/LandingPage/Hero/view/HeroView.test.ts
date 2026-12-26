@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { HERO_CONSTANTS } from "@/features/Hero/model/constants/heroView.constants";
+import { HERO_CONSTANTS } from "@/features/LandingPage/Hero/model/constants/heroView.constants";
 import { HeroView } from "./HeroView";
 
 describe("HeroView", () => {
