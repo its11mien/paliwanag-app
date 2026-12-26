@@ -1,0 +1,151 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { PaliwanagLibError } from "@/lib/types/byok.types";
+import { parseGitHubRepoUrl, scanGitHubRepo } from "./client.github";
+
+const toBase64 = (value: string): string =>
+  Buffer.from(value, "utf-8").toString("base64");
+
+describe("client.github", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("parses valid GitHub URLs and rejects invalid URLs with INVALID_URL", () => {
+    expect(parseGitHubRepoUrl("https://github.com/sample-dev/task-queue.git")).toEqual({
+      owner: "sample-dev",
+      name: "task-queue",
+      url: "https://github.com/sample-dev/task-queue",
+    });
+
+    expect(() => parseGitHubRepoUrl("https://gitlab.com/a/b")).toThrow(
+      PaliwanagLibError,
+    );
+    try {
+      parseGitHubRepoUrl("not-a-repo");
+    } catch (error) {
+      expect(error).toBeInstanceOf(PaliwanagLibError);
+      expect((error as PaliwanagLibError).code).toBe("INVALID_URL");
+    }
+  });
+
+  it("scans a live repo, filters noise, fetches file content, and forwards optional Bearer token", async () => {
+    const capturedHeaders: Array<HeadersInit | undefined> = [];
+
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async (input, init) => {
+        capturedHeaders.push(init?.headers);
+        const url = String(input);
+
+        if (url.endsWith("/repos/sample-dev/task-queue")) {
+          return new Response(
+            JSON.stringify({
+              name: "task-queue",
+              owner: { login: "sample-dev" },
+              html_url: "https://github.com/sample-dev/task-queue",
+              private: true,
+              default_branch: "main",
+            }),
+            { status: 200 },
+          );
+        }
+
+        if (url.includes("/git/trees/main")) {
+          return new Response(
+            JSON.stringify({
+              tree: [
+                { path: "node_modules/pkg/index.js", size: 5000, type: "blob" },
+                { path: "README.md", size: 120, type: "blob" },
+                { path: "src/queue/worker.ts", size: 200, type: "blob" },
+              ],
+              truncated: false,
+            }),
+            { status: 200 },
+          );
+        }
+
+        if (url.includes("/contents/README.md")) {
+          return new Response(
+            JSON.stringify({
+              encoding: "base64",
+              content: toBase64("# Task Queue"),
+            }),
+            { status: 200 },
+          );
+        }
+
+        return new Response(
+          JSON.stringify({
+            encoding: "base64",
+            content: toBase64("export const worker = true;"),
+          }),
+          { status: 200 },
+        );
+      });
+
+    const scanned = await scanGitHubRepo({
+      url: "https://github.com/sample-dev/task-queue",
+      token: "ghp_live_token",
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(capturedHeaders[0]).toMatchObject({
+      Authorization: "Bearer ghp_live_token",
+    });
+    expect(scanned.source).toBe("live");
+    expect(scanned.isPrivate).toBe(true);
+    expect(scanned.highSignalFiles.map((f) => f.path)).toEqual([
+      "README.md",
+      "src/queue/worker.ts",
+    ]);
+    expect(scanned.highSignalFiles[0].content).toBe("# Task Queue");
+    expect(scanned.excludedNoise[0]).toMatchObject({
+      category: "dependencies",
+      count: 1,
+    });
+  });
+
+  it("maps 404 and 403/429 rate-limit responses to typed LibErrors", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(null, { status: 404 }),
+    );
+
+    await expect(
+      scanGitHubRepo({ url: "https://github.com/owner/private-repo" }),
+    ).rejects.toMatchObject({
+      code: "REPO_NOT_FOUND",
+      retryable: false,
+    });
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(null, {
+        status: 403,
+        headers: { "x-ratelimit-remaining": "0" },
+      }),
+    );
+
+    await expect(
+      scanGitHubRepo({ url: "https://github.com/owner/public-repo" }),
+    ).rejects.toMatchObject({
+      code: "RATE_LIMITED",
+      retryable: true,
+    });
+  });
+
+  it("maps aborted requests to ABORTED error", async () => {
+    const abortError = new Error("Aborted");
+    abortError.name = "AbortError";
+    vi.spyOn(globalThis, "fetch").mockRejectedValueOnce(abortError);
+
+    const controller = new AbortController();
+    await expect(
+      scanGitHubRepo({
+        url: "https://github.com/owner/repo",
+        signal: controller.signal,
+      }),
+    ).rejects.toMatchObject({
+      code: "ABORTED",
+      retryable: true,
+    });
+  });
+});
