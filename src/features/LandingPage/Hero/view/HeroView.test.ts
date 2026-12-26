@@ -3,11 +3,21 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { HERO_CONSTANTS } from "@/features/LandingPage/Hero/model/constants/heroView.constants";
+import { ROUTE_PATHS } from "@/shared/constants/routes.constants";
 import { HeroView } from "./HeroView";
+
+const mockPush = vi.fn();
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({
+    push: mockPush,
+  }),
+}));
 
 describe("HeroView", () => {
   beforeEach(() => {
     window.localStorage.clear();
+    mockPush.mockClear();
   });
 
   it("renders the top row, headline, form controls, token accordion, and sample preview card", () => {
@@ -53,7 +63,7 @@ describe("HeroView", () => {
     ).toBeInTheDocument();
   });
 
-  it("shows an accessible inline validation error for invalid URLs and submits valid GitHub URLs", async () => {
+  it("shows an accessible inline validation error for invalid URLs and navigates to /files on valid submit", async () => {
     const user = userEvent.setup();
     const onScan = vi.fn();
 
@@ -71,6 +81,7 @@ describe("HeroView", () => {
     expect(alert).toHaveTextContent(HERO_CONSTANTS.VALIDATION.INVALID_URL_ERROR);
     expect(urlInput).toHaveAttribute("aria-invalid", "true");
     expect(onScan).not.toHaveBeenCalled();
+    expect(mockPush).not.toHaveBeenCalled();
 
     await user.clear(urlInput);
     await user.type(urlInput, "https://github.com/sample-dev/task-queue");
@@ -85,6 +96,9 @@ describe("HeroView", () => {
       },
       token: null,
     });
+    expect(mockPush).toHaveBeenCalledWith(
+      `${ROUTE_PATHS.FILES}?repo=${encodeURIComponent("https://github.com/sample-dev/task-queue")}`,
+    );
   });
 
   it("expands the private repo token accordion, toggles password visibility, persists, and clears the token", async () => {
@@ -108,10 +122,10 @@ describe("HeroView", () => {
       screen.getByText(HERO_CONSTANTS.TOKEN_ACCORDION.HELPER_NOTE),
     ).toBeInTheDocument();
 
-    await user.type(tokenInput, "ghp_testtoken123");
+    await user.type(tokenInput, "test-ui-token");
     expect(
       window.localStorage.getItem(HERO_CONSTANTS.STORAGE_KEYS.GITHUB_PAT),
-    ).toBe("ghp_testtoken123");
+    ).toBe("test-ui-token");
 
     const showToggle = screen.getByRole("button", {
       name: HERO_CONSTANTS.TOKEN_ACCORDION.SHOW_TOKEN_LABEL,
@@ -162,7 +176,7 @@ describe("HeroView", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("fills the demo repo URL and triggers onTryDemo when clicking Try the demo", async () => {
+  it("navigates to /files?mode=demo and triggers onTryDemo when clicking Try the demo", async () => {
     const user = userEvent.setup();
     const onTryDemo = vi.fn();
 
@@ -178,5 +192,6 @@ describe("HeroView", () => {
       screen.getByLabelText(HERO_CONSTANTS.FORM.REPO_INPUT_LABEL),
     ).toHaveValue(HERO_CONSTANTS.TOP_ROW.DEMO_REPO_URL);
     expect(onTryDemo).toHaveBeenCalledTimes(1);
+    expect(mockPush).toHaveBeenCalledWith(ROUTE_PATHS.FILES_DEMO);
   });
 });

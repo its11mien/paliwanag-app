@@ -1,6 +1,8 @@
+import { STORAGE_KEYS } from "@/shared/constants/storage.constants";
+
 export const HERO_CONSTANTS = {
   STORAGE_KEYS: {
-    GITHUB_PAT: "paliwanag_github_pat",
+    GITHUB_PAT: STORAGE_KEYS.GITHUB_PAT,
   },
   TOP_ROW: {
     PILL_LABEL: "For your next technical interview",

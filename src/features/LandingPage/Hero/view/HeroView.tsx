@@ -1,6 +1,7 @@
 "use client";
 
-import { useId } from "react";
+import { useCallback, useId } from "react";
+import { useRouter } from "next/navigation";
 import { FiArrowRight, FiGithub } from "react-icons/fi";
 import { HiSparkles } from "react-icons/hi";
 import { HERO_CONSTANTS } from "@/features/LandingPage/Hero/model/constants/heroView.constants";
@@ -9,6 +10,7 @@ import { useHeroRepoForm } from "@/features/LandingPage/Hero/viewmodel/useHeroRe
 import { useSamplePreview } from "@/features/LandingPage/Hero/viewmodel/useSamplePreview";
 import { Badge } from "@/shared/components/Badge/Badge";
 import { Button } from "@/shared/components/Button/Button";
+import { ROUTE_PATHS } from "@/shared/constants/routes.constants";
 import { cn } from "@/shared/utils/cn.utils";
 import { SamplePreviewCard } from "./components/SamplePreviewCard";
 import { TokenAccordion } from "./components/TokenAccordion";
@@ -21,6 +23,22 @@ export interface HeroViewProps {
 export function HeroView({ onScan, onTryDemo }: HeroViewProps) {
   const headlineId = useId();
   const errorId = useId();
+  const router = useRouter();
+
+  const handleScanSuccess = useCallback(
+    (payload: HeroSubmitPayload) => {
+      onScan?.(payload);
+      router.push(
+        `${ROUTE_PATHS.FILES}?repo=${encodeURIComponent(payload.repo.normalizedUrl)}`,
+      );
+    },
+    [onScan, router],
+  );
+
+  const handleDemoAction = useCallback(() => {
+    onTryDemo?.();
+    router.push(ROUTE_PATHS.FILES_DEMO);
+  }, [onTryDemo, router]);
 
   const {
     repoUrl,
@@ -35,7 +53,10 @@ export function HeroView({ onScan, onTryDemo }: HeroViewProps) {
     toggleTokenVisibility,
     handleSubmit,
     handleTryDemo,
-  } = useHeroRepoForm({ onScan, onTryDemo });
+  } = useHeroRepoForm({
+    onScan: handleScanSuccess,
+    onTryDemo: handleDemoAction,
+  });
 
   const { isAnswerRevealed, toggleAnswer } = useSamplePreview();
 
