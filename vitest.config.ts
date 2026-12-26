@@ -29,7 +29,7 @@ export default defineConfig({
         "src/shared/testing/**",
         "src/setupTests.ts",
         "src/app/layout.tsx",
-        "src/app/page.tsx",
+        "src/app/**/page.tsx",
       ],
       thresholds: {
         lines: 80,

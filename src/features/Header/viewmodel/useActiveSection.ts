@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import type { MouseEvent } from "react";
 import { HEADER_CONSTANTS } from "@/features/Header/model/constants/headerView.constants";
 import type {
@@ -19,6 +19,17 @@ const resolveSectionFromHash = (
   return sectionIds.find((id) => id === hashId) ?? null;
 };
 
+const subscribeHash = (onStoreChange: () => void): (() => void) => {
+  if (typeof window === "undefined") {
+    return () => {};
+  }
+
+  window.addEventListener("hashchange", onStoreChange);
+  return () => {
+    window.removeEventListener("hashchange", onStoreChange);
+  };
+};
+
 export interface UseActiveSectionResult {
   activeSection: HeaderSectionId | null;
   handleNavClick: (
@@ -30,9 +41,15 @@ export interface UseActiveSectionResult {
 export const useActiveSection = (
   sectionIds: readonly HeaderSectionId[] = HEADER_CONSTANTS.SECTION_IDS,
 ): UseActiveSectionResult => {
-  const [activeSection, setActiveSection] = useState<HeaderSectionId | null>(
+  const hashSection = useSyncExternalStore(
+    subscribeHash,
     () => resolveSectionFromHash(sectionIds),
+    () => null,
   );
+  const [observedSection, setObservedSection] =
+    useState<HeaderSectionId | null>(null);
+
+  const activeSection = observedSection ?? hashSection;
 
   useEffect(() => {
     if (typeof window === "undefined") {
@@ -42,7 +59,7 @@ export const useActiveSection = (
     const handleHashChange = () => {
       const matched = resolveSectionFromHash(sectionIds);
       if (matched) {
-        setActiveSection(matched);
+        setObservedSection(matched);
       }
     };
 
@@ -83,7 +100,7 @@ export const useActiveSection = (
         }
 
         if (nextActive !== null) {
-          setActiveSection(nextActive);
+          setObservedSection(nextActive);
         }
       },
       {
@@ -110,7 +127,7 @@ export const useActiveSection = (
       item: HeaderNavItem,
     ) => {
       event.preventDefault();
-      setActiveSection(item.id);
+      setObservedSection(item.id);
 
       const target = document.getElementById(item.id);
       target?.scrollIntoView({ behavior: "smooth", block: "start" });
