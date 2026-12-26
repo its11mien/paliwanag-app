@@ -1,0 +1,50 @@
+export const HERO_CONSTANTS = {
+  STORAGE_KEYS: {
+    GITHUB_PAT: "paliwanag_github_pat",
+  },
+  TOP_ROW: {
+    PILL_LABEL: "For your next technical interview",
+    DEMO_BUTTON_LABEL: "Try the demo",
+    DEMO_REPO_URL: "https://github.com/sample-dev/task-queue",
+  },
+  COPY: {
+    HEADLINE: "Explain your own repo with confidence",
+    SUBHEADLINE:
+      "Paste a GitHub URL and get What / How / Why talking points from your real code.",
+  },
+  FORM: {
+    REPO_INPUT_LABEL: "GitHub repository URL",
+    REPO_INPUT_PLACEHOLDER: "https://github.com/owner/repo",
+    SCAN_BUTTON_LABEL: "Scan repo",
+  },
+  TOKEN_ACCORDION: {
+    TITLE: "Private repo? Add a token",
+    INPUT_LABEL: "GitHub personal access token",
+    INPUT_PLACEHOLDER: "ghp_...",
+    SHOW_TOKEN_LABEL: "Show token",
+    HIDE_TOKEN_LABEL: "Hide token",
+    CLEAR_BUTTON_LABEL: "Clear token",
+    HELPER_NOTE:
+      "Stored only in your browser and sent only to api.github.com.",
+  },
+  VALIDATION: {
+    EMPTY_URL_ERROR:
+      "Paste a GitHub repository URL to scan (e.g., https://github.com/owner/repo).",
+    INVALID_URL_ERROR:
+      "Enter a valid GitHub repository URL like https://github.com/owner/repo.",
+  },
+  SAMPLE_PREVIEW: {
+    REPO_NAME: "sample-dev/task-queue",
+    SAMPLE_BADGE: "Sample",
+    DECISION_TITLE: "PostgreSQL as the job queue",
+    FOUND_BADGE: "Found in code",
+    SNIPPET_PATH: "src/queue/worker.ts",
+    SNIPPET_CODE:
+      "SELECT * FROM jobs WHERE status = 'pending' FOR UPDATE SKIP LOCKED LIMIT 1;",
+    QA_LABEL: "Interview Q&A",
+    QA_QUESTION: "How are duplicates avoided?",
+    QA_REVEAL_LABEL: "Tap to reveal",
+    QA_HIDE_LABEL: "Hide answer",
+    QA_ANSWER: "Workers lock rows with SKIP LOCKED.",
+  },
+} as const;
