@@ -1,5 +1,9 @@
 import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
+import Script from "next/script";
+import { HeaderView } from "@/features/Header/view/HeaderView";
+import { THEME_CONSTANTS } from "@/shared/constants/theme.constants";
+import { MainLayout } from "@/shared/layouts/MainLayout";
 import "./globals.css";
 
 const inter = Inter({
@@ -25,12 +29,16 @@ export default function RootLayout({
     <html
       lang="en"
       className={`${inter.variable} ${jetbrainsMono.variable} h-full antialiased`}
+      suppressHydrationWarning
     >
       <body
         className="min-h-full flex flex-col bg-background text-foreground font-sans"
         suppressHydrationWarning
       >
-        {children}
+        <Script id="theme-init" strategy="beforeInteractive">
+          {THEME_CONSTANTS.INIT_SCRIPT}
+        </Script>
+        <MainLayout header={<HeaderView />}>{children}</MainLayout>
       </body>
     </html>
   );
