@@ -1,0 +1,167 @@
+import {
+  FiAlertTriangle,
+  FiCheck,
+  FiChevronsDown,
+  FiChevronsUp,
+  FiCopy,
+  FiDownload,
+  FiGithub,
+} from "react-icons/fi";
+import { LuGraduationCap } from "react-icons/lu";
+import { Badge } from "@/shared/components/Badge/Badge";
+import { Button } from "@/shared/components/Button/Button";
+import { cn } from "@/shared/utils/cn.utils";
+
+export interface NotesHeaderCardProps {
+  repoLabel: string;
+  isSample: boolean;
+  sampleBadgeLabel: string;
+  basedOnLabel: string;
+  title: string;
+  allExpanded: boolean;
+  expandAllLabel: string;
+  collapseAllLabel: string;
+  practiceMode: boolean;
+  practiceModeLabel: string;
+  copiedGoogleDocs: boolean;
+  copyGoogleDocsLabel: string;
+  copiedGoogleDocsLabel: string;
+  isDownloadingDocx: boolean;
+  downloadDocxLabel: string;
+  downloadingDocxLabel: string;
+  disclaimer: string;
+  exportError: string | null;
+  onToggleExpandAll: () => void;
+  onTogglePracticeMode: () => void;
+  onCopyGoogleDocs: () => void;
+  onDownloadDocx: () => void;
+}
+
+export function NotesHeaderCard({
+  repoLabel,
+  isSample,
+  sampleBadgeLabel,
+  basedOnLabel,
+  title,
+  allExpanded,
+  expandAllLabel,
+  collapseAllLabel,
+  practiceMode,
+  practiceModeLabel,
+  copiedGoogleDocs,
+  copyGoogleDocsLabel,
+  copiedGoogleDocsLabel,
+  isDownloadingDocx,
+  downloadDocxLabel,
+  downloadingDocxLabel,
+  disclaimer,
+  exportError,
+  onToggleExpandAll,
+  onTogglePracticeMode,
+  onCopyGoogleDocs,
+  onDownloadDocx,
+}: NotesHeaderCardProps) {
+  return (
+    <div className="mx-auto max-w-[1400px] px-4 pt-8 md:px-6 lg:px-8">
+      <div className="overflow-hidden rounded-2xl border border-black/10 bg-white transition-colors dark:border-white/10 dark:bg-[#0F2820]">
+        <div className="flex flex-col justify-between gap-6 p-6 lg:flex-row lg:items-center">
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-black/10 bg-background px-3 py-1 font-mono text-xs font-medium text-foreground dark:border-white/15 dark:bg-secondary/70">
+                <FiGithub aria-hidden="true" className="h-3.5 w-3.5 text-primary" />
+                <span>{repoLabel}</span>
+              </span>
+              {isSample && (
+                <Badge tone="warning" size="sm">
+                  {sampleBadgeLabel}
+                </Badge>
+              )}
+              <span className="text-xs text-tertiary dark:text-foreground/65">
+                {basedOnLabel}
+              </span>
+            </div>
+
+            <h1 className="text-2xl font-bold tracking-tight text-foreground md:text-3xl">
+              {title}
+            </h1>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Button
+              variant="outline"
+              size="sm"
+              leftIcon={
+                allExpanded ? (
+                  <FiChevronsUp className="h-4 w-4" />
+                ) : (
+                  <FiChevronsDown className="h-4 w-4" />
+                )
+              }
+              onClick={onToggleExpandAll}
+              className="min-h-[44px] rounded-xl px-3.5"
+            >
+              {allExpanded ? collapseAllLabel : expandAllLabel}
+            </Button>
+
+            <Button
+              variant={practiceMode ? "primary" : "outline"}
+              size="sm"
+              aria-pressed={practiceMode}
+              leftIcon={<LuGraduationCap className="h-4 w-4" />}
+              onClick={onTogglePracticeMode}
+              className={cn(
+                "min-h-[44px] rounded-xl px-3.5",
+                practiceMode && "font-semibold",
+              )}
+            >
+              {practiceModeLabel}
+            </Button>
+
+            <Button
+              variant="outline"
+              size="sm"
+              aria-live="polite"
+              leftIcon={
+                copiedGoogleDocs ? (
+                  <FiCheck className="h-4 w-4 text-success" />
+                ) : (
+                  <FiCopy className="h-4 w-4" />
+                )
+              }
+              onClick={onCopyGoogleDocs}
+              className="min-h-[44px] rounded-xl px-3.5"
+            >
+              {copiedGoogleDocs ? copiedGoogleDocsLabel : copyGoogleDocsLabel}
+            </Button>
+
+            <Button
+              variant="primary"
+              size="sm"
+              isLoading={isDownloadingDocx}
+              loadingLabel={downloadingDocxLabel}
+              leftIcon={<FiDownload className="h-4 w-4" />}
+              onClick={onDownloadDocx}
+              className="min-h-[44px] rounded-xl px-4 font-semibold"
+            >
+              {downloadDocxLabel}
+            </Button>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2.5 border-t border-warning/20 bg-warning-soft/80 px-6 py-3 text-xs font-medium text-warning dark:border-warning/30 dark:bg-warning/15 dark:text-[#F5C563]">
+          <FiAlertTriangle aria-hidden="true" className="h-4 w-4 shrink-0" />
+          <p>{disclaimer}</p>
+        </div>
+
+        {exportError && (
+          <p
+            role="alert"
+            className="border-t border-danger/20 bg-danger-soft px-6 py-2.5 text-xs font-medium text-danger"
+          >
+            {exportError}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
