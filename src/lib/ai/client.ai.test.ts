@@ -1,0 +1,123 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { DEMO_NOTES } from "@/lib/demo/note.demo";
+import { DEMO_REPO } from "@/lib/demo/repo.demo";
+import {
+  generateInterviewNotes,
+  parseAndValidateNotesJson,
+} from "./client.ai";
+
+const validPayloadJson = JSON.stringify({
+  sections: DEMO_NOTES.sections,
+  qas: DEMO_NOTES.qas,
+});
+
+describe("client.ai", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("parses fenced JSON responses and validates all required sections and Q&As", () => {
+    const fenced = `\`\`\`json\n${validPayloadJson}\n\`\`\``;
+    const notes = parseAndValidateNotesJson(fenced, DEMO_REPO, "openai");
+
+    expect(notes.repoFullName).toBe("sample-dev/task-queue");
+    expect(notes.provider).toBe("openai");
+    expect(notes.sections).toHaveLength(4);
+    expect(notes.qas).toHaveLength(10);
+  });
+
+  it("rejects malformed or incomplete JSON payloads", () => {
+    expect(() =>
+      parseAndValidateNotesJson("{invalid", DEMO_REPO, "gemini"),
+    ).toThrow(/malformed JSON/i);
+
+    expect(() =>
+      parseAndValidateNotesJson(
+        JSON.stringify({ sections: [], qas: [] }),
+        DEMO_REPO,
+        "anthropic",
+      ),
+    ).toThrow(/required note sections/i);
+  });
+
+  it("supports OpenAI, Anthropic, and Gemini synthesis endpoints and rejects empty keys", async () => {
+    await expect(
+      generateInterviewNotes({
+        repo: DEMO_REPO,
+        provider: "openai",
+        apiKey: "   ",
+      }),
+    ).rejects.toMatchObject({ code: "INVALID_API_KEY", retryable: false });
+
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            choices: [{ message: { content: validPayloadJson } }],
+          }),
+          { status: 200 },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            content: [{ type: "text", text: validPayloadJson }],
+          }),
+          { status: 200 },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            candidates: [
+              { content: { parts: [{ text: validPayloadJson }] } },
+            ],
+          }),
+          { status: 200 },
+        ),
+      );
+
+    const openaiNotes = await generateInterviewNotes({
+      repo: DEMO_REPO,
+      provider: "openai",
+      apiKey: "sk-test",
+    });
+    expect(openaiNotes.provider).toBe("openai");
+
+    const anthropicNotes = await generateInterviewNotes({
+      repo: DEMO_REPO,
+      provider: "anthropic",
+      apiKey: "sk-ant-test",
+    });
+    expect(anthropicNotes.provider).toBe("anthropic");
+
+    const geminiNotes = await generateInterviewNotes({
+      repo: DEMO_REPO,
+      provider: "gemini",
+      apiKey: "AIza-test",
+    });
+    expect(geminiNotes.provider).toBe("gemini");
+  });
+
+  it("maps 401 and 429 provider responses cleanly", async () => {
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response(null, { status: 401 }))
+      .mockResolvedValueOnce(new Response(null, { status: 429 }));
+
+    await expect(
+      generateInterviewNotes({
+        repo: DEMO_REPO,
+        provider: "openai",
+        apiKey: "bad-key",
+      }),
+    ).rejects.toMatchObject({ code: "INVALID_API_KEY", retryable: false });
+
+    await expect(
+      generateInterviewNotes({
+        repo: DEMO_REPO,
+        provider: "gemini",
+        apiKey: "rate-limited-key",
+      }),
+    ).rejects.toMatchObject({ code: "RATE_LIMITED", retryable: true });
+  });
+});

@@ -1,0 +1,52 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --background: #ffffff;
+  --foreground: #171717;
+
+  /* Brand */
+  --color-primary: #0f6b4f;
+  --color-primary-foreground: #ffffff;
+  --color-secondary: #0b1f18;
+  --color-tertiary: #5c6660;
+  --color-accent: #5ee6b0;
+
+  /* Semantic Status */
+  --color-success: #1e7a46;
+  --color-success-soft: #e6f4ea;
+  --color-warning: #9a5b00;
+  --color-warning-soft: #fff4dc;
+  --color-danger: #b3261e;
+  --color-danger-soft: #fdecea;
+}
+
+.dark {
+  --background: #0b1f18;
+  --foreground: #f4f7f5;
+
+  --color-primary: #5ee6b0;
+  --color-primary-foreground: #0b1f18;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+
+  /* Brand & Status tokens for Tailwind utilities (bg-primary, text-success, etc.) */
+  --color-primary: var(--color-primary);
+  --color-primary-foreground: var(--color-primary-foreground);
+  --color-secondary: var(--color-secondary);
+  --color-tertiary: var(--color-tertiary);
+  --color-accent: var(--color-accent);
+  --color-success: var(--color-success);
+  --color-success-soft: var(--color-success-soft);
+  --color-warning: var(--color-warning);
+  --color-warning-soft: var(--color-warning-soft);
+  --color-danger: var(--color-danger);
+  --color-danger-soft: var(--color-danger-soft);
+
+  /* Fonts */
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+}

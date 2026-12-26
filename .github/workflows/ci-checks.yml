@@ -1,0 +1,124 @@
+name: CI Checks
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop]
+  workflow_call:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # Silences harmless Node DeprecationWarnings emitted by third-party actions.
+  NODE_OPTIONS: --no-deprecation
+  # Next.js static export (`output: "export"`) for Cloudflare Pages.
+  BUILD_DIR: out
+
+jobs:
+  verify:
+    name: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Repository convention guardrails
+        run: |
+          set -euo pipefail
+          fail=0
+
+          if find src \( -name "index.ts" -o -name "index.tsx" \) -type f | grep -q .; then
+            echo "::error::Barrel files (index.ts/tsx) are not allowed in src/"
+            find src \( -name "index.ts" -o -name "index.tsx" \) -type f
+            fail=1
+          fi
+
+          if find src -type d -name "__tests__" | grep -q .; then
+            echo "::error::__tests__/ folders are not allowed. Colocate <Name>.test.ts(x) next to the source."
+            fail=1
+          fi
+
+          if find src \( -name "*.spec.ts" -o -name "*.spec.tsx" \) -type f | grep -q .; then
+            echo "::error::Test files must be named <SourceName>.test.ts or <SourceName>.test.tsx (no .spec files)."
+            find src \( -name "*.spec.ts" -o -name "*.spec.tsx" \) -type f
+            fail=1
+          fi
+
+          exit $fail
+
+      - name: Type check
+        run: npx next typegen && npx tsc --noEmit
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Unit and component tests with coverage
+        run: npx vitest run --coverage --reporter=default --reporter=junit --outputFile.junit=reports/junit.xml
+
+      - name: Upload test and coverage reports
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: test-reports
+          path: |
+            reports/
+            coverage/
+          retention-days: 1
+          if-no-files-found: ignore
+
+      - name: Build
+        run: npm run build
+
+      - name: Upload build artifact
+        if: github.event_name == 'workflow_call' || github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: build-output
+          path: ${{ env.BUILD_DIR }}/
+          retention-days: 1
+          if-no-files-found: error
+
+  dependency-review:
+    name: dependency-review
+    # Opt-in: requires Dependency graph enabled (Settings > Code security).
+    # Set repository variable ENABLE_DEPENDENCY_REVIEW=true to enable.
+    if: github.event_name == 'pull_request' && vars.ENABLE_DEPENDENCY_REVIEW == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+          # Keeps permissions at contents: read so deploy-prod.yml can call this workflow.
+          comment-summary-in-pr: never
+
+  audit:
+    name: npm-audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Install dependencies (ignore scripts)
+        run: npm ci --ignore-scripts
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high

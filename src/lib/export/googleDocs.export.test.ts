@@ -1,0 +1,58 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { DEMO_NOTES } from "@/lib/demo/note.demo";
+import {
+  buildGoogleDocsHtml,
+  buildPlainTextNotes,
+  copyNotesForGoogleDocs,
+  EXPORT_ATTRIBUTION_FOOTER,
+} from "./googleDocs.export";
+
+describe("googleDocs.export", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("builds rich HTML and plain text with all sections, Q&As, and attribution footer", () => {
+    const html = buildGoogleDocsHtml(DEMO_NOTES);
+    const plain = buildPlainTextNotes(DEMO_NOTES);
+
+    expect(html).toContain("sample-dev/task-queue");
+    expect(html).toContain("PostgreSQL as the job queue");
+    expect(html).toContain("Top 10 Interview Q&amp;As");
+    expect(html).toContain(EXPORT_ATTRIBUTION_FOOTER);
+
+    expect(plain).toContain("How are duplicates avoided?");
+    expect(plain).toContain(EXPORT_ATTRIBUTION_FOOTER);
+  });
+
+  it("copies via ClipboardItem when available and falls back to writeText", async () => {
+    const write = vi.fn().mockResolvedValue(undefined);
+    const writeText = vi.fn().mockResolvedValue(undefined);
+
+    Object.defineProperty(navigator, "clipboard", {
+      writable: true,
+      configurable: true,
+      value: { write, writeText },
+    });
+
+    const originalClipboardItem = globalThis.ClipboardItem;
+    class MockClipboardItem {
+      readonly items: Record<string, Blob>;
+      constructor(items: Record<string, Blob>) {
+        this.items = items;
+      }
+    }
+    // @ts-expect-error minimal ClipboardItem mock for jsdom
+    globalThis.ClipboardItem = MockClipboardItem;
+
+    await copyNotesForGoogleDocs(DEMO_NOTES);
+    expect(write).toHaveBeenCalledTimes(1);
+
+    // @ts-expect-error simulate browser without ClipboardItem
+    globalThis.ClipboardItem = undefined;
+    await copyNotesForGoogleDocs(DEMO_NOTES);
+    expect(writeText).toHaveBeenCalledTimes(1);
+
+    globalThis.ClipboardItem = originalClipboardItem;
+  });
+});

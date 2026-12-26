@@ -1,0 +1,112 @@
+import { createElement } from "react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { NotesView } from "@/features/Notes/view/NotesView";
+import { DEMO_NOTES } from "@/lib/demo/note.demo";
+
+const copyMock = vi.fn<() => Promise<void>>();
+const downloadMock = vi.fn<() => Promise<void>>();
+
+vi.mock("@/lib/export/googleDocs.export", () => ({
+  copyNotesForGoogleDocs: () => copyMock(),
+}));
+
+vi.mock("@/lib/export/docx.export", () => ({
+  downloadNotesAsDocx: () => downloadMock(),
+}));
+
+describe("NotesView", () => {
+  beforeEach(() => {
+    copyMock.mockReset();
+    downloadMock.mockReset();
+  });
+
+  it("renders stepper, header card, sidebar nav, and all 5 cheat sheet sections", () => {
+    render(createElement(NotesView));
+
+    expect(screen.getByRole("navigation", { name: "Workflow progress" })).toBeInTheDocument();
+    expect(screen.getAllByText("sample-dev/task-queue").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("Sample").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText("Based on 6 files")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Interview cheat sheet" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("AI can be wrong. Verify before your interview."),
+    ).toBeInTheDocument();
+
+    const sidebar = screen.getByRole("navigation", { name: "Notes sections" });
+    expect(sidebar).toBeInTheDocument();
+
+    expect(screen.getByText("WHAT")).toBeInTheDocument();
+    expect(screen.getByText("HOW")).toBeInTheDocument();
+    expect(screen.getByText("WHY")).toBeInTheDocument();
+    expect(
+      screen.getAllByText("storage and queue").length,
+    ).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText("API")).toBeInTheDocument();
+    expect(screen.getAllByText("Found in code").length).toBeGreaterThanOrEqual(1);
+    expect(
+      screen.getAllByText("Inferred - check this").length,
+    ).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("src/queue/worker.ts").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(DEMO_NOTES.qas[0].question)).toBeInTheDocument();
+  });
+
+  it("collapses and expands all sections via the header toggle button", () => {
+    render(createElement(NotesView));
+
+    const toggleButton = screen.getByRole("button", { name: /Collapse all/i });
+    fireEvent.click(toggleButton);
+
+    expect(
+      screen.getByRole("button", { name: /Expand all/i }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("WHAT")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Expand all/i }));
+    expect(screen.getByText("WHAT")).toBeInTheDocument();
+  });
+
+  it("toggles practice mode, reveals Q&A answers, and updates mastery progress", () => {
+    render(createElement(NotesView));
+
+    expect(screen.queryByText("Practice progress")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Practice mode/i }));
+
+    expect(screen.getByText("Practice progress")).toBeInTheDocument();
+    expect(screen.getByText("0 / 10 Got it")).toBeInTheDocument();
+
+    const revealButtons = screen.getAllByRole("button", {
+      name: /Tap to reveal/i,
+    });
+    expect(revealButtons).toHaveLength(10);
+
+    fireEvent.click(revealButtons[0]);
+    expect(screen.getByText(DEMO_NOTES.qas[0].answer)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /^Got it$/i }));
+    expect(screen.getByText("1 / 10 Got it")).toBeInTheDocument();
+  });
+
+  it("triggers Google Docs copy and .docx download handlers", async () => {
+    copyMock.mockResolvedValueOnce(undefined);
+    downloadMock.mockResolvedValueOnce(undefined);
+
+    render(createElement(NotesView));
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /Copy for Google Docs/i }),
+    );
+    await waitFor(() => {
+      expect(screen.getByText("Copied!")).toBeInTheDocument();
+    });
+    expect(copyMock).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole("button", { name: /Download \.docx/i }));
+    await waitFor(() => {
+      expect(downloadMock).toHaveBeenCalledTimes(1);
+    });
+  });
+});

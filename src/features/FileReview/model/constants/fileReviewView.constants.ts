@@ -1,0 +1,45 @@
+import type { ExcludedNoiseCategory } from "@/lib/types/repo.types";
+
+export const EXCLUDED_CATEGORY_LABELS: Record<ExcludedNoiseCategory, string> = {
+  dependencies: "Dependencies",
+  git_metadata: "Git metadata",
+  lockfiles: "Lockfiles",
+  images_media: "Images & media",
+  build_output: "Build output",
+  binary_or_minified: "Binary & minified",
+  low_signal: "Low-signal files",
+};
+
+export const FILE_REVIEW_CONSTANTS = {
+  STATS: {
+    FOUND_SUFFIX: "found",
+    FOUND_SUBTITLE: "Total blobs in tree",
+    SELECTED_SUFFIX: "selected",
+    SELECTED_SUBTITLE: "High-signal files",
+    EXCLUDED_SUFFIX: "excluded",
+    EXCLUDED_SUBTITLE: "Noise filtered out",
+  },
+  SELECTED_LIST: {
+    TITLE: "Selected files",
+    HINT: "Click a row to see why it was picked",
+    EMPTY_MESSAGE: "No high-signal files were selected for this repository.",
+    REASON_LABEL: "Why it was picked:",
+    TOKENS_LABEL: "Estimated tokens:",
+  },
+  EXCLUDED_ACCORDION: {
+    TITLE_PREFIX: "Excluded",
+    EMPTY_MESSAGE: "No noise files were excluded from this repository.",
+    FILES_UNIT: "files",
+    FILE_UNIT: "file",
+  },
+  BUDGET_CARD: {
+    TITLE: "Context budget",
+    SUBTITLE: "Only selected files are sent to your AI provider.",
+    ESTIMATED_TOKENS_LABEL: "Estimated tokens",
+    PROGRESS_ARIA_LABEL: "Context token budget usage",
+    TRUNCATED_NOTICE:
+      "Large repository trimmed to stay within the token budget cap.",
+    CONTINUE_BUTTON_LABEL: "Continue",
+    CHANGE_REPO_LABEL: "Change repo",
+  },
+} as const;

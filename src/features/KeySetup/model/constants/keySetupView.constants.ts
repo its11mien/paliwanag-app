@@ -1,0 +1,70 @@
+import type {
+  AIProviderId,
+  AIProviderOption,
+} from "@/features/KeySetup/model/types/keySetupView.types";
+
+const PROVIDERS: readonly AIProviderOption[] = [
+  {
+    id: "openai",
+    name: "OpenAI",
+    models: "GPT-4o mini / GPT-4.1 mini",
+    docsUrl: "https://platform.openai.com/api-keys",
+    livePlaceholder: "Enter your OpenAI API key",
+  },
+  {
+    id: "anthropic",
+    name: "Anthropic",
+    models: "Claude Sonnet 4",
+    docsUrl: "https://console.anthropic.com/settings/keys",
+    livePlaceholder: "Enter your Anthropic API key",
+  },
+  {
+    id: "gemini",
+    name: "Gemini",
+    models: "Gemini 2.5 Flash",
+    docsUrl: "https://aistudio.google.com/apikey",
+    livePlaceholder: "Enter your Gemini API key",
+  },
+] as const;
+
+export const PROVIDER_STORAGE_KEYS: Record<AIProviderId, string> = {
+  openai: "paliwanag_ai_key_openai",
+  anthropic: "paliwanag_ai_key_anthropic",
+  gemini: "paliwanag_ai_key_gemini",
+};
+
+export const KEY_SETUP_CONSTANTS = {
+  DEFAULT_PROVIDER: "gemini" as AIProviderId,
+  PROVIDERS,
+  HEADER: {
+    HEADING: "Choose your AI provider",
+    SUBTITLE_PREFIX: "Bring your own key, or ",
+    SUBTITLE_EMPHASIS:
+      "click Generate notes below with the key field empty for the Sample.",
+  },
+  PROVIDER_GROUP_ARIA_LABEL: "AI provider options",
+  KEY_CARD: {
+    LABEL_SUFFIX: "API key",
+    DOCS_LINK_LABEL: "How to get a key",
+    SAMPLE_PLACEHOLDER: "Optional in Sample mode — leave empty",
+    SHOW_KEY_LABEL: "Show API key",
+    HIDE_KEY_LABEL: "Hide API key",
+    GENERATE_BUTTON_LABEL: "Generate notes",
+    CLEAR_BUTTON_LABEL: "Clear stored key",
+    MISSING_KEY_ERROR_SUFFIX:
+      "API key is required to generate notes for a live repository.",
+  },
+  PRIVACY_CALLOUT: {
+    TEXT: "Your key is saved only in this browser and sent straight to your AI provider. Your provider may charge you.",
+  },
+  NO_KEY_FALLBACK: {
+    TITLE: "No key?",
+    DESCRIPTION:
+      "Copy the filtered prompt pack for any chat app, or join the hosted pass waitlist.",
+    COPY_PROMPT_LABEL: "Copy prompt pack",
+    COPIED_PROMPT_LABEL: "Copied prompt pack",
+    WAITLIST_BUTTON_LABEL: "Join the $9 waitlist",
+    WAITLIST_CONFIRMED_NOTE:
+      "Hosted $9 interview pass waitlist is opening soon — check back shortly.",
+  },
+} as const;

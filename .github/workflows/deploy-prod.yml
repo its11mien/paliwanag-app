@@ -1,0 +1,92 @@
+name: Production Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  NODE_OPTIONS: --no-deprecation
+  # Keep in sync with ci-checks.yml BUILD_DIR (Next.js static export -> out).
+  BUILD_DIR: out
+
+jobs:
+  verify:
+    uses: ./.github/workflows/ci-checks.yml
+
+  detect:
+    name: detect-target
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      target: ${{ steps.pick.outputs.target }}
+    env:
+      EXPLICIT_TARGET: ${{ vars.DEPLOY_TARGET }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - id: pick
+        run: |
+          set -euo pipefail
+          target="none"
+          if [ -n "${EXPLICIT_TARGET:-}" ]; then
+            target="$EXPLICIT_TARGET"
+          elif [ -n "${CLOUDFLARE_API_TOKEN:-}" ]; then
+            target="cloudflare"
+          fi
+          echo "target=$target" >> "$GITHUB_OUTPUT"
+          echo "Deploy target: $target"
+
+  deploy-cloudflare:
+    name: deploy-cloudflare
+    needs: detect
+    if: needs.detect.outputs.target == 'cloudflare'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: production
+      url: ${{ vars.PRODUCTION_URL }}
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: build-output
+          path: ${{ env.BUILD_DIR }}
+
+      - name: Deploy to Cloudflare Pages
+        uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd # v3.15.0
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy ${{ env.BUILD_DIR }} --project-name=${{ secrets.CLOUDFLARE_PROJECT_NAME }} --branch=main --commit-hash=${{ github.sha }}
+
+  smoke-test:
+    name: smoke-test
+    needs: deploy-cloudflare
+    if: needs.deploy-cloudflare.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check production URL responds
+        env:
+          PRODUCTION_URL: ${{ vars.PRODUCTION_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "${PRODUCTION_URL:-}" ]; then
+            echo "::warning::PRODUCTION_URL repository variable is not set; skipping smoke test."
+            exit 0
+          fi
+          for i in 1 2 3 4 5; do
+            code=$(curl -sSL -A "Mozilla/5.0" -o /dev/null -w "%{http_code}" "$PRODUCTION_URL" || true)
+            if [ "$code" = "200" ]; then echo "OK"; exit 0; fi
+            echo "Attempt $i returned $code, retrying..."
+            sleep 10
+          done
+          echo "::error::Smoke test failed for $PRODUCTION_URL"
+          exit 1
