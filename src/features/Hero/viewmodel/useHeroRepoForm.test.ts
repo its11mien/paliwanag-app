@@ -15,12 +15,12 @@ describe("useHeroRepoForm", () => {
   it("reads an existing GitHub PAT from localStorage on mount", () => {
     window.localStorage.setItem(
       HERO_CONSTANTS.STORAGE_KEYS.GITHUB_PAT,
-      "ghp_saved123",
+      "test-saved-token",
     );
 
     const { result } = renderHook(() => useHeroRepoForm());
 
-    expect(result.current.token).toBe("ghp_saved123");
+    expect(result.current.token).toBe("test-saved-token");
   });
 
   it("validates the URL on submit and calls onScan with normalized repo and token", () => {
@@ -40,13 +40,13 @@ describe("useHeroRepoForm", () => {
 
     act(() => {
       result.current.handleUrlChange("https://github.com/sample-dev/task-queue/");
-      result.current.handleTokenChange("ghp_secret456");
+      result.current.handleTokenChange("test-token-placeholder");
     });
 
     expect(result.current.urlError).toBeNull();
     expect(
       window.localStorage.getItem(HERO_CONSTANTS.STORAGE_KEYS.GITHUB_PAT),
-    ).toBe("ghp_secret456");
+    ).toBe("test-token-placeholder");
 
     act(() => {
       result.current.handleSubmit({ preventDefault });
@@ -59,7 +59,7 @@ describe("useHeroRepoForm", () => {
         repo: "task-queue",
         normalizedUrl: "https://github.com/sample-dev/task-queue",
       },
-      token: "ghp_secret456",
+      token: "test-token-placeholder",
     });
   });
 
@@ -68,13 +68,13 @@ describe("useHeroRepoForm", () => {
 
     act(() => {
       result.current.toggleTokenAccordion();
-      result.current.handleTokenChange("ghp_abc");
+      result.current.handleTokenChange("test-clear-token");
       result.current.toggleTokenVisibility();
     });
 
     expect(result.current.isTokenAccordionOpen).toBe(true);
     expect(result.current.isTokenVisible).toBe(true);
-    expect(result.current.token).toBe("ghp_abc");
+    expect(result.current.token).toBe("test-clear-token");
 
     act(() => {
       result.current.handleClearToken();
@@ -119,9 +119,9 @@ describe("useHeroRepoForm", () => {
     const { result } = renderHook(() => useHeroRepoForm());
 
     act(() => {
-      result.current.handleTokenChange("ghp_fallback");
+      result.current.handleTokenChange("test-fallback-token");
     });
-    expect(result.current.token).toBe("ghp_fallback");
+    expect(result.current.token).toBe("test-fallback-token");
 
     act(() => {
       result.current.handleClearToken();
