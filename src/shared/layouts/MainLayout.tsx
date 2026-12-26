@@ -36,11 +36,7 @@ export function MainLayout({
         {children}
       </main>
 
-      {footer && (
-        <footer className={MAIN_LAYOUT_STYLES.FOOTER}>
-          <div className={MAIN_LAYOUT_STYLES.FOOTER_INNER}>{footer}</div>
-        </footer>
-      )}
+      {footer}
     </div>
   );
 }

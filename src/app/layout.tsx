@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import Script from "next/script";
+import { FooterView } from "@/features/Footer/view/FooterView";
 import { HeaderView } from "@/features/Header/view/HeaderView";
 import { THEME_CONSTANTS } from "@/shared/constants/theme.constants";
 import { MainLayout } from "@/shared/layouts/MainLayout";
@@ -38,7 +39,9 @@ export default function RootLayout({
         <Script id="theme-init" strategy="beforeInteractive">
           {THEME_CONSTANTS.INIT_SCRIPT}
         </Script>
-        <MainLayout header={<HeaderView />}>{children}</MainLayout>
+        <MainLayout header={<HeaderView />} footer={<FooterView />}>
+          {children}
+        </MainLayout>
       </body>
     </html>
   );
