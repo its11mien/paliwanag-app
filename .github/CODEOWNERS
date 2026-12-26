@@ -1,0 +1,3 @@
+# Pipeline and CI/CD workflow changes require repository owner review.
+/.github/workflows/ @its11mien
+/.github/dependabot.yml @its11mien
