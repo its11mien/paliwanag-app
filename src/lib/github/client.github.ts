@@ -1,0 +1,337 @@
+import {
+  DEFAULT_TOKEN_BUDGET_CAP,
+  estimateTokens,
+  filterGitHubTree,
+} from "@/lib/github/filter.github";
+import type { GitHubTreeEntry } from "@/lib/github/filter.github";
+import { createLibError, PaliwanagLibError } from "@/lib/types/byok.types";
+import type { RepoFile, ScannedRepo } from "@/lib/types/repo.types";
+
+const GITHUB_API_BASE = "https://api.github.com";
+const ALLOWED_GITHUB_HOSTS = new Set(["github.com", "www.github.com"]);
+const OWNER_PATTERN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/;
+const REPO_PATTERN = /^[A-Za-z0-9_.-]+$/;
+const CONTENT_FETCH_CONCURRENCY = 6;
+
+export interface ParsedGitHubCoordinates {
+  readonly owner: string;
+  readonly name: string;
+  readonly url: string;
+}
+
+export interface ScanGitHubRepoOptions {
+  readonly url: string;
+  readonly token?: string | null;
+  readonly tokenBudgetCap?: number;
+  readonly signal?: AbortSignal;
+}
+
+interface GitHubRepoMetadataResponse {
+  readonly name: string;
+  readonly owner: { readonly login: string };
+  readonly html_url: string;
+  readonly private: boolean;
+  readonly default_branch: string;
+}
+
+interface GitHubTreeResponse {
+  readonly tree: readonly GitHubTreeEntry[];
+  readonly truncated?: boolean;
+}
+
+interface GitHubContentResponse {
+  readonly content?: string;
+  readonly encoding?: string;
+}
+
+export const parseGitHubRepoUrl = (rawUrl: string): ParsedGitHubCoordinates => {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) {
+    throw createLibError({
+      code: "INVALID_URL",
+      message: "Enter a GitHub repository URL like https://github.com/owner/repo.",
+      retryable: false,
+    });
+  }
+
+  const normalizedCandidate = /^https?:\/\//i.test(trimmed)
+    ? trimmed
+    : `https://${trimmed}`;
+
+  let parsed: URL;
+  try {
+    parsed = new URL(normalizedCandidate);
+  } catch {
+    throw createLibError({
+      code: "INVALID_URL",
+      message: "Enter a valid GitHub repository URL like https://github.com/owner/repo.",
+      retryable: false,
+    });
+  }
+
+  if (
+    (parsed.protocol !== "https:" && parsed.protocol !== "http:") ||
+    !ALLOWED_GITHUB_HOSTS.has(parsed.hostname.toLowerCase())
+  ) {
+    throw createLibError({
+      code: "INVALID_URL",
+      message: "Only github.com repository URLs are supported.",
+      retryable: false,
+    });
+  }
+
+  const segments = parsed.pathname
+    .replace(/\/+$/, "")
+    .split("/")
+    .filter(Boolean);
+
+  if (segments.length !== 2) {
+    throw createLibError({
+      code: "INVALID_URL",
+      message: "Repository URL must include both owner and repository name.",
+      retryable: false,
+    });
+  }
+
+  const owner = segments[0];
+  const name = segments[1].replace(/\.git$/i, "");
+
+  if (
+    !OWNER_PATTERN.test(owner) ||
+    !REPO_PATTERN.test(name) ||
+    name === "." ||
+    name === ".."
+  ) {
+    throw createLibError({
+      code: "INVALID_URL",
+      message: "Repository owner or name contains unsupported characters.",
+      retryable: false,
+    });
+  }
+
+  return {
+    owner,
+    name,
+    url: `https://github.com/${owner}/${name}`,
+  };
+};
+
+const buildHeaders = (token?: string | null): HeadersInit => {
+  const headers: Record<string, string> = {
+    Accept: "application/vnd.github+json",
+  };
+
+  const trimmedToken = token?.trim();
+  if (trimmedToken) {
+    headers.Authorization = `Bearer ${trimmedToken}`;
+  }
+
+  return headers;
+};
+
+const isAbortError = (error: unknown): boolean =>
+  error instanceof Error && error.name === "AbortError";
+
+const decodeBase64Utf8 = (encoded: string): string => {
+  const cleaned = encoded.replace(/\s+/g, "");
+  const binary = atob(cleaned);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return new TextDecoder("utf-8", { fatal: false }).decode(bytes);
+};
+
+const mapGitHubHttpError = (
+  response: Response,
+  hasToken: boolean,
+): PaliwanagLibError => {
+  const rateLimitRemaining = response.headers.get("x-ratelimit-remaining");
+
+  if (
+    response.status === 429 ||
+    (response.status === 403 && rateLimitRemaining === "0")
+  ) {
+    return createLibError({
+      code: "RATE_LIMITED",
+      message: hasToken
+        ? "GitHub API rate limit reached for this token. Try again shortly."
+        : "GitHub API unauthenticated rate limit reached. Add a personal access token or retry later.",
+      retryable: true,
+    });
+  }
+
+  if (response.status === 401) {
+    return createLibError({
+      code: "PRIVATE_REPO_UNAUTHORIZED",
+      message: "GitHub rejected the provided token. Check that it is valid and not expired.",
+      retryable: false,
+    });
+  }
+
+  if (response.status === 403) {
+    return createLibError({
+      code: "PRIVATE_REPO_UNAUTHORIZED",
+      message: hasToken
+        ? "This token does not have read access to the repository."
+        : "Access denied by GitHub. If this is a private repository, add a token.",
+      retryable: false,
+    });
+  }
+
+  if (response.status === 404) {
+    return createLibError({
+      code: "REPO_NOT_FOUND",
+      message: hasToken
+        ? "Repository not found or your token lacks access."
+        : "Repository not found. If it is private, expand 'Private repo? Add a token' and retry.",
+      retryable: false,
+    });
+  }
+
+  return createLibError({
+    code: "NETWORK_ERROR",
+    message: `GitHub API request failed with status ${response.status}.`,
+    retryable: response.status >= 500,
+  });
+};
+
+const fetchGitHubJson = async <T>(
+  endpoint: string,
+  token?: string | null,
+  signal?: AbortSignal,
+): Promise<T> => {
+  let response: Response;
+  try {
+    response = await fetch(endpoint, {
+      method: "GET",
+      headers: buildHeaders(token),
+      signal,
+    });
+  } catch (error) {
+    if (isAbortError(error)) {
+      throw createLibError({
+        code: "ABORTED",
+        message: "Repository scan was cancelled.",
+        retryable: true,
+      });
+    }
+
+    throw createLibError({
+      code: "NETWORK_ERROR",
+      message: "Unable to reach api.github.com. Check your network connection.",
+      retryable: true,
+    });
+  }
+
+  if (!response.ok) {
+    throw mapGitHubHttpError(response, Boolean(token?.trim()));
+  }
+
+  return (await response.json()) as T;
+};
+
+const encodeFilePath = (filePath: string): string =>
+  filePath
+    .split("/")
+    .map((segment) => encodeURIComponent(segment))
+    .join("/");
+
+const fetchFileContent = async (
+  owner: string,
+  name: string,
+  branch: string,
+  file: RepoFile,
+  token?: string | null,
+  signal?: AbortSignal,
+): Promise<RepoFile> => {
+  const endpoint = `${GITHUB_API_BASE}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}/contents/${encodeFilePath(file.path)}?ref=${encodeURIComponent(branch)}`;
+  const payload = await fetchGitHubJson<GitHubContentResponse>(
+    endpoint,
+    token,
+    signal,
+  );
+
+  if (!payload.content || payload.encoding !== "base64") {
+    return file;
+  }
+
+  const decoded = decodeBase64Utf8(payload.content);
+  return {
+    ...file,
+    content: decoded,
+    estimatedTokens: estimateTokens(decoded.length),
+  };
+};
+
+export const scanGitHubRepo = async ({
+  url,
+  token,
+  tokenBudgetCap = DEFAULT_TOKEN_BUDGET_CAP,
+  signal,
+}: ScanGitHubRepoOptions): Promise<ScannedRepo> => {
+  const coords = parseGitHubRepoUrl(url);
+
+  const metadata = await fetchGitHubJson<GitHubRepoMetadataResponse>(
+    `${GITHUB_API_BASE}/repos/${encodeURIComponent(coords.owner)}/${encodeURIComponent(coords.name)}`,
+    token,
+    signal,
+  );
+
+  const defaultBranch = metadata.default_branch;
+
+  const treeResponse = await fetchGitHubJson<GitHubTreeResponse>(
+    `${GITHUB_API_BASE}/repos/${encodeURIComponent(metadata.owner.login)}/${encodeURIComponent(metadata.name)}/git/trees/${encodeURIComponent(defaultBranch)}?recursive=1`,
+    token,
+    signal,
+  );
+
+  const filtered = filterGitHubTree(treeResponse.tree ?? [], {
+    tokenBudgetCap,
+  });
+
+  const hydratedFiles: RepoFile[] = [];
+  for (
+    let index = 0;
+    index < filtered.highSignalFiles.length;
+    index += CONTENT_FETCH_CONCURRENCY
+  ) {
+    const batch = filtered.highSignalFiles.slice(
+      index,
+      index + CONTENT_FETCH_CONCURRENCY,
+    );
+    const resolvedBatch = await Promise.all(
+      batch.map((file) =>
+        fetchFileContent(
+          metadata.owner.login,
+          metadata.name,
+          defaultBranch,
+          file,
+          token,
+          signal,
+        ),
+      ),
+    );
+    hydratedFiles.push(...resolvedBatch);
+  }
+
+  const actualQueuedTokens = hydratedFiles.reduce(
+    (sum, file) => sum + file.estimatedTokens,
+    0,
+  );
+
+  return {
+    owner: metadata.owner.login,
+    name: metadata.name,
+    url: metadata.html_url || coords.url,
+    isPrivate: Boolean(metadata.private),
+    defaultBranch,
+    highSignalFiles: hydratedFiles,
+    excludedNoise: filtered.excludedNoise,
+    totalFilesScanned: filtered.totalFilesScanned,
+    queuedTokens: actualQueuedTokens,
+    tokenBudgetCap: filtered.tokenBudgetCap,
+    isTruncated: filtered.isTruncated || Boolean(treeResponse.truncated),
+    source: "live",
+  };
+};
