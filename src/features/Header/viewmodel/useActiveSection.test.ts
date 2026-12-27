@@ -58,6 +58,7 @@ describe("useActiveSection", () => {
     class MockIntersectionObserver implements IntersectionObserver {
       readonly root = null;
       readonly rootMargin = "";
+      readonly scrollMargin: string = "0px";
       readonly thresholds: ReadonlyArray<number> = [];
       private readonly observed: Element[] = [];
       readonly disconnect = vi.fn();

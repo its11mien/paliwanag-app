@@ -63,6 +63,7 @@ describe("HeaderView", () => {
     class MockIntersectionObserver implements IntersectionObserver {
       readonly root = null;
       readonly rootMargin = "";
+      readonly scrollMargin: string = "0px";
       readonly thresholds: ReadonlyArray<number> = [];
       readonly disconnect = vi.fn();
       readonly observe = vi.fn();
