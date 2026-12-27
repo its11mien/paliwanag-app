@@ -31,6 +31,7 @@ jobs:
     env:
       EXPLICIT_TARGET: ${{ vars.DEPLOY_TARGET }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
     steps:
       - id: pick
         run: |
@@ -38,8 +39,13 @@ jobs:
           target="none"
           if [ -n "${EXPLICIT_TARGET:-}" ]; then
             target="$EXPLICIT_TARGET"
+          elif [ -n "${CLOUDFLARE_API_TOKEN:-}" ] && [ -n "${VERCEL_TOKEN:-}" ]; then
+            echo "::error::Both Cloudflare and Vercel secrets are set. Set the DEPLOY_TARGET variable to choose one."
+            exit 1
           elif [ -n "${CLOUDFLARE_API_TOKEN:-}" ]; then
             target="cloudflare"
+          elif [ -n "${VERCEL_TOKEN:-}" ]; then
+            target="vercel"
           fi
           echo "target=$target" >> "$GITHUB_OUTPUT"
           echo "Deploy target: $target"
@@ -66,10 +72,38 @@ jobs:
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: pages deploy ${{ env.BUILD_DIR }} --project-name=${{ secrets.CLOUDFLARE_PROJECT_NAME }} --branch=main --commit-hash=${{ github.sha }}
 
+  deploy-vercel:
+    name: deploy-vercel
+    needs: detect
+    if: needs.detect.outputs.target == 'vercel'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: production
+      url: ${{ vars.PRODUCTION_URL }}
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Install Vercel CLI (pinned)
+        run: npm install --global vercel@69.10.0
+      - name: Pull, build, and deploy prebuilt
+        run: |
+          set -euo pipefail
+          vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
+          vercel build --prod --token="$VERCEL_TOKEN"
+          vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN"
+
   smoke-test:
     name: smoke-test
-    needs: deploy-cloudflare
-    if: needs.deploy-cloudflare.result == 'success'
+    needs: [deploy-cloudflare, deploy-vercel]
+    if: always() && (needs.deploy-cloudflare.result == 'success' || needs.deploy-vercel.result == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
