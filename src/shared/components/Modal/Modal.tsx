@@ -74,6 +74,7 @@ export function Modal({
         aria-modal="true"
         aria-labelledby={title ? titleId : undefined}
         aria-describedby={description ? descriptionId : undefined}
+        data-lenis-prevent
         className={cn(MODAL_STYLES.PANEL, MODAL_STYLES.SIZES[size], className)}
       >
         {(title || description) && (

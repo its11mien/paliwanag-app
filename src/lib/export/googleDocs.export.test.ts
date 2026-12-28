@@ -55,4 +55,43 @@ describe("googleDocs.export", () => {
 
     globalThis.ClipboardItem = originalClipboardItem;
   });
+
+  it("renders minimal notes without optional sections cleanly", () => {
+    const minimalNotes = {
+      repoFullName: "minimal/repo",
+      generatedAt: "2026-12-28T00:00:00.000Z",
+      provider: "openai" as const,
+      source: "live" as const,
+      sections: [
+        {
+          key: "overview" as const,
+          title: "Overview",
+          summary: "",
+          items: [
+            {
+              title: "Core Idea",
+              detail: "Simple service.",
+              tag: "inferred" as const,
+            },
+          ],
+        },
+      ],
+      qas: [
+        {
+          id: "q1",
+          question: "Why?",
+          answer: "Because.",
+          tag: "inferred" as const,
+        },
+      ],
+    };
+
+    const html = buildGoogleDocsHtml(minimalNotes);
+    const plain = buildPlainTextNotes(minimalNotes);
+
+    expect(html).toContain("minimal/repo");
+    expect(html).toContain("Inferred");
+    expect(plain).toContain("minimal/repo");
+    expect(plain).toContain("Why?");
+  });
 });

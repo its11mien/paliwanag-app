@@ -1,4 +1,4 @@
-import { FiArrowRight } from "react-icons/fi";
+import type { IconType } from "react-icons";
 import { Button } from "@/shared/components/Button/Button";
 
 export interface ContextBudgetCardProps {
@@ -12,6 +12,8 @@ export interface ContextBudgetCardProps {
   truncatedNotice: string;
   continueLabel: string;
   changeRepoLabel: string;
+  isContinuing?: boolean;
+  ContinueIcon: IconType;
   onContinue: () => void;
   onChangeRepo: () => void;
 }
@@ -27,25 +29,25 @@ export function ContextBudgetCard({
   truncatedNotice,
   continueLabel,
   changeRepoLabel,
+  isContinuing = false,
+  ContinueIcon,
   onContinue,
   onChangeRepo,
 }: ContextBudgetCardProps) {
   return (
-    <aside className="rounded-2xl border border-black/10 bg-white p-6 transition-colors lg:sticky lg:top-20 dark:border-white/10 dark:bg-[#0F2820]">
+    <aside className="rounded-lg border border-line bg-surface p-6 lg:sticky lg:top-20">
       <h2 className="text-base font-semibold tracking-tight text-foreground">
         {title}
       </h2>
-      <p className="mt-1.5 text-sm leading-relaxed text-tertiary dark:text-foreground/70">
-        {subtitle}
-      </p>
+      <p className="mt-1.5 text-sm leading-relaxed text-tertiary">{subtitle}</p>
 
       <div className="mt-6 space-y-2.5">
-        <div className="flex items-center justify-between gap-2 text-xs sm:text-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
           <span className="font-medium text-foreground">
             {estimatedTokensLabel}
           </span>
-          <span className="font-mono text-xs text-tertiary dark:text-foreground/75">
-            {formattedTokenBudget}
+          <span className="font-mono text-xs text-tertiary">
+            {formattedTokenBudget} tokens used
           </span>
         </div>
 
@@ -55,7 +57,7 @@ export function ContextBudgetCard({
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={budgetPercent}
-          className="h-2.5 w-full overflow-hidden rounded-full bg-primary/15 dark:bg-white/10"
+          className="h-2 w-full overflow-hidden rounded-full bg-line"
         >
           <div
             className="h-full rounded-full bg-primary transition-all duration-300"
@@ -64,30 +66,27 @@ export function ContextBudgetCard({
         </div>
 
         {isTruncated && (
-          <p className="rounded-lg bg-warning-soft px-3 py-2 text-xs font-medium text-warning">
+          <p className="rounded-md border border-warning/30 bg-warning-soft px-3 py-2 text-xs font-medium text-warning">
             {truncatedNotice}
           </p>
         )}
       </div>
 
-      <div className="mt-6 flex flex-col gap-3">
+      <div className="mt-6 flex flex-col gap-2.5">
         <Button
           variant="primary"
+          size="lg"
           fullWidth
-          rightIcon={<FiArrowRight className="h-4 w-4" />}
+          isLoading={isContinuing}
+          rightIcon={<ContinueIcon className="h-4 w-4" />}
           onClick={onContinue}
-          className="min-h-[44px] rounded-xl font-semibold"
         >
           {continueLabel}
         </Button>
 
-        <button
-          type="button"
-          onClick={onChangeRepo}
-          className="inline-flex min-h-[44px] w-full items-center justify-center rounded-xl text-sm font-medium text-tertiary transition-colors hover:bg-primary/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer dark:text-foreground/70 dark:hover:bg-white/5 dark:hover:text-foreground"
-        >
+        <Button variant="ghost" fullWidth onClick={onChangeRepo}>
           {changeRepoLabel}
-        </button>
+        </Button>
       </div>
     </aside>
   );

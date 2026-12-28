@@ -11,7 +11,7 @@ describe("PrivacyView", () => {
     vi.restoreAllMocks();
   });
 
-  it("renders the #privacy section, all 3 privacy cards, and the bottom CTA banner", () => {
+  it("renders the #privacy diagram hops, storage note, and calm closing CTA", () => {
     render(createElement(PrivacyView));
 
     const region = screen.getByRole("region", {
@@ -19,21 +19,15 @@ describe("PrivacyView", () => {
     });
     expect(region).toHaveAttribute("id", PRIVACY_CONSTANTS.SECTION_ID);
 
-    PRIVACY_CONSTANTS.CARDS.forEach((card) => {
+    PRIVACY_CONSTANTS.HOPS.forEach((hop) => {
       expect(
-        screen.getByRole("heading", { level: 3, name: card.title }),
+        screen.getByRole("heading", { level: 3, name: hop.label }),
       ).toBeInTheDocument();
-      expect(screen.getByText(card.description)).toBeInTheDocument();
+      expect(screen.getByText(hop.detail)).toBeInTheDocument();
     });
 
     expect(
-      screen.getByRole("heading", {
-        level: 3,
-        name: PRIVACY_CONSTANTS.CTA.HEADING,
-      }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(PRIVACY_CONSTANTS.CTA.SUBTITLE),
+      screen.getByText(PRIVACY_CONSTANTS.STORAGE_NOTE),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("button", {

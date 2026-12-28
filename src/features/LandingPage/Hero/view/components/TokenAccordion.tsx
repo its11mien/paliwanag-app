@@ -1,14 +1,9 @@
 "use client";
 
 import { useId } from "react";
-import {
-  FiChevronDown,
-  FiChevronUp,
-  FiEye,
-  FiEyeOff,
-  FiLock,
-} from "react-icons/fi";
+import type { IconType } from "react-icons";
 import { Button } from "@/shared/components/Button/Button";
+import { Input } from "@/shared/components/Input/Input";
 
 export interface TokenAccordionProps {
   title: string;
@@ -21,6 +16,11 @@ export interface TokenAccordionProps {
   token: string;
   isOpen: boolean;
   isVisible: boolean;
+  LockIcon: IconType;
+  ChevronUpIcon: IconType;
+  ChevronDownIcon: IconType;
+  EyeIcon: IconType;
+  EyeOffIcon: IconType;
   onToggleOpen: () => void;
   onToggleVisibility: () => void;
   onTokenChange: (nextToken: string) => void;
@@ -38,6 +38,11 @@ export function TokenAccordion({
   token,
   isOpen,
   isVisible,
+  LockIcon,
+  ChevronUpIcon,
+  ChevronDownIcon,
+  EyeIcon,
+  EyeOffIcon,
   onToggleOpen,
   onToggleVisibility,
   onTokenChange,
@@ -57,16 +62,16 @@ export function TokenAccordion({
         className="flex min-h-[44px] w-full items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left text-sm font-medium text-foreground transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background cursor-pointer"
       >
         <span className="inline-flex items-center gap-2.5">
-          <FiLock aria-hidden="true" className="h-4 w-4 shrink-0 text-primary" />
+          <LockIcon aria-hidden="true" className="h-4 w-4 shrink-0 text-primary" />
           <span>{title}</span>
         </span>
         {isOpen ? (
-          <FiChevronUp
+          <ChevronUpIcon
             aria-hidden="true"
             className="h-4 w-4 shrink-0 text-tertiary dark:text-foreground/70"
           />
         ) : (
-          <FiChevronDown
+          <ChevronDownIcon
             aria-hidden="true"
             className="h-4 w-4 shrink-0 text-tertiary dark:text-foreground/70"
           />
@@ -79,33 +84,37 @@ export function TokenAccordion({
           className="flex flex-col gap-3 border-t border-tertiary/15 px-4 pb-4 pt-3.5 dark:border-tertiary/25"
         >
           <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
-            <div className="flex min-h-[44px] flex-1 items-center rounded-xl border border-tertiary/30 bg-background pl-3.5 pr-1 text-foreground transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/35 dark:border-tertiary/40 dark:bg-secondary/70">
-              <input
-                id={inputId}
-                type={isVisible ? "text" : "password"}
-                value={token}
-                onChange={(event) => onTokenChange(event.target.value)}
-                placeholder={inputPlaceholder}
-                aria-label={inputLabel}
-                aria-describedby={helperId}
-                autoComplete="off"
-                spellCheck={false}
-                className="min-h-[44px] w-full min-w-0 bg-transparent font-mono text-sm text-foreground placeholder:text-tertiary focus:outline-none dark:placeholder:text-foreground/50"
-              />
-              <button
-                type="button"
-                onClick={onToggleVisibility}
-                aria-label={isVisible ? hideTokenLabel : showTokenLabel}
-                aria-pressed={isVisible}
-                className="inline-flex h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg text-tertiary transition-colors hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer dark:text-foreground/70"
-              >
-                {isVisible ? (
-                  <FiEyeOff aria-hidden="true" className="h-4 w-4" />
-                ) : (
-                  <FiEye aria-hidden="true" className="h-4 w-4" />
-                )}
-              </button>
-            </div>
+            <Input
+              id={inputId}
+              type={isVisible ? "text" : "password"}
+              size="lg"
+              isMonospace
+              value={token}
+              onChange={(event) => onTokenChange(event.target.value)}
+              placeholder={inputPlaceholder}
+              aria-label={inputLabel}
+              aria-describedby={helperId}
+              autoComplete="off"
+              spellCheck={false}
+              containerClassName="flex-1"
+              className="text-sm placeholder:text-tertiary dark:placeholder:text-foreground/50"
+              rightAddon={
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={onToggleVisibility}
+                  aria-label={isVisible ? hideTokenLabel : showTokenLabel}
+                  aria-pressed={isVisible}
+                  className="text-tertiary hover:bg-primary/10 hover:text-primary dark:text-foreground/70"
+                >
+                  {isVisible ? (
+                    <EyeOffIcon aria-hidden="true" className="h-4 w-4" />
+                  ) : (
+                    <EyeIcon aria-hidden="true" className="h-4 w-4" />
+                  )}
+                </Button>
+              }
+            />
 
             <Button
               variant="outline"

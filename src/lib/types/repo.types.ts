@@ -29,6 +29,7 @@ export interface ScannedRepo {
   readonly url: string;
   readonly isPrivate: boolean;
   readonly defaultBranch: string;
+  readonly commitSha?: string;
   readonly highSignalFiles: readonly RepoFile[];
   readonly excludedNoise: readonly ExcludedNoiseGroup[];
   readonly totalFilesScanned: number;

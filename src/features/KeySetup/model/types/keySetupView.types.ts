@@ -20,6 +20,7 @@ export interface KeySetupGeneratePayload {
 
 export interface KeySetupViewProps {
   readonly repo?: ScannedRepo;
+  readonly isDemoMode?: boolean;
   readonly onGenerate?: (payload: KeySetupGeneratePayload) => void;
   readonly onStepClick?: (step: WorkflowStep) => void;
   readonly onJoinWaitlist?: () => void;

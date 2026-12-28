@@ -1,3 +1,11 @@
+import {
+  FiArrowRight,
+  FiChevronDown,
+  FiChevronUp,
+  FiCompass,
+  FiFileText,
+  FiFilter,
+} from "react-icons/fi";
 import type { ExcludedNoiseCategory } from "@/lib/types/repo.types";
 
 export const EXCLUDED_CATEGORY_LABELS: Record<ExcludedNoiseCategory, string> = {
@@ -11,6 +19,17 @@ export const EXCLUDED_CATEGORY_LABELS: Record<ExcludedNoiseCategory, string> = {
 };
 
 export const FILE_REVIEW_CONSTANTS = {
+  STATES: {
+    SCANNING_REPO_FALLBACK: "Scanning repository...",
+    SCANNING_SPINNER_LABEL: "Scanning repository tree",
+    SCANNING_HEADING: "Scanning repository files...",
+    SCANNING_DESCRIPTION_PREFIX:
+      "Filtering out noise and selecting high-signal source files from ",
+    ERROR_REPO_FALLBACK: "Repository error",
+    ERROR_TITLE: "Unable to scan repository",
+    ERROR_EMPTY_MESSAGE: "No repository data available.",
+    TAKE_TOUR_LABEL: "Take the tour",
+  },
   STATS: {
     FOUND_SUFFIX: "found",
     FOUND_SUBTITLE: "Total blobs in tree",
@@ -41,5 +60,13 @@ export const FILE_REVIEW_CONSTANTS = {
       "Large repository trimmed to stay within the token budget cap.",
     CONTINUE_BUTTON_LABEL: "Continue",
     CHANGE_REPO_LABEL: "Change repo",
+  },
+  ICONS: {
+    TOUR: FiCompass,
+    CONTINUE: FiArrowRight,
+    FILTER: FiFilter,
+    FILE: FiFileText,
+    CHEVRON_DOWN: FiChevronDown,
+    CHEVRON_UP: FiChevronUp,
   },
 } as const;

@@ -1,11 +1,10 @@
 "use client";
 
 import { useId } from "react";
-import { FiExternalLink, FiEye, FiEyeOff } from "react-icons/fi";
-import { HiSparkles } from "react-icons/hi";
+import type { IconType } from "react-icons";
 import type { AIProviderOption } from "@/features/KeySetup/model/types/keySetupView.types";
 import { Button } from "@/shared/components/Button/Button";
-import { cn } from "@/shared/utils/cn.utils";
+import { Input } from "@/shared/components/Input/Input";
 
 export interface ApiKeyCardProps {
   provider: AIProviderOption;
@@ -17,12 +16,30 @@ export interface ApiKeyCardProps {
   showKeyLabel: string;
   hideKeyLabel: string;
   keyError: string | null;
+  keyWarning?: string | null;
+  isSampleMode: boolean;
+  canGenerate: boolean;
+  isGenerating?: boolean;
   generateButtonLabel: string;
+  generateSampleButtonLabel: string;
+  useOwnKeyLabel: string;
+  backToSampleLabel?: string;
+  sampleNoticeText: string;
+  sampleDescriptionText?: string;
+  storedLocallyHint: string;
+  validatedPrefix?: string;
   clearButtonLabel: string;
+  ExternalLinkIcon: IconType;
+  EyeIcon: IconType;
+  EyeOffIcon: IconType;
+  GenerateIcon: IconType;
+  CheckIcon: IconType;
   onApiKeyChange: (nextKey: string) => void;
   onToggleShowKey: () => void;
   onGenerate: () => void;
   onClearStoredKey: () => void;
+  onSwitchToOwnKey?: () => void;
+  onBackToSampleMode?: () => void;
 }
 
 export function ApiKeyCard({
@@ -35,18 +52,75 @@ export function ApiKeyCard({
   showKeyLabel,
   hideKeyLabel,
   keyError,
+  keyWarning = null,
+  isSampleMode,
+  canGenerate,
+  isGenerating = false,
   generateButtonLabel,
+  generateSampleButtonLabel,
+  useOwnKeyLabel,
+  backToSampleLabel = "Back to Sample mode",
+  sampleNoticeText,
+  sampleDescriptionText = "Explore the real sample notes immediately without adding an API key.",
+  storedLocallyHint,
+  validatedPrefix = "Key format looks valid · ",
   clearButtonLabel,
+  ExternalLinkIcon,
+  EyeIcon,
+  EyeOffIcon,
+  GenerateIcon,
+  CheckIcon,
   onApiKeyChange,
   onToggleShowKey,
   onGenerate,
   onClearStoredKey,
+  onSwitchToOwnKey,
+  onBackToSampleMode,
 }: ApiKeyCardProps) {
   const inputId = useId();
-  const errorId = useId();
+  const isValidated = !isSampleMode && canGenerate && !keyError;
+
+  if (isSampleMode) {
+    return (
+      <div className="space-y-4 rounded-lg border border-line bg-surface p-6">
+        <div className="space-y-1.5">
+          <p className="text-base font-semibold text-foreground">
+            {sampleNoticeText}
+          </p>
+          <p className="text-sm text-tertiary">
+            {sampleDescriptionText}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-4">
+          <Button
+            variant="primary"
+            size="lg"
+            isLoading={isGenerating}
+            disabled={isGenerating}
+            leftIcon={<GenerateIcon className="h-4 w-4" />}
+            onClick={onGenerate}
+          >
+            {generateSampleButtonLabel}
+          </Button>
+
+          {onSwitchToOwnKey && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={onSwitchToOwnKey}
+              className="min-h-[44px] text-sm font-medium text-tertiary hover:text-primary"
+            >
+              {useOwnKeyLabel}
+            </Button>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="rounded-2xl border border-black/10 bg-white p-5 transition-colors sm:p-6 dark:border-white/10 dark:bg-[#0F2820]">
+    <div className="rounded-lg border border-line bg-surface p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <label
           htmlFor={inputId}
@@ -59,77 +133,94 @@ export function ApiKeyCard({
           href={provider.docsUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-primary transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-sm"
+          className="inline-flex items-center gap-1.5 rounded-sm text-xs font-medium text-primary transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           <span>{docsLinkLabel}</span>
-          <FiExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
+          <ExternalLinkIcon aria-hidden="true" className="h-3.5 w-3.5" />
         </a>
       </div>
 
-      <div
-        className={cn(
-          "mt-3 flex min-h-[44px] items-center rounded-xl border bg-background pl-3.5 pr-1 text-foreground transition-colors focus-within:ring-2 dark:bg-secondary/70",
-          keyError
-            ? "border-danger focus-within:border-danger focus-within:ring-danger/35"
-            : "border-tertiary/30 focus-within:border-primary focus-within:ring-primary/35 dark:border-white/15",
-        )}
-      >
-        <input
-          id={inputId}
-          type={showKey ? "text" : "password"}
-          value={apiKey}
-          onChange={(event) => onApiKeyChange(event.target.value)}
-          placeholder={placeholder}
-          aria-invalid={keyError ? true : undefined}
-          aria-describedby={keyError ? errorId : undefined}
-          autoComplete="off"
-          spellCheck={false}
-          className="min-h-[44px] w-full min-w-0 bg-transparent font-mono text-sm text-foreground placeholder:font-sans placeholder:text-tertiary focus:outline-none dark:placeholder:text-foreground/50"
-        />
-        <button
-          type="button"
-          onClick={onToggleShowKey}
-          aria-label={showKey ? hideKeyLabel : showKeyLabel}
-          aria-pressed={showKey}
-          className="inline-flex h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg text-tertiary transition-colors hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer dark:text-foreground/70"
-        >
-          {showKey ? (
-            <FiEyeOff aria-hidden="true" className="h-4 w-4" />
-          ) : (
-            <FiEye aria-hidden="true" className="h-4 w-4" />
-          )}
-        </button>
-      </div>
+      <Input
+        id={inputId}
+        type={showKey ? "text" : "password"}
+        size="lg"
+        isMonospace
+        value={apiKey}
+        onChange={(event) => onApiKeyChange(event.target.value)}
+        placeholder={placeholder}
+        hint={isValidated ? undefined : storedLocallyHint}
+        error={keyError ?? undefined}
+        autoComplete="off"
+        spellCheck={false}
+        containerClassName="mt-3"
+        rightAddon={
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={onToggleShowKey}
+            aria-label={showKey ? hideKeyLabel : showKeyLabel}
+            aria-pressed={showKey}
+            className="h-9 w-9 text-tertiary hover:text-primary"
+          >
+            {showKey ? (
+              <EyeOffIcon aria-hidden="true" className="h-4 w-4" />
+            ) : (
+              <EyeIcon aria-hidden="true" className="h-4 w-4" />
+            )}
+          </Button>
+        }
+      />
 
-      {keyError && (
-        <p
-          id={errorId}
-          role="alert"
-          className="mt-3 rounded-xl border border-danger/25 bg-danger-soft px-3.5 py-2.5 text-sm font-medium text-danger"
-        >
-          {keyError}
+      {keyWarning && !keyError && (
+        <p className="mt-2 text-xs font-medium text-warning">{keyWarning}</p>
+      )}
+
+      {isValidated && !keyWarning && (
+        <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-primary">
+          <CheckIcon aria-hidden="true" className="h-3.5 w-3.5" />
+          <span>
+            {validatedPrefix}
+            {storedLocallyHint}
+          </span>
         </p>
       )}
 
       <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
         <Button
           variant="primary"
-          leftIcon={<HiSparkles className="h-4 w-4" />}
+          size="lg"
+          isLoading={isGenerating}
+          disabled={!canGenerate || isGenerating}
+          leftIcon={<GenerateIcon className="h-4 w-4" />}
           onClick={onGenerate}
-          className="min-h-[44px] flex-1 rounded-xl px-5 font-semibold"
+          className="flex-1"
         >
           {generateButtonLabel}
         </Button>
 
         <Button
           variant="outline"
+          size="lg"
           onClick={onClearStoredKey}
           disabled={apiKey.length === 0}
-          className="min-h-[44px] shrink-0 rounded-xl px-4"
+          className="shrink-0"
         >
           {clearButtonLabel}
         </Button>
       </div>
+
+      {onBackToSampleMode && (
+        <div className="mt-3 border-t border-line pt-3">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={onBackToSampleMode}
+            className="min-h-[44px] text-sm font-medium text-tertiary hover:text-primary"
+          >
+            {backToSampleLabel}
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

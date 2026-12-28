@@ -1,21 +1,20 @@
-import {
-  FiAlertTriangle,
-  FiCheck,
-  FiChevronsDown,
-  FiChevronsUp,
-  FiCopy,
-  FiDownload,
-  FiGithub,
-} from "react-icons/fi";
-import { LuGraduationCap } from "react-icons/lu";
-import { Badge } from "@/shared/components/Badge/Badge";
+"use client";
+
+import { useState } from "react";
+import type { IconType } from "react-icons";
+import { NOTES_CONSTANTS } from "@/features/Notes/model/constants/notesView.constants";
 import { Button } from "@/shared/components/Button/Button";
 import { cn } from "@/shared/utils/cn.utils";
 
 export interface NotesHeaderCardProps {
   repoLabel: string;
+  commitSha?: string;
+  branch?: string;
+  providerLabel?: string;
+  generatedDateLabel?: string;
+  evidenceSummaryLabel?: string;
   isSample: boolean;
-  sampleBadgeLabel: string;
+  startTourLabel?: string;
   basedOnLabel: string;
   title: string;
   allExpanded: boolean;
@@ -31,6 +30,14 @@ export interface NotesHeaderCardProps {
   downloadingDocxLabel: string;
   disclaimer: string;
   exportError: string | null;
+  CheckIcon: IconType;
+  ChevronsDownIcon: IconType;
+  ChevronsUpIcon: IconType;
+  CopyIcon: IconType;
+  DownloadIcon: IconType;
+  GithubIcon: IconType;
+  PracticeIcon: IconType;
+  onStartTour?: () => void;
   onToggleExpandAll: () => void;
   onTogglePracticeMode: () => void;
   onCopyGoogleDocs: () => void;
@@ -39,8 +46,13 @@ export interface NotesHeaderCardProps {
 
 export function NotesHeaderCard({
   repoLabel,
+  commitSha,
+  branch,
+  providerLabel,
+  generatedDateLabel,
+  evidenceSummaryLabel,
   isSample,
-  sampleBadgeLabel,
+  startTourLabel,
   basedOnLabel,
   title,
   allExpanded,
@@ -56,107 +68,171 @@ export function NotesHeaderCard({
   downloadingDocxLabel,
   disclaimer,
   exportError,
+  CheckIcon,
+  ChevronsDownIcon,
+  ChevronsUpIcon,
+  CopyIcon,
+  DownloadIcon,
+  GithubIcon,
+  PracticeIcon,
+  onStartTour,
   onToggleExpandAll,
   onTogglePracticeMode,
   onCopyGoogleDocs,
   onDownloadDocx,
 }: NotesHeaderCardProps) {
+  const [mobileToolsOpen, setMobileToolsOpen] = useState(false);
+
   return (
-    <div className="mx-auto max-w-[1400px] px-4 pt-8 md:px-6 lg:px-8">
-      <div className="overflow-hidden rounded-2xl border border-black/10 bg-white transition-colors dark:border-white/10 dark:bg-[#0F2820]">
-        <div className="flex flex-col justify-between gap-6 p-6 lg:flex-row lg:items-center">
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-black/10 bg-background px-3 py-1 font-mono text-xs font-medium text-foreground dark:border-white/15 dark:bg-secondary/70">
-                <FiGithub aria-hidden="true" className="h-3.5 w-3.5 text-primary" />
+    <div className="mx-auto max-w-[1400px] px-5 pt-8 md:px-8 xl:px-10">
+      <div className="border-b border-line pb-6">
+        <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
+          <div className="space-y-2.5">
+            <div
+              data-tour="file-filtering"
+              className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-tertiary"
+            >
+              <span className="inline-flex items-center gap-1.5 font-mono font-medium text-foreground">
+                <GithubIcon
+                  aria-hidden="true"
+                  className="h-3.5 w-3.5 text-primary"
+                />
                 <span>{repoLabel}</span>
               </span>
-              {isSample && (
-                <Badge tone="warning" size="sm">
-                  {sampleBadgeLabel}
-                </Badge>
+              {branch && <span className="font-mono">{branch}</span>}
+              {commitSha && (
+                <span className="font-mono text-primary">
+                  {commitSha.slice(0, 7)}
+                </span>
               )}
-              <span className="text-xs text-tertiary dark:text-foreground/65">
-                {basedOnLabel}
-              </span>
+              <span>·</span>
+              <span>{basedOnLabel}</span>
+              {providerLabel && (
+                <>
+                  <span>·</span>
+                  <span>{providerLabel}</span>
+                </>
+              )}
+              {generatedDateLabel && (
+                <>
+                  <span>·</span>
+                  <span>{generatedDateLabel}</span>
+                </>
+              )}
+              {isSample && onStartTour && startTourLabel && (
+                <>
+                  <span>·</span>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={onStartTour}
+                    className="min-h-[44px] px-2 text-xs font-medium text-tertiary hover:text-primary"
+                  >
+                    {startTourLabel}
+                  </Button>
+                </>
+              )}
             </div>
 
-            <h1 className="text-2xl font-bold tracking-tight text-foreground md:text-3xl">
+            <h1 className="font-serif text-3xl font-normal tracking-tight text-foreground sm:text-4xl">
               {title}
             </h1>
+
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-tertiary">
+              {evidenceSummaryLabel && (
+                <span className="font-medium text-foreground">
+                  <span className="nb-mark">{evidenceSummaryLabel}</span>
+                </span>
+              )}
+              <span>{disclaimer}</span>
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <Button
-              variant="outline"
-              size="sm"
-              leftIcon={
-                allExpanded ? (
-                  <FiChevronsUp className="h-4 w-4" />
-                ) : (
-                  <FiChevronsDown className="h-4 w-4" />
-                )
-              }
-              onClick={onToggleExpandAll}
-              className="min-h-[44px] rounded-xl px-3.5"
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
+            <div
+              data-tour="export-options"
+              className="flex flex-wrap items-center gap-2 sm:order-last"
             >
-              {allExpanded ? collapseAllLabel : expandAllLabel}
-            </Button>
+              <Button
+                variant="primary"
+                size="md"
+                isLoading={isDownloadingDocx}
+                loadingLabel={downloadingDocxLabel}
+                leftIcon={<DownloadIcon className="h-4 w-4" />}
+                onClick={onDownloadDocx}
+                className="flex-1 sm:flex-none"
+              >
+                {downloadDocxLabel}
+              </Button>
 
-            <Button
-              variant={practiceMode ? "primary" : "outline"}
-              size="sm"
-              aria-pressed={practiceMode}
-              leftIcon={<LuGraduationCap className="h-4 w-4" />}
-              onClick={onTogglePracticeMode}
+              <Button
+                variant="outline"
+                size="md"
+                aria-expanded={mobileToolsOpen}
+                onClick={() => setMobileToolsOpen((prev) => !prev)}
+                className="shrink-0 sm:hidden"
+              >
+                {mobileToolsOpen
+                  ? NOTES_CONSTANTS.HEADER.MOBILE_HIDE_TOOLS_LABEL
+                  : NOTES_CONSTANTS.HEADER.MOBILE_MORE_LABEL}
+              </Button>
+            </div>
+
+            <div
               className={cn(
-                "min-h-[44px] rounded-xl px-3.5",
-                practiceMode && "font-semibold",
+                "flex-wrap items-center gap-2.5",
+                mobileToolsOpen ? "flex" : "hidden sm:flex",
               )}
             >
-              {practiceModeLabel}
-            </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                leftIcon={
+                  allExpanded ? (
+                    <ChevronsUpIcon className="h-4 w-4" />
+                  ) : (
+                    <ChevronsDownIcon className="h-4 w-4" />
+                  )
+                }
+                onClick={onToggleExpandAll}
+              >
+                {allExpanded ? collapseAllLabel : expandAllLabel}
+              </Button>
 
-            <Button
-              variant="outline"
-              size="sm"
-              aria-live="polite"
-              leftIcon={
-                copiedGoogleDocs ? (
-                  <FiCheck className="h-4 w-4 text-success" />
-                ) : (
-                  <FiCopy className="h-4 w-4" />
-                )
-              }
-              onClick={onCopyGoogleDocs}
-              className="min-h-[44px] rounded-xl px-3.5"
-            >
-              {copiedGoogleDocs ? copiedGoogleDocsLabel : copyGoogleDocsLabel}
-            </Button>
+              <Button
+                variant={practiceMode ? "primary" : "outline"}
+                size="sm"
+                aria-pressed={practiceMode}
+                leftIcon={<PracticeIcon className="h-4 w-4" />}
+                onClick={onTogglePracticeMode}
+                className={cn(practiceMode && "font-semibold")}
+              >
+                {practiceModeLabel}
+              </Button>
 
-            <Button
-              variant="primary"
-              size="sm"
-              isLoading={isDownloadingDocx}
-              loadingLabel={downloadingDocxLabel}
-              leftIcon={<FiDownload className="h-4 w-4" />}
-              onClick={onDownloadDocx}
-              className="min-h-[44px] rounded-xl px-4 font-semibold"
-            >
-              {downloadDocxLabel}
-            </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                aria-live="polite"
+                leftIcon={
+                  copiedGoogleDocs ? (
+                    <CheckIcon className="h-4 w-4 text-success" />
+                  ) : (
+                    <CopyIcon className="h-4 w-4" />
+                  )
+                }
+                onClick={onCopyGoogleDocs}
+              >
+                {copiedGoogleDocs ? copiedGoogleDocsLabel : copyGoogleDocsLabel}
+              </Button>
+            </div>
           </div>
-        </div>
-
-        <div className="flex items-center gap-2.5 border-t border-warning/20 bg-warning-soft/80 px-6 py-3 text-xs font-medium text-warning dark:border-warning/30 dark:bg-warning/15 dark:text-[#F5C563]">
-          <FiAlertTriangle aria-hidden="true" className="h-4 w-4 shrink-0" />
-          <p>{disclaimer}</p>
         </div>
 
         {exportError && (
           <p
             role="alert"
-            className="border-t border-danger/20 bg-danger-soft px-6 py-2.5 text-xs font-medium text-danger"
+            className="mt-4 rounded-md border border-danger/30 bg-danger-soft px-4 py-2.5 text-sm font-medium text-danger"
           >
             {exportError}
           </p>

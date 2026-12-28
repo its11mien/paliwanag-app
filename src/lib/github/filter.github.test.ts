@@ -3,103 +3,166 @@ import {
   DEFAULT_TOKEN_BUDGET_CAP,
   estimateTokens,
   filterGitHubTree,
+  MAX_SELECTED_FILES,
+  MAX_TOKENS_PER_FILE,
+  scoreHighSignalFile,
 } from "./filter.github";
 import type { GitHubTreeEntry } from "./filter.github";
 
 describe("filterGitHubTree", () => {
-  it("excludes 100% of node_modules, .git, lockfiles, images/media, and build directories", () => {
+  it("excludes universal multi-language noise, tests, lockfiles, generated files, styling, and demo fixtures while preserving manifests and lib logic", () => {
     const entries: GitHubTreeEntry[] = [
-      // Noise: dependencies
+      // Dependencies across ecosystems
       { path: "node_modules/react/index.js", size: 1200, type: "blob" },
-      { path: "apps/web/node_modules/next/package.json", size: 800, type: "blob" },
-      // Noise: .git
+      { path: ".venv/lib/python3.11/site.py", size: 800, type: "blob" },
+      { path: "services/api/__pycache__/app.cpython-311.pyc", size: 500, type: "blob" },
+      { path: "ios/Pods/AFNetworking/AF.m", size: 900, type: "blob" },
+      // Git metadata
       { path: ".git/HEAD", size: 23, type: "blob" },
-      { path: ".git/objects/pack/pack-123.idx", size: 4000, type: "blob" },
-      // Noise: lockfiles
-      { path: "package-lock.json", size: 240_000, type: "blob" },
-      { path: "pnpm-lock.yaml", size: 150_000, type: "blob" },
-      { path: "yarn.lock", size: 180_000, type: "blob" },
-      { path: "bun.lockb", size: 95_000, type: "blob" },
-      // Noise: images & media
-      { path: "public/logo.png", size: 15_000, type: "blob" },
-      { path: "public/paliwanag_logo.svg", size: 8_345, type: "blob" },
-      { path: "assets/demo.mp4", size: 4_000_000, type: "blob" },
-      { path: "assets/hero.webp", size: 22_000, type: "blob" },
-      // Noise: build folders
+      // Build outputs
       { path: "dist/index.js", size: 12_000, type: "blob" },
       { path: ".next/server/app/page.js", size: 18_000, type: "blob" },
-      { path: "out/index.html", size: 6_400, type: "blob" },
-      { path: "build/bundle.js", size: 9_000, type: "blob" },
-      { path: "coverage/lcov.info", size: 4_200, type: "blob" },
-      // Directories (tree entries should be ignored)
+      { path: "bin/Debug/app.dll", size: 4_000, type: "blob" },
+      { path: "obj/Release/net8.0/app.cs", size: 1_200, type: "blob" },
+      { path: "pkg.egg-info/PKG-INFO", size: 400, type: "blob" },
+      // Lockfiles
+      { path: "package-lock.json", size: 240_000, type: "blob" },
+      { path: "Cargo.lock", size: 80_000, type: "blob" },
+      { path: "poetry.lock", size: 90_000, type: "blob" },
+      { path: "flake.lock", size: 10_000, type: "blob" },
+      { path: "pubspec.lock", size: 15_000, type: "blob" },
+      // Images/media
+      { path: "public/paliwanag_logo.svg", size: 8_345, type: "blob" },
+      // Generated & minified
+      { path: "proto/orders.pb.go", size: 2_000, type: "blob" },
+      { path: "proto/orders_pb2.py", size: 2_000, type: "blob" },
+      { path: "src/schema.generated.ts", size: 3_000, type: "blob" },
+      { path: "public/app.bundle.js", size: 8_000, type: "blob" },
+      { path: "src/app.min.js", size: 4_000, type: "blob" },
+      // Tests, specs, fixtures, mocks, stories
+      { path: "src/queue/worker.test.ts", size: 1_600, type: "blob" },
+      { path: "src/queue/worker.spec.ts", size: 1_400, type: "blob" },
+      { path: "pkg/server/handler_test.go", size: 1_200, type: "blob" },
+      { path: "api/test_auth.py", size: 900, type: "blob" },
+      { path: "api/auth_test.py", size: 900, type: "blob" },
+      { path: "spec/models/user_spec.rb", size: 800, type: "blob" },
+      { path: "src/test/java/OrderTest.java", size: 1_100, type: "blob" },
+      { path: "Tests/BillingTests.cs", size: 1_100, type: "blob" },
+      { path: "src/Button.stories.tsx", size: 1_000, type: "blob" },
+      { path: "src/__mocks__/github.ts", size: 500, type: "blob" },
+      { path: "src/fixtures/sample.json", size: 500, type: "blob" },
+      // Styling, boilerplate constants & demo fixtures
+      { path: "src/app/globals.css", size: 3_000, type: "blob" },
+      { path: "src/styles/theme.scss", size: 1_200, type: "blob" },
+      { path: "src/shared/Button/button.styles.ts", size: 800, type: "blob" },
+      { path: "src/features/Hero/heroView.constants.ts", size: 1_200, type: "blob" },
+      { path: "src/lib/demo/note.demo.ts", size: 24_000, type: "blob" },
+      { path: "samples/example.ts", size: 900, type: "blob" },
+      // Tree entry (ignored)
       { path: "src", type: "tree" },
-      // High-signal files
-      { path: "README.md", size: 1200, type: "blob" },
+      // High-signal production files (MUST be kept)
+      { path: "README.md", size: 1_200, type: "blob" },
       { path: "package.json", size: 600, type: "blob" },
       { path: "db/schema.sql", size: 900, type: "blob" },
       { path: "next.config.ts", size: 320, type: "blob" },
-      { path: "src/queue/worker.ts", size: 1600, type: "blob" },
+      { path: "src/lib/ai/client.ai.ts", size: 2_400, type: "blob" },
     ];
 
     const result = filterGitHubTree(entries);
-    const queuedPaths = result.highSignalFiles.map((file) => file.path);
-
-    expect(queuedPaths).toEqual([
+    expect(result.highSignalFiles.map((f) => f.path)).toEqual([
       "README.md",
       "package.json",
       "db/schema.sql",
       "next.config.ts",
-      "src/queue/worker.ts",
+      "src/lib/ai/client.ai.ts",
     ]);
 
-    expect(
-      queuedPaths.some(
-        (filePath) =>
-          filePath.includes("node_modules") ||
-          filePath.includes(".git") ||
-          filePath.includes("dist/") ||
-          filePath.includes(".next/") ||
-          filePath.includes("out/") ||
-          filePath.includes("build/") ||
-          filePath.includes("coverage/") ||
-          /(lock\.json|lock\.yaml|yarn\.lock|bun\.lockb|\.png|\.svg|\.mp4|\.webp)$/i.test(
-            filePath,
-          ),
-      ),
-    ).toBe(false);
-
-    expect(result.totalFilesScanned).toBe(22);
-    expect(result.tokenBudgetCap).toBe(DEFAULT_TOKEN_BUDGET_CAP);
-    expect(result.isTruncated).toBe(false);
-
-    const groupCounts = new Map(
-      result.excludedNoise.map((group) => [group.category, group.count]),
+    const totalExcluded = result.excludedNoise.reduce(
+      (sum, group) => sum + group.count,
+      0,
     );
-    expect(groupCounts.get("dependencies")).toBe(2);
-    expect(groupCounts.get("git_metadata")).toBe(2);
-    expect(groupCounts.get("lockfiles")).toBe(4);
-    expect(groupCounts.get("images_media")).toBe(4);
-    expect(groupCounts.get("build_output")).toBe(5);
+    expect(result.highSignalFiles.length + totalExcluded).toBe(
+      result.totalFilesScanned,
+    );
+    expect(result.tokenBudgetCap).toBe(DEFAULT_TOKEN_BUDGET_CAP);
+    expect(result.maxSelectedFiles).toBe(MAX_SELECTED_FILES);
+    expect(result.isTruncated).toBe(false);
   });
 
-  it("prioritizes README, manifests, schemas, config, and entry files before truncating at the token cap", () => {
-    const entries: GitHubTreeEntry[] = [
-      { path: "src/utils/helper.ts", size: 4000, type: "blob" }, // 1000 tokens (priority 50)
-      { path: "src/app/page.tsx", size: 800, type: "blob" }, // 200 tokens (priority 75)
-      { path: "package.json", size: 400, type: "blob" }, // 100 tokens (priority 90)
-      { path: "README.md", size: 800, type: "blob" }, // 200 tokens (priority 100)
-      { path: "prisma/schema.prisma", size: 400, type: "blob" }, // 100 tokens (priority 85)
+  it("scores Tiers 1-7 accurately and prevents UI types or broad models/types dirs from getting Tier 3 schema priority", () => {
+    expect(scoreHighSignalFile("README.md", 400)?.priority).toBe(100);
+    expect(scoreHighSignalFile("ARCHITECTURE.md", 400)?.priority).toBe(100);
+    expect(scoreHighSignalFile("Cargo.toml", 400)?.priority).toBe(90);
+    expect(scoreHighSignalFile("App.csproj", 400)?.priority).toBe(90);
+    expect(scoreHighSignalFile("prisma/schema.prisma", 400)?.priority).toBe(85);
+    expect(scoreHighSignalFile("alembic/versions/001.py", 400)?.priority).toBe(85);
+    expect(scoreHighSignalFile("next.config.ts", 400)?.priority).toBe(80);
+    expect(scoreHighSignalFile("src/services/billing.ts", 400)?.priority).toBe(70);
+    expect(scoreHighSignalFile("src/utils/format.ts", 400)?.priority).toBe(50);
+    expect(
+      scoreHighSignalFile("src/features/Footer/model/types/footerView.types.ts", 86)
+        ?.priority,
+    ).toBe(30);
+    expect(
+      scoreHighSignalFile("src/features/Notes/view/components/Badge.tsx", 600)
+        ?.priority,
+    ).toBe(30);
+    // Broad `models/` dir must NOT trigger Tier 3 (85)
+    expect(scoreHighSignalFile("src/models/user.ts", 400)?.priority).toBe(50);
+  });
+
+  it("recognizes multi-language entry points across Go, Rust, Python, Java, C#, and Ruby", () => {
+    const entryPoints = [
+      "main.go",
+      "cmd/server/main.go",
+      "src/lib.rs",
+      "src/main.rs",
+      "Program.cs",
+      "wsgi.py",
+      "Application.java",
+      "src/main/java/Application.java",
+      "config/routes.rb",
     ];
 
-    const result = filterGitHubTree(entries, { tokenBudgetCap: 600 });
+    for (const filePath of entryPoints) {
+      expect(scoreHighSignalFile(filePath, 400)?.priority).toBe(80);
+    }
+  });
 
-    expect(result.highSignalFiles.map((file) => file.path)).toEqual([
-      "README.md",
-      "package.json",
-      "prisma/schema.prisma",
-      "src/app/page.tsx",
+  it("enforces MAX_TOKENS_PER_FILE, MAX_SELECTED_FILES, DEFAULT_TOKEN_BUDGET_CAP, deduplication, and same-tier diversity", () => {
+    const oversizedBytes = (MAX_TOKENS_PER_FILE + 500) * 4;
+    const entries: GitHubTreeEntry[] = [
+      // Duplicate paths with Windows backslash normalization
+      { path: "README.md", size: 400, type: "blob" },
+      { path: "\\README.md", size: 400, type: "blob" },
+      // Oversized file should be skipped without starving smaller files
+      { path: "src/lib/huge-generated-like.ts", size: oversizedBytes, type: "blob" },
+      // Multiple files in same tier across two directories (diversity test)
+      { path: "src/alpha/a1.ts", size: 400, type: "blob" },
+      { path: "src/alpha/a2.ts", size: 400, type: "blob" },
+      { path: "src/alpha/a3.ts", size: 400, type: "blob" },
+      { path: "src/beta/b1.ts", size: 400, type: "blob" },
+      { path: "src/beta/b2.ts", size: 400, type: "blob" },
+    ];
+
+    const result = filterGitHubTree(entries, {
+      maxSelectedFiles: 4,
+      tokenBudgetCap: 10_000,
+    });
+
+    // Oversized file skipped cleanly
+    expect(result.oversizedSkippedCount).toBe(1);
+    expect(result.oversizedSkippedPaths).toEqual([
+      "src/lib/huge-generated-like.ts",
     ]);
-    expect(result.queuedTokens).toBe(600);
+    // Capped at maxSelectedFiles = 4, no duplicate README, and round-robin diversity picks beta/b1 before alpha/a2
+    expect(result.highSignalFiles.map((f) => f.path)).toEqual([
+      "README.md",
+      "src/alpha/a1.ts",
+      "src/beta/b1.ts",
+      "src/alpha/a2.ts",
+    ]);
+    expect(result.budgetSkippedCount).toBe(2);
     expect(result.isTruncated).toBe(true);
   });
 

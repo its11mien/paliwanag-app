@@ -140,24 +140,24 @@ describe("useActiveSection", () => {
   it("smooth-scrolls to the target section and updates the URL hash on click", () => {
     mountSections();
     const pushStateSpy = vi.spyOn(window.history, "pushState");
-    const sampleSection = document.getElementById("sample")!;
-    const sampleItem = HEADER_CONSTANTS.NAV_ITEMS[2];
+    const faqSection = document.getElementById("faq")!;
+    const faqItem = HEADER_CONSTANTS.NAV_ITEMS[3];
 
     const { result } = renderHook(() => useActiveSection());
     const preventDefault = vi.fn();
 
     act(() => {
-      result.current.handleNavClick({ preventDefault }, sampleItem);
+      result.current.handleNavClick({ preventDefault }, faqItem);
     });
 
     expect(preventDefault).toHaveBeenCalledTimes(1);
-    expect(result.current.activeSection).toBe("sample");
-    expect(sampleSection.scrollIntoView).toHaveBeenCalledWith({
+    expect(result.current.activeSection).toBe("faq");
+    expect(faqSection.scrollIntoView).toHaveBeenCalledWith({
       behavior: "smooth",
       block: "start",
     });
-    expect(pushStateSpy).toHaveBeenCalledWith(null, "", "#sample");
-    expect(window.location.hash).toBe("#sample");
+    expect(pushStateSpy).toHaveBeenCalledWith(null, "", "#faq");
+    expect(window.location.hash).toBe("#faq");
   });
 
   it("updates activeSection when hashchange fires and handles missing IntersectionObserver", () => {
@@ -167,10 +167,10 @@ describe("useActiveSection", () => {
     const { result } = renderHook(() => useActiveSection());
 
     act(() => {
-      window.history.replaceState(null, "", "#sample");
+      window.history.replaceState(null, "", "#faq");
       window.dispatchEvent(new HashChangeEvent("hashchange"));
     });
 
-    expect(result.current.activeSection).toBe("sample");
+    expect(result.current.activeSection).toBe("faq");
   });
 });

@@ -11,6 +11,7 @@ import { ROUTE_PATHS } from "@/shared/constants/routes.constants";
 
 export interface UseKeySetupPageResult {
   repo: ScannedRepo;
+  isDemoMode: boolean;
   handleGenerate: (payload: KeySetupGeneratePayload) => void;
   handleStepClick: (step: WorkflowStep) => void;
 }
@@ -77,6 +78,7 @@ export const useKeySetupPage = (): UseKeySetupPageResult => {
 
   return {
     repo,
+    isDemoMode: mode === "demo",
     handleGenerate,
     handleStepClick,
   };

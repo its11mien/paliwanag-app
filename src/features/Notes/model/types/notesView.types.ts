@@ -48,6 +48,7 @@ export interface TradeOffBreakdown {
 export interface NotesViewProps {
   readonly repo?: ScannedRepo;
   readonly notes?: GeneratedNotes;
+  readonly isDemoMode?: boolean;
   readonly onStepClick?: (step: WorkflowStep) => void;
 }
 

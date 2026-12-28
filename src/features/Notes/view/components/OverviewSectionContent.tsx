@@ -10,31 +10,33 @@ export function OverviewSectionContent({
   pillars,
 }: OverviewSectionContentProps) {
   return (
-    <div className="space-y-4">
+    <div className="@container space-y-5">
       {summary && (
-        <p className="text-sm leading-relaxed text-tertiary dark:text-foreground/75">
+        <p className="max-w-[72ch] text-base leading-[1.65] text-tertiary lg:text-[17px]">
           {summary}
         </p>
       )}
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+      <dl className="divide-y divide-line border-t border-b border-line">
         {pillars.map((pillar) => (
           <div
             key={pillar.tag}
-            className="rounded-xl border border-black/10 bg-[#F7F9F8] p-4 dark:border-white/10 dark:bg-secondary/50"
+            className="grid grid-cols-1 gap-1.5 py-4 @md:grid-cols-[88px_minmax(0,1fr)] @md:gap-6"
           >
-            <span className="font-mono text-xs font-semibold tracking-wider text-primary">
+            <dt className="pt-0.5 font-mono text-xs font-semibold uppercase tracking-wider text-primary">
               {pillar.tag}
-            </span>
-            <h3 className="mt-2 text-sm font-semibold text-foreground">
-              {pillar.title}
-            </h3>
-            <p className="mt-1.5 text-xs leading-relaxed text-tertiary sm:text-sm dark:text-foreground/70">
-              {pillar.detail}
-            </p>
+            </dt>
+            <dd className="max-w-[72ch] space-y-1">
+              <p className="text-base font-semibold text-foreground">
+                {pillar.title}
+              </p>
+              <p className="text-base leading-[1.65] text-foreground/85 lg:text-[17px]">
+                {pillar.detail}
+              </p>
+            </dd>
           </div>
         ))}
-      </div>
+      </dl>
     </div>
   );
 }

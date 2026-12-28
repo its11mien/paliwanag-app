@@ -1,4 +1,4 @@
-import { FiCheck, FiCopy } from "react-icons/fi";
+import type { IconType } from "react-icons";
 import { Button } from "@/shared/components/Button/Button";
 
 export interface NoKeyFallbackCardProps {
@@ -10,6 +10,8 @@ export interface NoKeyFallbackCardProps {
   waitlistConfirmedNote: string;
   copiedPrompt: boolean;
   waitlistJoined: boolean;
+  CheckIcon: IconType;
+  CopyIcon: IconType;
   onCopyPromptPack: () => void;
   onJoinWaitlist: () => void;
 }
@@ -23,6 +25,8 @@ export function NoKeyFallbackCard({
   waitlistConfirmedNote,
   copiedPrompt,
   waitlistJoined,
+  CheckIcon,
+  CopyIcon,
   onCopyPromptPack,
   onJoinWaitlist,
 }: NoKeyFallbackCardProps) {
@@ -52,9 +56,9 @@ export function NoKeyFallbackCard({
           aria-live="polite"
           leftIcon={
             copiedPrompt ? (
-              <FiCheck className="h-4 w-4 text-success" />
+              <CheckIcon className="h-4 w-4 text-success" />
             ) : (
-              <FiCopy className="h-4 w-4" />
+              <CopyIcon className="h-4 w-4" />
             )
           }
           onClick={onCopyPromptPack}

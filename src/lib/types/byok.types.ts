@@ -17,6 +17,7 @@ export interface GenerationRequest {
 export type LibErrorCode =
   | "INVALID_URL"
   | "REPO_NOT_FOUND"
+  | "EMPTY_REPO"
   | "PRIVATE_REPO_UNAUTHORIZED"
   | "RATE_LIMITED"
   | "NETWORK_ERROR"
