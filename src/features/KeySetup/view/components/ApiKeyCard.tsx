@@ -24,7 +24,9 @@ export interface ApiKeyCardProps {
   useOwnKeyLabel: string;
   backToSampleLabel?: string;
   sampleNoticeText: string;
+  sampleDescriptionText?: string;
   storedLocallyHint: string;
+  validatedPrefix?: string;
   clearButtonLabel: string;
   ExternalLinkIcon: IconType;
   EyeIcon: IconType;
@@ -57,7 +59,9 @@ export function ApiKeyCard({
   useOwnKeyLabel,
   backToSampleLabel = "Back to Sample mode",
   sampleNoticeText,
+  sampleDescriptionText = "Explore the real sample notes immediately without adding an API key.",
   storedLocallyHint,
+  validatedPrefix = "Key format looks valid · ",
   clearButtonLabel,
   ExternalLinkIcon,
   EyeIcon,
@@ -82,7 +86,7 @@ export function ApiKeyCard({
             {sampleNoticeText}
           </p>
           <p className="text-sm text-tertiary">
-            Explore the real sample notes immediately without adding an API key.
+            {sampleDescriptionText}
           </p>
         </div>
 
@@ -168,7 +172,10 @@ export function ApiKeyCard({
       {isValidated && (
         <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-primary">
           <CheckIcon aria-hidden="true" className="h-3.5 w-3.5" />
-          <span>Key format looks valid · {storedLocallyHint}</span>
+          <span>
+            {validatedPrefix}
+            {storedLocallyHint}
+          </span>
         </p>
       )}
 

@@ -35,6 +35,11 @@ export const metadata: Metadata = {
   title: "Paliwanag — Understand any repo well enough to explain it",
   description:
     "Static-first, BYOK open-source developer tool that scans high-signal GitHub repository files and generates structured What / How / Why interview notes.",
+  icons: {
+    icon: "/paliwanag_logo.svg",
+    shortcut: "/paliwanag_logo.svg",
+    apple: "/paliwanag_logo.svg",
+  },
   openGraph: {
     title: "Paliwanag — Understand any repo well enough to explain it",
     description:

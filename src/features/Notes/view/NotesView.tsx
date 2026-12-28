@@ -231,7 +231,10 @@ export function NotesView({
 
       {resolvedNotes.partialNote && (
         <div className="mx-auto max-w-[1400px] px-5 pt-4 md:px-8 xl:px-10">
-          <Alert tone="warning" title="Partial notes generated">
+          <Alert
+            tone="warning"
+            title={NOTES_CONSTANTS.HEADER.PARTIAL_NOTES_TITLE}
+          >
             {resolvedNotes.partialNote}
           </Alert>
         </div>
@@ -256,30 +259,30 @@ export function NotesView({
         <div className="min-w-0 space-y-8">
           {!readGuideDismissed && (
             <div
-              aria-label="How to read this sheet"
+              aria-label={NOTES_CONSTANTS.READ_GUIDE.ARIA_LABEL}
               className="flex flex-col justify-between gap-3 rounded-lg border border-line bg-surface px-5 py-4 sm:flex-row sm:items-center"
             >
               <div className="space-y-1">
                 <p className="font-mono text-xs font-semibold uppercase tracking-wider text-primary">
-                  How to read this sheet
+                  {NOTES_CONSTANTS.READ_GUIDE.HEADING}
                 </p>
                 <p className="text-sm leading-relaxed text-tertiary">
                   <strong className="font-medium text-foreground">
-                    Found in code
-                  </strong>{" "}
-                  is verified against fetched files;{" "}
+                    {NOTES_CONSTANTS.READ_GUIDE.FOUND_EMPHASIS}
+                  </strong>
+                  {NOTES_CONSTANTS.READ_GUIDE.FOUND_SUFFIX}
                   <strong className="font-medium text-foreground">
-                    Inferred
-                  </strong>{" "}
-                  needs your check. Click any{" "}
+                    {NOTES_CONSTANTS.READ_GUIDE.INFERRED_EMPHASIS}
+                  </strong>
+                  {NOTES_CONSTANTS.READ_GUIDE.INFERRED_SUFFIX}
                   <strong className="font-medium text-foreground">
-                    Source
-                  </strong>{" "}
-                  link to inspect code, or switch on{" "}
+                    {NOTES_CONSTANTS.READ_GUIDE.SOURCE_EMPHASIS}
+                  </strong>
+                  {NOTES_CONSTANTS.READ_GUIDE.SOURCE_SUFFIX}
                   <strong className="font-medium text-foreground">
-                    Practice mode
-                  </strong>{" "}
-                  to drill Q&amp;As.
+                    {NOTES_CONSTANTS.READ_GUIDE.PRACTICE_EMPHASIS}
+                  </strong>
+                  {NOTES_CONSTANTS.READ_GUIDE.PRACTICE_SUFFIX}
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-2">
@@ -289,7 +292,7 @@ export function NotesView({
                     size="sm"
                     onClick={() => setIsTourOpen(true)}
                   >
-                    Take the tour
+                    {NOTES_CONSTANTS.HEADER.START_TOUR_LABEL}
                   </Button>
                 )}
                 <Button
@@ -297,7 +300,7 @@ export function NotesView({
                   size="sm"
                   onClick={handleDismissReadGuide}
                 >
-                  Dismiss
+                  {NOTES_CONSTANTS.READ_GUIDE.DISMISS_LABEL}
                 </Button>
               </div>
             </div>
@@ -307,18 +310,18 @@ export function NotesView({
           {resolvedNotes.tldr && (
             <section
               id="tldr"
-              aria-label="TL;DR 30-second pitch"
+              aria-label={NOTES_CONSTANTS.SECTIONS.TLDR_ARIA_LABEL}
               className="space-y-3 rounded-lg border border-line bg-surface p-6"
             >
               <p className="text-xs font-medium uppercase tracking-wider text-primary">
-                TL;DR · 30-second pitch
+                {NOTES_CONSTANTS.SECTIONS.TLDR_EYEBROW}
               </p>
               <p className="text-base leading-relaxed text-foreground">
                 {resolvedNotes.tldr.pitch30s}
               </p>
               <p className="border-t border-line pt-3 text-sm text-tertiary">
                 <span className="font-semibold text-foreground">
-                  In one line:{" "}
+                  {NOTES_CONSTANTS.SECTIONS.TLDR_ONE_LINER_PREFIX}
                 </span>
                 {resolvedNotes.tldr.oneLiner}
               </p>
@@ -346,11 +349,11 @@ export function NotesView({
           {resolvedNotes.architecture && (
             <section
               id="architecture"
-              aria-label="Architecture at a glance"
+              aria-label={NOTES_CONSTANTS.SECTIONS.ARCHITECTURE_HEADING}
               className="space-y-4 rounded-lg border border-line bg-surface p-6"
             >
               <h2 className="font-serif text-xl font-medium tracking-tight text-foreground">
-                Architecture at a glance
+                {NOTES_CONSTANTS.SECTIONS.ARCHITECTURE_HEADING}
               </h2>
               <ul className="divide-y divide-line">
                 {resolvedNotes.architecture.folderTree.map((entry) => (
@@ -369,7 +372,7 @@ export function NotesView({
               </ul>
               <p className="border-t border-line pt-3 text-sm leading-relaxed text-foreground/90">
                 <span className="font-semibold text-foreground">
-                  Request lifecycle:{" "}
+                  {NOTES_CONSTANTS.SECTIONS.REQUEST_LIFECYCLE_PREFIX}
                 </span>
                 {resolvedNotes.architecture.requestLifecycle}
               </p>
@@ -425,11 +428,11 @@ export function NotesView({
           {resolvedNotes.readFirst && resolvedNotes.readFirst.length > 0 && (
             <section
               id="read-first"
-              aria-label="Read these files first"
+              aria-label={NOTES_CONSTANTS.SECTIONS.READ_FIRST_HEADING}
               className="space-y-4 rounded-lg border border-line bg-surface p-6"
             >
               <h2 className="font-serif text-xl font-medium tracking-tight text-foreground">
-                Read these files first
+                {NOTES_CONSTANTS.SECTIONS.READ_FIRST_HEADING}
               </h2>
               <ol className="divide-y divide-line">
                 {resolvedNotes.readFirst.map((entry, idx) => (
@@ -531,11 +534,11 @@ export function NotesView({
           {resolvedNotes.glossary && resolvedNotes.glossary.length > 0 && (
             <section
               id="glossary"
-              aria-label="Glossary"
+              aria-label={NOTES_CONSTANTS.SECTIONS.GLOSSARY_HEADING}
               className="space-y-4 rounded-lg border border-line bg-surface p-6"
             >
               <h2 className="font-serif text-xl font-medium tracking-tight text-foreground">
-                Glossary
+                {NOTES_CONSTANTS.SECTIONS.GLOSSARY_HEADING}
               </h2>
               <dl className="divide-y divide-line">
                 {resolvedNotes.glossary.map((entry) => (
@@ -556,11 +559,11 @@ export function NotesView({
           {resolvedNotes.gaps && resolvedNotes.gaps.length > 0 && (
             <section
               id="gaps"
-              aria-label="Gaps and caveats"
+              aria-label={NOTES_CONSTANTS.SECTIONS.GAPS_HEADING}
               className="space-y-3 rounded-lg border border-line bg-surface p-6"
             >
               <h2 className="font-serif text-xl font-medium tracking-tight text-foreground">
-                Gaps and caveats
+                {NOTES_CONSTANTS.SECTIONS.GAPS_HEADING}
               </h2>
               <ul className="list-disc space-y-2 pl-5 text-sm leading-relaxed text-tertiary">
                 {resolvedNotes.gaps.map((gap) => (

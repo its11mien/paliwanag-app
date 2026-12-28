@@ -33,7 +33,7 @@ export function PrivacyView() {
         </div>
 
         <ol
-          aria-label="Browser data flow"
+          aria-label={PRIVACY_CONSTANTS.FLOW_ARIA_LABEL}
           className="mt-10 grid grid-cols-1 items-stretch gap-4 md:grid-cols-3"
         >
           {PRIVACY_CONSTANTS.HOPS.map((hop, index) => (

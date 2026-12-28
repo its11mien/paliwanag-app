@@ -34,6 +34,15 @@ export const HEADER_CONSTANTS = {
   NAV_ARIA_LABEL: "Primary navigation",
   MOBILE_MENU_OPEN_LABEL: "Open navigation menu",
   MOBILE_MENU_CLOSE_LABEL: "Close navigation menu",
+  APP_HEADER: {
+    ROUTE_STEPS: {
+      "/files": "Step 2 of 4 · Files",
+      "/key": "Step 3 of 4 · Key",
+      "/notes": "Step 4 of 4 · Notes",
+    } as Record<string, string>,
+    SAMPLE_BADGE_LABEL: "Sample",
+    EXIT_LABEL: "Exit",
+  },
   NAV_ITEMS,
   SECTION_IDS,
   SCROLL_SPY: {

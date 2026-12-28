@@ -12,12 +12,6 @@ import { startDemoTourSession } from "@/shared/components/DemoTour/tourSession.u
 import { ThemeToggle } from "@/shared/components/ThemeToggle/ThemeToggle";
 import { NavLinks } from "./components/NavLinks";
 
-const APP_ROUTE_STEPS: Record<string, string> = {
-  "/files": "Step 2 of 4 · Files",
-  "/key": "Step 3 of 4 · Key",
-  "/notes": "Step 4 of 4 · Notes",
-};
-
 export function HeaderView() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -26,7 +20,9 @@ export function HeaderView() {
   );
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
-  const appStepLabel = pathname ? APP_ROUTE_STEPS[pathname] : undefined;
+  const appStepLabel = pathname
+    ? HEADER_CONSTANTS.APP_HEADER.ROUTE_STEPS[pathname]
+    : undefined;
   const isAppRoute = Boolean(appStepLabel);
   const isSampleMode = searchParams?.get("mode") === "demo";
 
@@ -48,7 +44,7 @@ export function HeaderView() {
               </span>
               {isSampleMode && (
                 <Badge tone="warning" size="sm">
-                  Sample
+                  {HEADER_CONSTANTS.APP_HEADER.SAMPLE_BADGE_LABEL}
                 </Badge>
               )}
             </div>
@@ -59,15 +55,15 @@ export function HeaderView() {
           <div className="flex items-center gap-3">
             {isSampleMode && (
               <Badge tone="warning" size="sm" className="sm:hidden">
-                Sample
+                {HEADER_CONSTANTS.APP_HEADER.SAMPLE_BADGE_LABEL}
               </Badge>
             )}
             <ThemeToggle />
             <Link
-              href="/"
+              href={HEADER_CONSTANTS.BRAND.HREF}
               className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-line bg-surface px-3.5 text-sm font-medium text-foreground transition-colors hover:border-primary/60 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
-              Exit
+              {HEADER_CONSTANTS.APP_HEADER.EXIT_LABEL}
             </Link>
           </div>
         ) : (

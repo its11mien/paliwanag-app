@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import type { IconType } from "react-icons";
+import { NOTES_CONSTANTS } from "@/features/Notes/model/constants/notesView.constants";
 import type { ConfidenceTag } from "@/lib/types/notes.types";
 import { Badge } from "@/shared/components/Badge/Badge";
 import { Button } from "@/shared/components/Button/Button";
@@ -98,7 +99,7 @@ export function EvidencePanel({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Evidence details"
+      aria-label={NOTES_CONSTANTS.EVIDENCE_PANEL.DIALOG_ARIA_LABEL}
       data-lenis-prevent
       className="fixed inset-0 z-[95] flex items-end justify-end bg-foreground/40 sm:items-stretch dark:bg-black/65"
       onClick={onClose}
@@ -112,7 +113,7 @@ export function EvidencePanel({
           <div className="flex items-start justify-between gap-2 border-b border-line pb-3">
             <div className="min-w-0">
               <p className="text-xs font-medium uppercase tracking-wider text-tertiary">
-                Evidence
+                {NOTES_CONSTANTS.EVIDENCE_PANEL.EYEBROW}
               </p>
               <h3 className="mt-1 text-base font-semibold text-foreground [overflow-wrap:anywhere]">
                 {evidence.title}
@@ -122,7 +123,7 @@ export function EvidencePanel({
               variant="ghost"
               size="icon"
               onClick={onClose}
-              aria-label="Close evidence panel"
+              aria-label={NOTES_CONSTANTS.EVIDENCE_PANEL.CLOSE_ARIA_LABEL}
               className="shrink-0 text-tertiary hover:text-foreground"
             >
               <CloseIcon aria-hidden="true" className="h-4 w-4" />
@@ -155,8 +156,8 @@ export function EvidencePanel({
               </span>
               <CopyButton
                 text={evidence.fileRef}
-                label="Copy path"
-                copiedLabel="Copied"
+                label={NOTES_CONSTANTS.EVIDENCE_PANEL.COPY_PATH_LABEL}
+                copiedLabel={NOTES_CONSTANTS.EVIDENCE_PANEL.COPIED_LABEL}
                 size="sm"
                 className="shrink-0"
               />
@@ -176,12 +177,12 @@ export function EvidencePanel({
             >
               <div className="flex items-center justify-between border-b border-white/10 px-3 py-1.5">
                 <span className="font-mono text-xs text-[#E8EEEA]/75">
-                  Snippet
+                  {NOTES_CONSTANTS.EVIDENCE_PANEL.SNIPPET_HEADING}
                 </span>
                 <CopyButton
                   text={evidence.snippet}
-                  label="Copy"
-                  copiedLabel="Copied"
+                  label={NOTES_CONSTANTS.EVIDENCE_PANEL.COPY_SNIPPET_LABEL}
+                  copiedLabel={NOTES_CONSTANTS.EVIDENCE_PANEL.COPIED_LABEL}
                   size="sm"
                   className="min-h-[32px] border-white/15 bg-white/5 text-xs text-[#E8EEEA] hover:bg-white/10"
                 />
@@ -199,7 +200,7 @@ export function EvidencePanel({
               rel="noopener noreferrer"
               className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg border border-line bg-background px-4 text-sm font-medium text-foreground transition-colors hover:border-primary/60 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
-              <span>View on GitHub</span>
+              <span>{NOTES_CONSTANTS.EVIDENCE_PANEL.VIEW_ON_GITHUB_LABEL}</span>
               <ExternalLinkIcon aria-hidden="true" className="h-4 w-4" />
             </a>
           )}

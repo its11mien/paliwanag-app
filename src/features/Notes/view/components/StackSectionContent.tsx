@@ -1,3 +1,4 @@
+import { NOTES_CONSTANTS } from "@/features/Notes/model/constants/notesView.constants";
 import type { StackEntry } from "@/features/Notes/model/types/notesView.types";
 
 export interface StackSectionContentProps {
@@ -8,9 +9,9 @@ export function StackSectionContent({ entries }: StackSectionContentProps) {
   return (
     <div className="@container divide-y divide-line border-t border-b border-line">
       <div className="hidden py-2.5 text-xs font-medium uppercase tracking-wider text-tertiary @md:grid @md:grid-cols-[200px_140px_minmax(0,1fr)] @md:gap-5">
-        <span>Technology</span>
-        <span>Role</span>
-        <span>Why chosen</span>
+        <span>{NOTES_CONSTANTS.SECTIONS.STACK_COLUMNS.TECHNOLOGY}</span>
+        <span>{NOTES_CONSTANTS.SECTIONS.STACK_COLUMNS.ROLE}</span>
+        <span>{NOTES_CONSTANTS.SECTIONS.STACK_COLUMNS.WHY_CHOSEN}</span>
       </div>
       {entries.map((entry) => (
         <div

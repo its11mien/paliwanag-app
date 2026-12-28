@@ -31,6 +31,7 @@ export const PRIVACY_CONSTANTS = {
   SUBTITLE:
     "Paliwanag ships as a static export with zero backend routes or databases. Your browser talks straight to api.github.com and your chosen AI provider.",
   HOPS,
+  FLOW_ARIA_LABEL: "Browser data flow",
   STORAGE_NOTE:
     "Stored in localStorage only: your theme preference, optional GitHub PAT, optional provider API keys, and per-repo Q&A practice progress. Clear them anytime from the UI or browser settings.",
   CTA: {

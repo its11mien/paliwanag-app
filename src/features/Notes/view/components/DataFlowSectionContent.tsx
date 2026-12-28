@@ -1,3 +1,4 @@
+import { NOTES_CONSTANTS } from "@/features/Notes/model/constants/notesView.constants";
 import type { SelectedEvidenceItem } from "@/features/Notes/view/components/EvidencePanel";
 import type { DataFlowGraph, NoteItem } from "@/lib/types/notes.types";
 import { DataFlowDiagram } from "@/shared/components/DataFlowDiagram/DataFlowDiagram";
@@ -41,7 +42,7 @@ export function DataFlowSectionContent({
       {nodes.length > 0 && (
         <div className="space-y-3 border-t border-line pt-5">
           <h3 className="text-xs font-medium uppercase tracking-wider text-tertiary">
-            Follow one request
+            {NOTES_CONSTANTS.SECTIONS.DATA_FLOW_NARRATION_HEADING}
           </h3>
           <ol className="divide-y divide-line">
             {nodes.map((node, index) => (

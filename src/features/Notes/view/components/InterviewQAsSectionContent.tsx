@@ -2,6 +2,7 @@
 
 import { useId, useState } from "react";
 import type { IconType } from "react-icons";
+import { NOTES_CONSTANTS } from "@/features/Notes/model/constants/notesView.constants";
 import { getEvidenceBadgeMeta } from "@/features/Notes/model/utils/notesView.utils";
 import type { SelectedEvidenceItem } from "@/features/Notes/view/components/EvidencePanel";
 import type { InterviewQA } from "@/lib/types/notes.types";
@@ -96,7 +97,7 @@ export function InterviewQAsSectionContent({
                   aria-pressed={filterMissedOnly}
                   onClick={onToggleFilterMissedOnly}
                 >
-                  Review the ones I missed
+                  {NOTES_CONSTANTS.QA.FILTER_MISSED_LABEL}
                 </Button>
               )}
             </div>
@@ -123,7 +124,10 @@ export function InterviewQAsSectionContent({
         <div className="space-y-4 rounded-lg border border-line bg-background p-4 sm:hidden">
           <div className="flex items-center justify-between gap-2 text-xs text-tertiary">
             <span className="font-mono font-semibold text-foreground">
-              Question {safeMobileIndex + 1} of {visibleEntries.length}
+              {NOTES_CONSTANTS.QA.formatQuestionCounter(
+                safeMobileIndex + 1,
+                visibleEntries.length,
+              )}
             </span>
             {activeMobileEntry.qa.difficulty && (
               <span className="font-mono">{activeMobileEntry.qa.difficulty}</span>
@@ -149,7 +153,7 @@ export function InterviewQAsSectionContent({
               {activeMobileEntry.qa.shortAnswer30s && (
                 <div className="border-l-2 border-highlight bg-highlight-soft/35 px-3 py-2">
                   <p className="text-xs font-semibold uppercase tracking-wider text-foreground">
-                    Say it in 30 seconds
+                    {NOTES_CONSTANTS.QA.SAY_IN_30S_LABEL}
                   </p>
                   <p className="mt-1 text-sm text-foreground">
                     {activeMobileEntry.qa.shortAnswer30s}
@@ -173,7 +177,7 @@ export function InterviewQAsSectionContent({
                     "border-warning bg-warning-soft text-warning",
                 )}
               >
-                Review again
+                {NOTES_CONSTANTS.QA.REVIEW_AGAIN_LABEL}
               </Button>
             )}
             <Button
@@ -203,7 +207,7 @@ export function InterviewQAsSectionContent({
                 setMobileCardIndex((prev) => Math.max(0, prev - 1))
               }
             >
-              Previous
+              {NOTES_CONSTANTS.QA.PREVIOUS_LABEL}
             </Button>
             <Button
               variant="ghost"
@@ -215,7 +219,7 @@ export function InterviewQAsSectionContent({
                 )
               }
             >
-              Next
+              {NOTES_CONSTANTS.QA.NEXT_LABEL}
             </Button>
           </div>
         </div>
@@ -285,7 +289,7 @@ export function InterviewQAsSectionContent({
                   {qa.shortAnswer30s && (
                     <div className="border-l-2 border-highlight bg-highlight-soft/35 px-3.5 py-2.5">
                       <p className="text-xs font-semibold uppercase tracking-wider text-foreground">
-                        Say it in 30 seconds
+                        {NOTES_CONSTANTS.QA.SAY_IN_30S_LABEL}
                       </p>
                       <p className="mt-1 text-sm text-foreground">
                         {qa.shortAnswer30s}
@@ -298,7 +302,7 @@ export function InterviewQAsSectionContent({
                   {qa.followUp && (
                     <p className="text-sm text-tertiary">
                       <span className="font-semibold text-foreground">
-                        Likely follow-up:{" "}
+                        {NOTES_CONSTANTS.QA.FOLLOW_UP_PREFIX}
                       </span>
                       {qa.followUp}
                     </p>
@@ -343,7 +347,7 @@ export function InterviewQAsSectionContent({
                               "border-warning bg-warning-soft text-warning",
                           )}
                         >
-                          Review again
+                          {NOTES_CONSTANTS.QA.REVIEW_AGAIN_LABEL}
                         </Button>
                       )}
                       <Button

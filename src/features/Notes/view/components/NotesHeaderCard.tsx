@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { IconType } from "react-icons";
+import { NOTES_CONSTANTS } from "@/features/Notes/model/constants/notesView.constants";
 import { Button } from "@/shared/components/Button/Button";
 import { cn } from "@/shared/utils/cn.utils";
 
@@ -171,7 +172,9 @@ export function NotesHeaderCard({
                 onClick={() => setMobileToolsOpen((prev) => !prev)}
                 className="shrink-0 sm:hidden"
               >
-                {mobileToolsOpen ? "Hide tools" : "More"}
+                {mobileToolsOpen
+                  ? NOTES_CONSTANTS.HEADER.MOBILE_HIDE_TOOLS_LABEL
+                  : NOTES_CONSTANTS.HEADER.MOBILE_MORE_LABEL}
               </Button>
             </div>
 

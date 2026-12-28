@@ -97,7 +97,7 @@ export function KeySetupView({
               onClick={() => setIsTourOpen(true)}
               className="min-h-[44px] text-xs font-medium text-tertiary hover:text-primary"
             >
-              Take the tour
+              {KEY_SETUP_CONSTANTS.HEADER.TAKE_TOUR_LABEL}
             </Button>
           )}
         </div>
@@ -135,9 +135,13 @@ export function KeySetupView({
               KEY_SETUP_CONSTANTS.KEY_CARD.BACK_TO_SAMPLE_LABEL
             }
             sampleNoticeText={KEY_SETUP_CONSTANTS.KEY_CARD.SAMPLE_NOTICE}
+            sampleDescriptionText={
+              KEY_SETUP_CONSTANTS.KEY_CARD.SAMPLE_DESCRIPTION
+            }
             storedLocallyHint={
               KEY_SETUP_CONSTANTS.KEY_CARD.STORED_LOCALLY_HINT
             }
+            validatedPrefix={KEY_SETUP_CONSTANTS.KEY_CARD.VALIDATED_PREFIX}
             clearButtonLabel={KEY_SETUP_CONSTANTS.KEY_CARD.CLEAR_BUTTON_LABEL}
             ExternalLinkIcon={KEY_SETUP_CONSTANTS.ICONS.EXTERNAL_LINK}
             EyeIcon={KEY_SETUP_CONSTANTS.ICONS.EYE}

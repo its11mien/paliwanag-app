@@ -103,16 +103,20 @@ export const KEY_SETUP_CONSTANTS = {
     SUBTITLE_PREFIX: "Bring your own key, or ",
     SUBTITLE_EMPHASIS:
       "click Generate notes below with the key field empty for the Sample.",
+    TAKE_TOUR_LABEL: "Take the tour",
   },
   PROVIDER_GROUP_ARIA_LABEL: "AI provider options",
   KEY_CARD: {
     LABEL_SUFFIX: "API key",
     DOCS_LINK_LABEL: "How to get a key",
     SAMPLE_NOTICE: "You are in Sample mode: no key needed",
+    SAMPLE_DESCRIPTION:
+      "Explore the real sample notes immediately without adding an API key.",
     GENERATE_SAMPLE_LABEL: "Generate sample notes",
     USE_OWN_KEY_LABEL: "Use my own key instead",
     BACK_TO_SAMPLE_LABEL: "Back to Sample mode",
     STORED_LOCALLY_HINT: "Stored only in this browser",
+    VALIDATED_PREFIX: "Key format looks valid · ",
     SHOW_KEY_LABEL: "Show API key",
     HIDE_KEY_LABEL: "Hide API key",
     GENERATE_BUTTON_LABEL: "Generate notes",

@@ -66,16 +66,22 @@ export function FileReviewView({
       <div className="min-h-[calc(100vh-4rem)] w-full bg-[#F7F9F8] dark:bg-background">
         <WorkflowStepper
           currentStep="files"
-          repoLabel={page.requestedRepoUrl ?? "Scanning repository..."}
+          repoLabel={
+            page.requestedRepoUrl ??
+            FILE_REVIEW_CONSTANTS.STATES.SCANNING_REPO_FALLBACK
+          }
           onStepClick={resolvedOnStepClick}
         />
         <div className="mx-auto flex max-w-[1400px] flex-col items-center justify-center gap-4 px-4 py-24 text-center md:px-6 lg:px-8">
-          <Spinner size="lg" label="Scanning repository tree" />
+          <Spinner
+            size="lg"
+            label={FILE_REVIEW_CONSTANTS.STATES.SCANNING_SPINNER_LABEL}
+          />
           <p className="text-base font-semibold text-foreground">
-            Scanning repository files...
+            {FILE_REVIEW_CONSTANTS.STATES.SCANNING_HEADING}
           </p>
           <p className="max-w-md text-sm text-tertiary dark:text-foreground/70">
-            Filtering out noise and selecting high-signal source files from{" "}
+            {FILE_REVIEW_CONSTANTS.STATES.SCANNING_DESCRIPTION_PREFIX}
             <span className="font-mono text-foreground">
               {page.requestedRepoUrl}
             </span>
@@ -91,12 +97,18 @@ export function FileReviewView({
       <div className="min-h-[calc(100vh-4rem)] w-full bg-[#F7F9F8] dark:bg-background">
         <WorkflowStepper
           currentStep="files"
-          repoLabel={page.requestedRepoUrl ?? "Repository error"}
+          repoLabel={
+            page.requestedRepoUrl ??
+            FILE_REVIEW_CONSTANTS.STATES.ERROR_REPO_FALLBACK
+          }
           onStepClick={resolvedOnStepClick}
         />
         <div className="mx-auto flex max-w-xl flex-col gap-4 px-4 py-16 md:px-6">
-          <Alert tone="danger" title="Unable to scan repository">
-            {page.error ?? "No repository data available."}
+          <Alert
+            tone="danger"
+            title={FILE_REVIEW_CONSTANTS.STATES.ERROR_TITLE}
+          >
+            {page.error ?? FILE_REVIEW_CONSTANTS.STATES.ERROR_EMPTY_MESSAGE}
           </Alert>
           <div>
             <Button
@@ -104,7 +116,7 @@ export function FileReviewView({
               onClick={resolvedOnChangeRepo}
               className="min-h-[44px]"
             >
-              Change repo
+              {FILE_REVIEW_CONSTANTS.BUDGET_CARD.CHANGE_REPO_LABEL}
             </Button>
           </div>
         </div>
@@ -132,7 +144,7 @@ export function FileReviewView({
             onClick={() => setIsTourOpen(true)}
             className="min-h-[44px] text-xs font-medium text-tertiary hover:text-primary"
           >
-            Take the tour
+            {FILE_REVIEW_CONSTANTS.STATES.TAKE_TOUR_LABEL}
           </Button>
         </div>
       )}

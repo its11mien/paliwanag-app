@@ -19,6 +19,17 @@ export const EXCLUDED_CATEGORY_LABELS: Record<ExcludedNoiseCategory, string> = {
 };
 
 export const FILE_REVIEW_CONSTANTS = {
+  STATES: {
+    SCANNING_REPO_FALLBACK: "Scanning repository...",
+    SCANNING_SPINNER_LABEL: "Scanning repository tree",
+    SCANNING_HEADING: "Scanning repository files...",
+    SCANNING_DESCRIPTION_PREFIX:
+      "Filtering out noise and selecting high-signal source files from ",
+    ERROR_REPO_FALLBACK: "Repository error",
+    ERROR_TITLE: "Unable to scan repository",
+    ERROR_EMPTY_MESSAGE: "No repository data available.",
+    TAKE_TOUR_LABEL: "Take the tour",
+  },
   STATS: {
     FOUND_SUFFIX: "found",
     FOUND_SUBTITLE: "Total blobs in tree",

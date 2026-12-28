@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { IconType } from "react-icons";
+import { NOTES_CONSTANTS } from "@/features/Notes/model/constants/notesView.constants";
 import type {
   NotesNavEntry,
   NotesSectionIconKey,
@@ -46,7 +47,9 @@ export function NotesSidebarNav({
         {/* Reading progress line (desktop) */}
         <div className="mb-3 hidden space-y-1.5 px-2 pt-1 lg:block">
           <div className="flex items-center justify-between text-xs text-tertiary">
-            <span className="font-mono uppercase tracking-wider">Chapters</span>
+            <span className="font-mono uppercase tracking-wider">
+              {NOTES_CONSTANTS.SIDEBAR.CHAPTERS_LABEL}
+            </span>
             <span className="font-mono">
               {activeIndex + 1} / {entries.length}
             </span>
@@ -96,7 +99,7 @@ export function NotesSidebarNav({
             onClick={() => setMobileSheetOpen(true)}
             className="min-h-[40px] shrink-0 lg:hidden"
           >
-            Chapters
+            {NOTES_CONSTANTS.SIDEBAR.CHAPTERS_LABEL}
           </Button>
         </div>
       </nav>
@@ -106,7 +109,7 @@ export function NotesSidebarNav({
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Chapters"
+          aria-label={NOTES_CONSTANTS.SIDEBAR.CHAPTERS_LABEL}
           data-lenis-prevent
           className="fixed inset-0 z-[90] flex items-end bg-foreground/40 lg:hidden dark:bg-black/65"
           onClick={() => setMobileSheetOpen(false)}
@@ -118,14 +121,14 @@ export function NotesSidebarNav({
           >
             <div className="mb-3 flex items-center justify-between border-b border-line pb-2.5">
               <p className="font-mono text-xs font-semibold uppercase tracking-wider text-tertiary">
-                Jump to chapter
+                {NOTES_CONSTANTS.SIDEBAR.JUMP_TO_CHAPTER_LABEL}
               </p>
               <Button
                 variant="ghost"
                 size="sm"
                 onClick={() => setMobileSheetOpen(false)}
               >
-                Close
+                {NOTES_CONSTANTS.SIDEBAR.CLOSE_LABEL}
               </Button>
             </div>
             <ol className="divide-y divide-line">

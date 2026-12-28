@@ -1,4 +1,5 @@
 import type { IconType } from "react-icons";
+import { NOTES_CONSTANTS } from "@/features/Notes/model/constants/notesView.constants";
 import {
   buildTradeOffBreakdown,
   getEvidenceBadgeMeta,
@@ -66,7 +67,7 @@ export function TradeOffsSectionContent({
               {item.whatWouldChangeNext && (
                 <div>
                   <dt className="inline font-semibold text-foreground">
-                    What I would change next:{" "}
+                    {NOTES_CONSTANTS.TRADE_OFFS_LABELS.CHANGE_NEXT_PREFIX}
                   </dt>
                   <dd className="inline text-tertiary">
                     {item.whatWouldChangeNext}
