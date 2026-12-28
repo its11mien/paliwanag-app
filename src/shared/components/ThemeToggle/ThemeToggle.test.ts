@@ -26,37 +26,37 @@ describe("ThemeToggle", () => {
     });
   });
 
-  it("starts in dark mode by default and toggles to light mode and back", async () => {
+  it("starts in light mode by default and toggles to dark mode and back", async () => {
     const user = userEvent.setup();
 
     render(createElement(ThemeToggle));
 
     const toggleButton = screen.getByRole("button", {
-      name: UI_CONSTANTS.THEME_SWITCH_TO_LIGHT_LABEL,
-    });
-    expect(toggleButton).toHaveAttribute("aria-pressed", "true");
-    expect(
-      document.documentElement.classList.contains(THEME_CONSTANTS.DARK_CLASS_NAME),
-    ).toBe(true);
-
-    await user.click(toggleButton);
-
-    const lightModeButton = screen.getByRole("button", {
       name: UI_CONSTANTS.THEME_SWITCH_TO_DARK_LABEL,
     });
-    expect(lightModeButton).toHaveAttribute("aria-pressed", "false");
-    expect(window.localStorage.getItem(THEME_CONSTANTS.STORAGE_KEY)).toBe("light");
+    expect(toggleButton).toHaveAttribute("aria-pressed", "false");
     expect(
       document.documentElement.classList.contains(THEME_CONSTANTS.DARK_CLASS_NAME),
     ).toBe(false);
 
-    await user.click(lightModeButton);
+    await user.click(toggleButton);
+
+    const darkModeButton = screen.getByRole("button", {
+      name: UI_CONSTANTS.THEME_SWITCH_TO_LIGHT_LABEL,
+    });
+    expect(darkModeButton).toHaveAttribute("aria-pressed", "true");
+    expect(window.localStorage.getItem(THEME_CONSTANTS.STORAGE_KEY)).toBe("dark");
+    expect(
+      document.documentElement.classList.contains(THEME_CONSTANTS.DARK_CLASS_NAME),
+    ).toBe(true);
+
+    await user.click(darkModeButton);
 
     expect(
       screen.getByRole("button", {
-        name: UI_CONSTANTS.THEME_SWITCH_TO_LIGHT_LABEL,
+        name: UI_CONSTANTS.THEME_SWITCH_TO_DARK_LABEL,
       }),
-    ).toHaveAttribute("aria-pressed", "true");
-    expect(window.localStorage.getItem(THEME_CONSTANTS.STORAGE_KEY)).toBe("dark");
+    ).toHaveAttribute("aria-pressed", "false");
+    expect(window.localStorage.getItem(THEME_CONSTANTS.STORAGE_KEY)).toBe("light");
   });
 });

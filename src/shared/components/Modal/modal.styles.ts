@@ -1,6 +1,6 @@
 export const MODAL_STYLES = {
   BACKDROP:
-    "fixed inset-0 z-50 flex items-center justify-center bg-secondary/70 p-4 backdrop-blur-xs",
+    "fixed inset-0 z-50 flex items-center justify-center bg-secondary/70 p-4 md:backdrop-blur-xs",
   PANEL:
     "relative flex w-full flex-col rounded-2xl border border-tertiary/25 bg-background text-foreground shadow-xl focus:outline-none",
   SIZES: {

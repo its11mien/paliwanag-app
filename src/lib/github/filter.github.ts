@@ -4,7 +4,10 @@ import type {
   RepoFile,
 } from "@/lib/types/repo.types";
 
-export const DEFAULT_TOKEN_BUDGET_CAP = 40_000;
+export const DEFAULT_TOKEN_BUDGET_CAP = 32_000;
+export const MAX_SELECTED_FILES = 25;
+export const MAX_TOKENS_PER_FILE = 4_000;
+
 const DEFAULT_MAX_SAMPLE_PATHS = 5;
 const CHARS_PER_TOKEN = 4;
 
@@ -16,6 +19,8 @@ export interface GitHubTreeEntry {
 
 export interface FilterGitHubTreeOptions {
   readonly tokenBudgetCap?: number;
+  readonly maxSelectedFiles?: number;
+  readonly maxTokensPerFile?: number;
   readonly maxSamplePaths?: number;
 }
 
@@ -25,11 +30,36 @@ export interface FilterGitHubTreeResult {
   readonly totalFilesScanned: number;
   readonly queuedTokens: number;
   readonly tokenBudgetCap: number;
+  readonly maxSelectedFiles: number;
+  readonly budgetSkippedCount: number;
+  readonly oversizedSkippedCount: number;
+  readonly oversizedSkippedPaths: readonly string[];
   readonly isTruncated: boolean;
 }
 
-const DEPENDENCY_DIRS = new Set(["node_modules", "vendor", ".pnp"]);
+export interface ScoredCandidate {
+  readonly file: RepoFile;
+  readonly priority: number;
+  readonly depth: number;
+  readonly diversityBucket: string;
+}
+
 const GIT_DIRS = new Set([".git"]);
+
+const DEPENDENCY_DIRS = new Set([
+  "node_modules",
+  "vendor",
+  ".pnp",
+  ".venv",
+  "venv",
+  "__pycache__",
+  ".pytest_cache",
+  "pods",
+  ".gradle",
+  ".m2",
+  "bower_components",
+]);
+
 const BUILD_DIRS = new Set([
   "dist",
   ".next",
@@ -41,18 +71,41 @@ const BUILD_DIRS = new Set([
   ".svelte-kit",
   "target",
   "reports",
+  "bin",
+  "obj",
+  ".cache",
+  ".parcel-cache",
+  ".output",
+  "storybook-static",
+]);
+
+const TEST_OR_FIXTURE_DIRS = new Set([
+  "__tests__",
+  "tests",
+  "test",
+  "spec",
+  "fixtures",
+  "mocks",
+  "__mocks__",
+  "__snapshots__",
 ]);
 
 const LOCKFILE_NAMES = new Set([
   "package-lock.json",
-  "pnpm-lock.yaml",
   "yarn.lock",
-  "bun.lockb",
+  "pnpm-lock.yaml",
   "bun.lock",
-  "composer.lock",
+  "bun.lockb",
   "cargo.lock",
-  "gemfile.lock",
   "poetry.lock",
+  "pipfile.lock",
+  "flake.lock",
+  "mix.lock",
+  "packages.lock.json",
+  "pubspec.lock",
+  "gradle.lockfile",
+  "composer.lock",
+  "gemfile.lock",
   "uv.lock",
   "go.sum",
   "podfile.lock",
@@ -102,7 +155,9 @@ const BINARY_EXTENSIONS = new Set([
   ".db",
 ]);
 
-const READABLE_EXTENSIONS = new Set([
+const STYLE_EXTENSIONS = new Set([".css", ".scss", ".sass", ".less"]);
+
+const PRODUCTION_SOURCE_EXTENSIONS = new Set([
   ".ts",
   ".tsx",
   ".mts",
@@ -116,10 +171,18 @@ const READABLE_EXTENSIONS = new Set([
   ".rs",
   ".java",
   ".kt",
+  ".cs",
   ".rb",
   ".php",
-  ".cs",
   ".swift",
+  ".dart",
+  ".cpp",
+  ".c",
+  ".h",
+  ".hpp",
+]);
+
+const READABLE_DOC_OR_CONFIG_EXTENSIONS = new Set([
   ".md",
   ".mdx",
   ".json",
@@ -132,62 +195,137 @@ const READABLE_EXTENSIONS = new Set([
   ".gql",
   ".env.example",
   ".sh",
+  ".ini",
+  ".csproj",
+  ".xml",
 ]);
 
 const MANIFEST_NAMES = new Set([
   "package.json",
   "pyproject.toml",
+  "requirements.txt",
+  "setup.py",
   "cargo.toml",
   "go.mod",
   "pom.xml",
+  "build.gradle",
+  "build.gradle.kts",
   "gemfile",
   "composer.json",
-  "requirements.txt",
+  "pubspec.yaml",
+  "mix.exs",
+  "cmakelists.txt",
+  "makefile",
 ]);
 
-const CONFIG_PATTERNS = [
+const SCHEMA_EXTENSIONS = new Set([".prisma", ".sql", ".graphql", ".gql"]);
+const SCHEMA_DIRS = new Set(["schema", "schemas", "migrations", "alembic"]);
+
+const CORE_LOGIC_DIRS = new Set([
+  "routes",
+  "api",
+  "controllers",
+  "services",
+  "usecases",
+  "domain",
+  "core",
+  "queue",
+  "workers",
+  "viewmodel",
+  "lib",
+]);
+
+const TEST_FILENAME_PATTERNS = [
+  /\.test\.[^./]+$/i,
+  /\.spec\.[^./]+$/i,
+  /\.stories\.[^./]+$/i,
+  /_test\.go$/i,
+  /^test_.*\.py$/i,
+  /_test\.py$/i,
+  /_spec\.rb$/i,
+  /Test\.java$/,
+  /Tests\.cs$/,
+];
+
+const GENERATED_FILENAME_PATTERNS = [
+  /\.min\.(js|css)$/i,
+  /\.generated\.[^./]+$/i,
+  /\.gen\.[^./]+$/i,
+  /\.pb\.go$/i,
+  /_pb2\.py$/i,
+  /\.snap$/i,
+  /\.bundle\.js$/i,
+];
+
+const BOILERPLATE_FILENAME_PATTERNS = [
+  /\.constants\.ts$/i,
+  /\.styles\.ts$/i,
+];
+
+const ENTRY_OR_CONFIG_FILENAME_PATTERNS = [
+  // JS/TS entry points & core config
+  /^(page|layout|route|main|app|server|index|worker)\.(ts|tsx|js|jsx|mts|cts|mjs|cjs)$/i,
   /^next\.config\./i,
   /^vite\.config\./i,
-  /^vitest\.config\./i,
   /^tsconfig.*\.json$/i,
   /^wrangler\.(toml|json|jsonc)$/i,
+  // Python
+  /^(main|app|wsgi|asgi|manage)\.py$/i,
+  /^alembic\.ini$/i,
+  // Go
+  /^main\.go$/i,
+  // Java / Kotlin
+  /^(Application|Main)\.(java|kt)$/,
+  // C#
+  /^(Program|Startup)\.cs$/,
+  // PHP
+  /^artisan$/i,
+  // Containers
   /^dockerfile$/i,
   /^docker-compose.*\.ya?ml$/i,
-  /^eslint\.config\./i,
-  /^tailwind\.config\./i,
 ];
 
-const ENTRY_OR_ROUTE_PATTERNS = [
-  /(^|\/)(page|layout|route)\.(ts|tsx|js|jsx)$/i,
-  /(^|\/)(main|app|server|index|worker|client)\.(ts|tsx|js|jsx|py|go|rs)$/i,
-  /(^|\/)(routes|api|queue|workers|viewmodel|controllers|services)\//i,
-];
-
-const SCHEMA_PATTERNS = [
-  /\.prisma$/i,
-  /\.sql$/i,
-  /\.graphql$/i,
-  /\.gql$/i,
-  /(^|\/)(schema|schemas|migrations|models|types)\b/i,
+const ENTRY_OR_CONFIG_PATH_PATTERNS = [
+  /^cmd\/[^/]+\/main\.go$/i,
+  /^src\/(main|lib)\.rs$/i,
+  /^config\/routes\.rb$/i,
+  /^routes\/[^/]+\.php$/i,
+  /^\.github\/workflows\/.+\.ya?ml$/i,
 ];
 
 export const estimateTokens = (sizeInBytes: number): number =>
   Math.max(1, Math.ceil(Math.max(0, sizeInBytes) / CHARS_PER_TOKEN));
 
+const normalizeRepoPath = (rawPath: string): string =>
+  rawPath.replace(/\\/g, "/").replace(/^\/+/, "").replace(/\/+/g, "/");
+
 const getExtension = (fileNameLower: string): string => {
+  if (fileNameLower.endsWith(".env.example")) {
+    return ".env.example";
+  }
   const lastDot = fileNameLower.lastIndexOf(".");
   return lastDot > 0 ? fileNameLower.slice(lastDot) : "";
 };
+
+const isDemoOrSamplePath = (lowerPath: string): boolean =>
+  lowerPath.startsWith("demo/") ||
+  lowerPath.startsWith("samples/") ||
+  lowerPath.startsWith("lib/demo/") ||
+  lowerPath.includes("/lib/demo/") ||
+  lowerPath.includes("/demo/") ||
+  lowerPath.includes("/samples/");
 
 const classifyExcludedNoise = (
   normalizedPath: string,
 ): ExcludedNoiseCategory | null => {
   const segments = normalizedPath.split("/").filter(Boolean);
   const lowerSegments = segments.map((segment) => segment.toLowerCase());
-  const fileName = lowerSegments[lowerSegments.length - 1] ?? "";
+  const fileName = segments[segments.length - 1] ?? "";
+  const lowerName = lowerSegments[lowerSegments.length - 1] ?? "";
   const dirSegments = lowerSegments.slice(0, -1);
+  const lowerPath = normalizedPath.toLowerCase();
 
-  if (dirSegments.some((segment) => GIT_DIRS.has(segment)) || fileName === ".git") {
+  if (dirSegments.some((segment) => GIT_DIRS.has(segment)) || lowerName === ".git") {
     return "git_metadata";
   }
 
@@ -195,74 +333,133 @@ const classifyExcludedNoise = (
     return "dependencies";
   }
 
-  if (dirSegments.some((segment) => BUILD_DIRS.has(segment))) {
+  if (
+    dirSegments.some(
+      (segment) => BUILD_DIRS.has(segment) || segment.endsWith(".egg-info"),
+    )
+  ) {
     return "build_output";
   }
 
-  if (LOCKFILE_NAMES.has(fileName)) {
+  if (LOCKFILE_NAMES.has(lowerName)) {
     return "lockfiles";
   }
 
-  const ext = getExtension(fileName);
+  const ext = getExtension(lowerName);
 
   if (IMAGE_MEDIA_EXTENSIONS.has(ext)) {
     return "images_media";
   }
 
   if (
-    fileName === ".ds_store" ||
-    fileName.endsWith(".min.js") ||
-    fileName.endsWith(".min.css") ||
-    BINARY_EXTENSIONS.has(ext)
+    lowerName === ".ds_store" ||
+    BINARY_EXTENSIONS.has(ext) ||
+    GENERATED_FILENAME_PATTERNS.some((pattern) => pattern.test(fileName))
   ) {
     return "binary_or_minified";
+  }
+
+  // Tests, specs, fixtures, mocks, stories
+  if (
+    dirSegments.some((segment) => TEST_OR_FIXTURE_DIRS.has(segment)) ||
+    TEST_FILENAME_PATTERNS.some((pattern) => pattern.test(fileName))
+  ) {
+    return "low_signal";
+  }
+
+  // Boilerplate styling, pure constants, and demo/sample fixtures
+  if (
+    STYLE_EXTENSIONS.has(ext) ||
+    BOILERPLATE_FILENAME_PATTERNS.some((pattern) => pattern.test(lowerName)) ||
+    isDemoOrSamplePath(lowerPath)
+  ) {
+    return "low_signal";
   }
 
   return null;
 };
 
-interface ScoredCandidate {
-  readonly file: RepoFile;
-  readonly priority: number;
-  readonly depth: number;
-}
+const computeDiversityBucket = (normalizedPath: string): string => {
+  const segments = normalizedPath.split("/").filter(Boolean);
+  if (segments.length <= 1) {
+    return "__root__";
+  }
+  if (segments.length === 2) {
+    return segments[0].toLowerCase();
+  }
+  return `${segments[0].toLowerCase()}/${segments[1].toLowerCase()}`;
+};
 
-const scoreHighSignalFile = (
+export const scoreHighSignalFile = (
   normalizedPath: string,
   size: number,
 ): ScoredCandidate | null => {
   const segments = normalizedPath.split("/").filter(Boolean);
   const fileName = segments[segments.length - 1] ?? "";
   const lowerName = fileName.toLowerCase();
+  const dirSegments = segments.slice(0, -1).map((segment) => segment.toLowerCase());
   const ext = getExtension(lowerName);
   const depth = segments.length;
 
   let priority = 0;
   let signalReason = "";
 
-  if (/^readme(\.[a-z0-9]+)?$/i.test(fileName)) {
+  // Tier 1 (100): Documentation
+  if (/^(readme|architecture)(\.[a-z0-9]+)?$/i.test(fileName)) {
     priority = 100;
     signalReason = "Project overview documentation";
-  } else if (MANIFEST_NAMES.has(lowerName)) {
+  }
+  // Tier 2 (90): Ecosystem Manifests
+  else if (MANIFEST_NAMES.has(lowerName) || ext === ".csproj") {
     priority = 90;
     signalReason = "Package manifest and dependency graph";
-  } else if (SCHEMA_PATTERNS.some((pattern) => pattern.test(normalizedPath))) {
+  }
+  // Tier 3 (85): Data Schemas & Migrations (strict — no broad models/types match)
+  else if (
+    SCHEMA_EXTENSIONS.has(ext) ||
+    dirSegments.some((segment) => SCHEMA_DIRS.has(segment))
+  ) {
     priority = 85;
-    signalReason = "Data schema and domain contracts";
-  } else if (
-    CONFIG_PATTERNS.some((pattern) => pattern.test(fileName)) ||
-    normalizedPath.startsWith(".github/workflows/")
+    signalReason = "Data schema or migration";
+  }
+  // Tier 4 (80): Entry Points, Routes & Core Config
+  else if (
+    ENTRY_OR_CONFIG_FILENAME_PATTERNS.some((pattern) => pattern.test(fileName)) ||
+    ENTRY_OR_CONFIG_PATH_PATTERNS.some((pattern) => pattern.test(normalizedPath))
   ) {
     priority = 80;
-    signalReason = "Architecture and runtime configuration";
-  } else if (
-    ENTRY_OR_ROUTE_PATTERNS.some((pattern) => pattern.test(normalizedPath))
+    signalReason = "Entry point, route, or core configuration";
+  }
+  // Tier 7 (30): Small UI-only types or presentational components
+  else if (
+    /\.types\.ts$/i.test(lowerName) &&
+    !dirSegments.includes("lib")
   ) {
-    priority = 75;
-    signalReason = "Entry point, route, or core workflow";
-  } else if (READABLE_EXTENSIONS.has(ext) || lowerName === "makefile") {
+    priority = 30;
+    signalReason = "UI type definitions";
+  } else if (
+    dirSegments.includes("components") &&
+    (ext === ".tsx" || ext === ".jsx")
+  ) {
+    priority = 30;
+    signalReason = "Presentational UI component";
+  }
+  // Tier 5 (70): Core Architecture & Business Logic
+  else if (
+    dirSegments.some((segment) => CORE_LOGIC_DIRS.has(segment)) &&
+    (PRODUCTION_SOURCE_EXTENSIONS.has(ext) ||
+      READABLE_DOC_OR_CONFIG_EXTENSIONS.has(ext))
+  ) {
+    priority = 70;
+    signalReason = "Core architecture or business logic";
+  }
+  // Tier 6 (50): General Production Source
+  else if (
+    PRODUCTION_SOURCE_EXTENSIONS.has(ext) ||
+    READABLE_DOC_OR_CONFIG_EXTENSIONS.has(ext)
+  ) {
     priority = 50;
-    signalReason = "Source implementation";
+    signalReason = "Production source implementation";
   } else {
     return null;
   }
@@ -270,6 +467,7 @@ const scoreHighSignalFile = (
   return {
     priority,
     depth,
+    diversityBucket: computeDiversityBucket(normalizedPath),
     file: {
       path: normalizedPath,
       size,
@@ -279,6 +477,67 @@ const scoreHighSignalFile = (
   };
 };
 
+const compareCandidates = (a: ScoredCandidate, b: ScoredCandidate): number => {
+  if (b.priority !== a.priority) {
+    return b.priority - a.priority;
+  }
+  if (a.depth !== b.depth) {
+    return a.depth - b.depth;
+  }
+  return a.file.path.localeCompare(b.file.path);
+};
+
+/**
+ * Applies architectural diversity as a tie-breaker strictly within each priority
+ * tier, round-robining across directory buckets while preserving deterministic
+ * `(depth ASC, path ASC)` order inside each bucket.
+ */
+const orderWithTierDiversity = (
+  sortedCandidates: readonly ScoredCandidate[],
+): ScoredCandidate[] => {
+  const result: ScoredCandidate[] = [];
+  let cursor = 0;
+
+  while (cursor < sortedCandidates.length) {
+    const tierPriority = sortedCandidates[cursor].priority;
+    const tierItems: ScoredCandidate[] = [];
+    while (
+      cursor < sortedCandidates.length &&
+      sortedCandidates[cursor].priority === tierPriority
+    ) {
+      tierItems.push(sortedCandidates[cursor]);
+      cursor += 1;
+    }
+
+    // Group items in this tier by diversityBucket, preserving deterministic order
+    const buckets = new Map<string, ScoredCandidate[]>();
+    for (const item of tierItems) {
+      const existing = buckets.get(item.diversityBucket);
+      if (existing) {
+        existing.push(item);
+      } else {
+        buckets.set(item.diversityBucket, [item]);
+      }
+    }
+
+    // Round-robin across buckets so one narrow directory never crowds out others
+    const bucketQueues = Array.from(buckets.values());
+    let remaining = tierItems.length;
+    let roundIndex = 0;
+    while (remaining > 0) {
+      for (const queue of bucketQueues) {
+        if (roundIndex < queue.length) {
+          result.push(queue[roundIndex]);
+          remaining -= 1;
+        }
+      }
+      roundIndex += 1;
+    }
+  }
+
+  return result;
+};
+
 export const filterGitHubTree = (
   entries: readonly GitHubTreeEntry[],
   options: FilterGitHubTreeOptions = {},
@@ -286,6 +545,14 @@ export const filterGitHubTree = (
   const tokenBudgetCap = Math.max(
     1,
     options.tokenBudgetCap ?? DEFAULT_TOKEN_BUDGET_CAP,
+  );
+  const maxSelectedFiles = Math.max(
+    1,
+    options.maxSelectedFiles ?? MAX_SELECTED_FILES,
+  );
+  const maxTokensPerFile = Math.max(
+    1,
+    options.maxTokensPerFile ?? MAX_TOKENS_PER_FILE,
   );
   const maxSamplePaths = Math.max(
     1,
@@ -310,7 +577,9 @@ export const filterGitHubTree = (
     noiseBuckets.set(category, { count: 1, samplePaths: [filePath] });
   };
 
+  const seenPaths = new Set<string>();
   const candidates: ScoredCandidate[] = [];
+  const oversizedSkippedPaths: string[] = [];
   let totalFilesScanned = 0;
 
   for (const entry of entries) {
@@ -318,10 +587,11 @@ export const filterGitHubTree = (
       continue;
     }
 
-    const normalizedPath = entry.path.replace(/^\/+/, "");
-    if (!normalizedPath) {
+    const normalizedPath = normalizeRepoPath(entry.path);
+    if (!normalizedPath || seenPaths.has(normalizedPath)) {
       continue;
     }
+    seenPaths.add(normalizedPath);
 
     totalFilesScanned += 1;
     const noiseCategory = classifyExcludedNoise(normalizedPath);
@@ -336,26 +606,31 @@ export const filterGitHubTree = (
       continue;
     }
 
+    if (candidate.file.estimatedTokens > maxTokensPerFile) {
+      oversizedSkippedPaths.push(normalizedPath);
+      recordNoise("low_signal", normalizedPath);
+      continue;
+    }
+
     candidates.push(candidate);
   }
 
-  candidates.sort((a, b) => {
-    if (b.priority !== a.priority) {
-      return b.priority - a.priority;
-    }
-    if (a.depth !== b.depth) {
-      return a.depth - b.depth;
-    }
-    return a.file.path.localeCompare(b.file.path);
-  });
+  candidates.sort(compareCandidates);
+  const orderedCandidates = orderWithTierDiversity(candidates);
 
   const highSignalFiles: RepoFile[] = [];
   let queuedTokens = 0;
-  let isTruncated = false;
+  let budgetSkippedCount = 0;
+  let isTruncated = oversizedSkippedPaths.length > 0;
 
-  for (const candidate of candidates) {
-    if (queuedTokens + candidate.file.estimatedTokens > tokenBudgetCap) {
+  for (const candidate of orderedCandidates) {
+    if (
+      highSignalFiles.length >= maxSelectedFiles ||
+      queuedTokens + candidate.file.estimatedTokens > tokenBudgetCap
+    ) {
       isTruncated = true;
+      budgetSkippedCount += 1;
+      recordNoise("low_signal", candidate.file.path);
       continue;
     }
 
@@ -379,6 +654,10 @@ export const filterGitHubTree = (
     totalFilesScanned,
     queuedTokens,
     tokenBudgetCap,
+    maxSelectedFiles,
+    budgetSkippedCount,
+    oversizedSkippedCount: oversizedSkippedPaths.length,
+    oversizedSkippedPaths,
     isTruncated,
   };
 };

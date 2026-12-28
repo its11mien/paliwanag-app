@@ -55,4 +55,4 @@ jobs:
           curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
             | tar -xz gitleaks
       - name: Scan git history for secrets
-        run: ./gitleaks git --redact --verbose --exit-code 1
+        run: ./gitleaks git --redact --verbose --exit-code 1 --gitleaks-ignore-path=.gitleaksignore

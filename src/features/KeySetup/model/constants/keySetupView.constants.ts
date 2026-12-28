@@ -1,3 +1,13 @@
+import {
+  FiCheck,
+  FiCompass,
+  FiCopy,
+  FiExternalLink,
+  FiEye,
+  FiEyeOff,
+  FiShield,
+} from "react-icons/fi";
+import { HiSparkles } from "react-icons/hi";
 import type {
   AIProviderId,
   AIProviderOption,
@@ -21,7 +31,7 @@ const PROVIDERS: readonly AIProviderOption[] = [
   {
     id: "gemini",
     name: "Gemini",
-    models: "Gemini 2.5 Flash",
+    models: "Gemini 3.5 Flash-Lite",
     docsUrl: "https://aistudio.google.com/apikey",
     livePlaceholder: "Enter your Gemini API key",
   },
@@ -33,6 +43,72 @@ export const PROVIDER_STORAGE_KEYS: Record<AIProviderId, string> = {
   gemini: "paliwanag_ai_key_gemini",
 };
 
+export interface ProviderKeyValidationRule {
+  readonly prefixes: readonly string[];
+  readonly prefixError: string;
+  readonly warningPrefix?: string;
+  readonly warningMessage?: string;
+}
+
+export const PROVIDER_KEY_VALIDATION: Record<
+  AIProviderId,
+  ProviderKeyValidationRule
+> = {
+  openai: {
+    prefixes: ["sk-"],
+    prefixError: "OpenAI API keys typically start with sk-",
+    warningPrefix: "sk-admin-",
+    warningMessage:
+      "Note: sk-admin- keys are Admin API keys and cannot call models. Use a standard or project key (sk-proj-...) instead.",
+  },
+  anthropic: {
+    prefixes: ["sk-ant-"],
+    prefixError: "Anthropic API keys typically start with sk-ant-",
+  },
+  gemini: {
+    prefixes: ["AQ.", "AIza"],
+    prefixError: "Gemini API keys typically start with AQ. or AIza",
+  },
+};
+
+export const validateProviderApiKey = (
+  provider: AIProviderId,
+  rawKey: string,
+): string | null => {
+  const trimmed = rawKey.trim();
+  if (!trimmed) {
+    return null;
+  }
+
+  const rule = PROVIDER_KEY_VALIDATION[provider];
+  if (!rule.prefixes.some((prefix) => trimmed.startsWith(prefix))) {
+    return rule.prefixError;
+  }
+
+  return null;
+};
+
+export const getProviderApiKeyWarning = (
+  provider: AIProviderId,
+  rawKey: string,
+): string | null => {
+  const trimmed = rawKey.trim();
+  if (!trimmed) {
+    return null;
+  }
+
+  const rule = PROVIDER_KEY_VALIDATION[provider];
+  if (
+    rule.warningPrefix &&
+    rule.warningMessage &&
+    trimmed.startsWith(rule.warningPrefix)
+  ) {
+    return rule.warningMessage;
+  }
+
+  return null;
+};
+
 export const KEY_SETUP_CONSTANTS = {
   DEFAULT_PROVIDER: "gemini" as AIProviderId,
   PROVIDERS,
@@ -41,12 +117,20 @@ export const KEY_SETUP_CONSTANTS = {
     SUBTITLE_PREFIX: "Bring your own key, or ",
     SUBTITLE_EMPHASIS:
       "click Generate notes below with the key field empty for the Sample.",
+    TAKE_TOUR_LABEL: "Take the tour",
   },
   PROVIDER_GROUP_ARIA_LABEL: "AI provider options",
   KEY_CARD: {
     LABEL_SUFFIX: "API key",
     DOCS_LINK_LABEL: "How to get a key",
-    SAMPLE_PLACEHOLDER: "Optional in Sample mode — leave empty",
+    SAMPLE_NOTICE: "You are in Sample mode: no key needed",
+    SAMPLE_DESCRIPTION:
+      "Explore the real sample notes immediately without adding an API key.",
+    GENERATE_SAMPLE_LABEL: "Generate sample notes",
+    USE_OWN_KEY_LABEL: "Use my own key instead",
+    BACK_TO_SAMPLE_LABEL: "Back to Sample mode",
+    STORED_LOCALLY_HINT: "Stored only in this browser",
+    VALIDATED_PREFIX: "Key format looks valid · ",
     SHOW_KEY_LABEL: "Show API key",
     HIDE_KEY_LABEL: "Hide API key",
     GENERATE_BUTTON_LABEL: "Generate notes",
@@ -66,5 +150,24 @@ export const KEY_SETUP_CONSTANTS = {
     WAITLIST_BUTTON_LABEL: "Join the $9 waitlist",
     WAITLIST_CONFIRMED_NOTE:
       "Hosted $9 interview pass waitlist is opening soon — check back shortly.",
+  },
+  LOADING_OVERLAY: {
+    TITLE: "Generating interview notes...",
+    SUBTITLE: "Usually takes a few seconds",
+    STEPS: [
+      "Filtering high-signal files...",
+      "Sending context to AI provider...",
+      "Building Data Flow diagram...",
+    ] as readonly string[],
+  },
+  ICONS: {
+    TOUR: FiCompass,
+    SHIELD: FiShield,
+    EXTERNAL_LINK: FiExternalLink,
+    EYE: FiEye,
+    EYE_OFF: FiEyeOff,
+    GENERATE: HiSparkles,
+    CHECK: FiCheck,
+    COPY: FiCopy,
   },
 } as const;

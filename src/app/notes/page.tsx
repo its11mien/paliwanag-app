@@ -1,10 +1,10 @@
 import { Suspense } from "react";
-import { NotesPageView } from "@/features/Notes/view/NotesPageView";
+import { NotesView } from "@/features/Notes/view/NotesView";
 
 export default function NotesPage() {
   return (
     <Suspense fallback={null}>
-      <NotesPageView />
+      <NotesView />
     </Suspense>
   );
 }

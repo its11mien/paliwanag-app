@@ -34,7 +34,7 @@ export const useFileReview = (repo: ScannedRepo): UseFileReviewResult => {
       (sum, group) => sum + group.count,
       0,
     );
-    const totalFound = repo.totalFilesScanned;
+    const totalFound = selectedCount + excludedCount;
     const budgetPercent = calculateBudgetPercent(
       repo.queuedTokens,
       repo.tokenBudgetCap,

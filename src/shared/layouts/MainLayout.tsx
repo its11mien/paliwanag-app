@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { SmoothScrollProvider } from "@/shared/components/SmoothScrollProvider/SmoothScrollProvider";
 import { UI_CONSTANTS } from "@/shared/constants/ui.constants";
 import { cn } from "@/shared/utils/cn.utils";
 import { MAIN_LAYOUT_STYLES } from "./mainLayout.styles";
@@ -33,7 +34,7 @@ export function MainLayout({
         id={UI_CONSTANTS.SKIP_TO_CONTENT_ID}
         className={MAIN_LAYOUT_STYLES.MAIN}
       >
-        {children}
+        <SmoothScrollProvider>{children}</SmoothScrollProvider>
       </main>
 
       {footer}

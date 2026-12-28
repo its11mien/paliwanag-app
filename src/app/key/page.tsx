@@ -1,10 +1,10 @@
 import { Suspense } from "react";
-import { KeySetupPageView } from "@/features/KeySetup/view/KeySetupPageView";
+import { KeySetupView } from "@/features/KeySetup/view/KeySetupView";
 
 export default function KeyPage() {
   return (
     <Suspense fallback={null}>
-      <KeySetupPageView />
+      <KeySetupView />
     </Suspense>
   );
 }

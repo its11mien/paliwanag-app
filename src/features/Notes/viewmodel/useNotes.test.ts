@@ -3,180 +3,113 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useNotes } from "@/features/Notes/viewmodel/useNotes";
 import { DEMO_NOTES } from "@/lib/demo/note.demo";
 
-const copyMock = vi.fn<() => Promise<void>>();
-const downloadMock = vi.fn<() => Promise<void>>();
-
-vi.mock("@/lib/export/googleDocs.export", () => ({
-  copyNotesForGoogleDocs: () => copyMock(),
-}));
-
-vi.mock("@/lib/export/docx.export", () => ({
-  downloadNotesAsDocx: () => downloadMock(),
-}));
-
 describe("useNotes", () => {
   beforeEach(() => {
-    copyMock.mockReset();
-    downloadMock.mockReset();
-    vi.useFakeTimers();
+    window.localStorage.clear();
   });
 
   afterEach(() => {
-    vi.useRealTimers();
     vi.restoreAllMocks();
   });
 
-  it("toggles individual sections and expand/collapse all", () => {
-    const { result } = renderHook(() => useNotes(DEMO_NOTES));
-
-    expect(result.current.allExpanded).toBe(true);
-    expect(result.current.expandedSections.overview).toBe(true);
-
-    act(() => {
-      result.current.toggleExpandAll();
-    });
-
-    expect(result.current.allExpanded).toBe(false);
-    expect(result.current.expandedSections.overview).toBe(false);
-    expect(result.current.expandedSections["interview-qas"]).toBe(false);
-
-    act(() => {
-      result.current.toggleSection("stack");
-    });
-
-    expect(result.current.expandedSections.stack).toBe(true);
-    expect(result.current.allExpanded).toBe(false);
-
-    act(() => {
-      result.current.toggleExpandAll();
-    });
-
-    expect(result.current.allExpanded).toBe(true);
-  });
-
-  it("selects a section, expands it, and scrolls into view", () => {
-    const scrollIntoView = vi.fn();
-    const targetEl = document.createElement("section");
-    targetEl.id = "trade-offs";
-    targetEl.scrollIntoView = scrollIntoView;
-    document.body.appendChild(targetEl);
-
-    const { result } = renderHook(() => useNotes(DEMO_NOTES));
-
-    act(() => {
-      result.current.toggleSection("trade-offs");
-    });
-    expect(result.current.expandedSections["trade-offs"]).toBe(false);
-
-    act(() => {
-      result.current.selectSection("trade-offs");
-    });
-
-    expect(result.current.activeSection).toBe("trade-offs");
-    expect(result.current.expandedSections["trade-offs"]).toBe(true);
-    expect(scrollIntoView).toHaveBeenCalledWith({
-      behavior: "smooth",
-      block: "start",
-    });
-
-    document.body.removeChild(targetEl);
-  });
-
-  it("manages practice mode, QA reveal, and mastery progress", () => {
-    const { result } = renderHook(() => useNotes(DEMO_NOTES));
-
-    act(() => {
-      result.current.toggleRevealQA(0);
-    });
-    expect(result.current.revealedQAs.has(0)).toBe(true);
-
-    act(() => {
-      result.current.toggleSection("interview-qas");
-    });
-    expect(result.current.expandedSections["interview-qas"]).toBe(false);
+  it("persists practice-mode mastered and review-again state per repo and commit in localStorage", () => {
+    const { result, unmount } = renderHook(() => useNotes(DEMO_NOTES));
 
     act(() => {
       result.current.togglePracticeMode();
+      result.current.toggleMasteredQA(0);
+      result.current.toggleReviewAgainQA(1);
     });
 
     expect(result.current.practiceMode).toBe(true);
-    expect(result.current.revealedQAs.size).toBe(0);
-    expect(result.current.expandedSections["interview-qas"]).toBe(true);
+    expect(result.current.masteredQAs.has(0)).toBe(true);
+    expect(result.current.reviewAgainQAs.has(1)).toBe(true);
+
+    // Toggle off and switch mutual exclusion
+    act(() => {
+      result.current.toggleMasteredQA(1);
+      result.current.toggleReviewAgainQA(0);
+    });
+    expect(result.current.masteredQAs.has(1)).toBe(true);
+    expect(result.current.reviewAgainQAs.has(1)).toBe(false);
+    expect(result.current.reviewAgainQAs.has(0)).toBe(true);
+    expect(result.current.masteredQAs.has(0)).toBe(false);
 
     act(() => {
-      result.current.toggleRevealQA(0);
+      result.current.toggleMasteredQA(1);
+      result.current.toggleReviewAgainQA(0);
+    });
+    expect(result.current.masteredQAs.size).toBe(0);
+    expect(result.current.reviewAgainQAs.size).toBe(0);
+
+    act(() => {
       result.current.toggleMasteredQA(0);
-      result.current.toggleMasteredQA(1);
+      result.current.toggleReviewAgainQA(1);
     });
 
-    expect(result.current.revealedQAs.has(0)).toBe(true);
-    expect(result.current.masteredCount).toBe(2);
-    expect(result.current.practicePercent).toBe(20);
+    unmount();
+
+    const { result: reloaded } = renderHook(() => useNotes(DEMO_NOTES));
+    expect(reloaded.current.masteredQAs.has(0)).toBe(true);
+    expect(reloaded.current.reviewAgainQAs.has(1)).toBe(true);
+
+    const storageKey = `paliwanag_practice_${DEMO_NOTES.repoFullName}_${DEMO_NOTES.commitSha ?? "head"}`;
+    expect(window.localStorage.getItem(storageKey)).toContain("0");
+  });
+
+  it("handles malformed persisted practice JSON, section toggles, and QA reveal/filter", () => {
+    const storageKey = `paliwanag_practice_${DEMO_NOTES.repoFullName}_${DEMO_NOTES.commitSha ?? "head"}`;
+    window.localStorage.setItem(storageKey, "{bad-json");
+
+    const { result } = renderHook(() => useNotes(DEMO_NOTES));
+    expect(result.current.masteredQAs.size).toBe(0);
 
     act(() => {
-      result.current.toggleMasteredQA(1);
+      result.current.toggleSection("stack");
+      result.current.toggleFilterMissedOnly();
       result.current.toggleRevealQA(0);
     });
 
-    expect(result.current.masteredCount).toBe(1);
-    expect(result.current.practicePercent).toBe(10);
-    expect(result.current.revealedQAs.has(0)).toBe(false);
-  });
-
-  it("handles Google Docs clipboard copy success and timeout reset", async () => {
-    copyMock.mockResolvedValueOnce(undefined);
-    const { result } = renderHook(() => useNotes(DEMO_NOTES));
-
-    let copied = false;
-    await act(async () => {
-      copied = await result.current.handleCopyGoogleDocs();
-    });
-
-    expect(copied).toBe(true);
-    expect(result.current.copiedGoogleDocs).toBe(true);
-    expect(result.current.exportError).toBeNull();
+    expect(result.current.expandedSections.stack).toBe(false);
+    expect(result.current.allExpanded).toBe(false);
+    expect(result.current.filterMissedOnly).toBe(true);
+    expect(result.current.revealedQAs.has(0)).toBe(true);
 
     act(() => {
-      vi.advanceTimersByTime(2200);
+      result.current.toggleRevealQA(0);
+      result.current.toggleExpandAll();
+      result.current.selectSection("data-flow");
     });
 
-    expect(result.current.copiedGoogleDocs).toBe(false);
+    expect(result.current.revealedQAs.has(0)).toBe(false);
+    expect(result.current.allExpanded).toBe(true);
+    expect(result.current.activeSection).toBe("data-flow");
+
+    act(() => {
+      result.current.toggleExpandAll();
+    });
+    expect(result.current.allExpanded).toBe(false);
   });
 
-  it("surfaces error messages when copy or docx export fails", async () => {
-    copyMock.mockRejectedValueOnce(new Error("Clipboard denied"));
-    downloadMock.mockRejectedValueOnce(new Error("Docx builder failed"));
-
+  it("selects and clears evidence for the right-hand evidence panel", () => {
     const { result } = renderHook(() => useNotes(DEMO_NOTES));
 
-    let copyOk = true;
-    await act(async () => {
-      copyOk = await result.current.handleCopyGoogleDocs();
-    });
-    expect(copyOk).toBe(false);
-    expect(result.current.exportError).toBe("Clipboard denied");
+    expect(result.current.selectedEvidence).toBeNull();
 
-    let docxOk = true;
-    await act(async () => {
-      docxOk = await result.current.handleDownloadDocx();
-    });
-    expect(docxOk).toBe(false);
-    expect(result.current.isDownloadingDocx).toBe(false);
-    expect(result.current.exportError).toBe("Docx builder failed");
-  });
-
-  it("handles .docx download success cleanly", async () => {
-    downloadMock.mockResolvedValueOnce(undefined);
-    const { result } = renderHook(() => useNotes(DEMO_NOTES));
-
-    let ok = false;
-    await act(async () => {
-      ok = await result.current.handleDownloadDocx();
+    act(() => {
+      result.current.selectEvidence({
+        title: "Atomic claim",
+        tag: "found_in_code",
+        fileRef: "src/queue/worker.ts",
+      });
     });
 
-    expect(ok).toBe(true);
-    expect(downloadMock).toHaveBeenCalledTimes(1);
-    expect(result.current.isDownloadingDocx).toBe(false);
-    expect(result.current.exportError).toBeNull();
+    expect(result.current.selectedEvidence?.fileRef).toBe("src/queue/worker.ts");
+
+    act(() => {
+      result.current.selectEvidence(null);
+    });
+
+    expect(result.current.selectedEvidence).toBeNull();
   });
 });

@@ -207,7 +207,7 @@ export const registerEnqueueRoute = (app: FastifyInstance, pool: Pool) => {
   ],
   totalFilesScanned: 470,
   queuedTokens: 1718,
-  tokenBudgetCap: 40_000,
+  tokenBudgetCap: 48_000,
   isTruncated: false,
   source: "demo",
 };

@@ -12,7 +12,7 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     setupFiles: ["./src/setupTests.ts"],
-    include: ["src/**/*.test.ts"],
+    include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
     clearMocks: true,
     restoreMocks: true,
     coverage: {
@@ -21,6 +21,7 @@ export default defineConfig({
       include: ["src/**/*.{ts,tsx}"],
       exclude: [
         "src/**/*.test.ts",
+        "src/**/*.test.tsx",
         "src/**/*.d.ts",
         "src/**/*.styles.ts",
         "src/**/index.ts",

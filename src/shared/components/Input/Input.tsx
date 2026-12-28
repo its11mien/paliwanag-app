@@ -84,9 +84,7 @@ export function Input({
           {...props}
         />
         {rightAddon && (
-          <span aria-hidden="true" className={INPUT_STYLES.ADDON}>
-            {rightAddon}
-          </span>
+          <span className={INPUT_STYLES.ADDON}>{rightAddon}</span>
         )}
       </div>
 

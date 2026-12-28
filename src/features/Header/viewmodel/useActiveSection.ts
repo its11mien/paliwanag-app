@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import type { MouseEvent } from "react";
+import { usePathname } from "next/navigation";
 import { HEADER_CONSTANTS } from "@/features/Header/model/constants/headerView.constants";
 import type {
   HeaderNavItem,
@@ -41,18 +42,20 @@ export interface UseActiveSectionResult {
 export const useActiveSection = (
   sectionIds: readonly HeaderSectionId[] = HEADER_CONSTANTS.SECTION_IDS,
 ): UseActiveSectionResult => {
+  const pathname = usePathname();
+  const isLandingPage = pathname === "/" || !pathname;
   const hashSection = useSyncExternalStore(
     subscribeHash,
-    () => resolveSectionFromHash(sectionIds),
+    () => (isLandingPage ? resolveSectionFromHash(sectionIds) : null),
     () => null,
   );
   const [observedSection, setObservedSection] =
     useState<HeaderSectionId | null>(null);
 
-  const activeSection = observedSection ?? hashSection;
+  const activeSection = isLandingPage ? (observedSection ?? hashSection) : null;
 
   useEffect(() => {
-    if (typeof window === "undefined") {
+    if (typeof window === "undefined" || !isLandingPage) {
       return undefined;
     }
 
@@ -119,7 +122,7 @@ export const useActiveSection = (
       window.removeEventListener("hashchange", handleHashChange);
       observer.disconnect();
     };
-  }, [sectionIds]);
+  }, [isLandingPage, sectionIds]);
 
   const handleNavClick = useCallback(
     (

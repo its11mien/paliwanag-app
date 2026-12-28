@@ -1,21 +1,25 @@
 import type { FooterNavItem } from "@/features/Footer/model/types/footerView.types";
+import { ROUTE_PATHS } from "@/shared/constants/routes.constants";
 
 const NAV_ITEMS: readonly FooterNavItem[] = [
-  { label: "How it works", href: "#how-it-works" },
-  { label: "Privacy", href: "#privacy" },
-  { label: "Sample", href: "#sample" },
+  { label: "GitHub", href: "https://github.com/its11mien/paliwanag-app" },
+  {
+    label: "License",
+    href: "https://github.com/its11mien/paliwanag-app/blob/main/LICENSE",
+  },
+  { label: "Privacy", href: "/#privacy" },
+  { label: "Sample", href: ROUTE_PATHS.FILES_DEMO },
 ] as const;
 
 export const FOOTER_CONSTANTS = {
   NAV_ARIA_LABEL: "Footer navigation",
   NAV_ITEMS,
-  COPYRIGHT: "© 2026 Paliwanag. All rights reserved.",
-  DEVELOPED_BY: "Developed by 11mien",
+  COPYRIGHT: "© 2026 Paliwanag. Open source under the MIT License.",
+  DEVELOPED_BY: "Built by 11mien",
   BRAND: {
-    ARIA_LABEL: "paliwanag",
+    ARIA_LABEL: "Paliwanag",
     WORDMARK: "aliwanag",
     HREF: "/",
-    LOGO_SRC: "/paliwanag_logo.svg",
-    LOGO_BASE_SIZE: 112,
+    LOGO_SIZE: 24,
   },
 } as const;

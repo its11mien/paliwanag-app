@@ -18,6 +18,7 @@ interface ScanState {
 
 export interface UseFileReviewPageResult {
   repo: ScannedRepo | null;
+  isDemoMode: boolean;
   isLoading: boolean;
   error: string | null;
   requestedRepoUrl: string | null;
@@ -121,6 +122,7 @@ export const useFileReviewPage = (): UseFileReviewPageResult => {
 
   return {
     repo,
+    isDemoMode: mode === "demo",
     isLoading,
     error,
     requestedRepoUrl: repoParam,

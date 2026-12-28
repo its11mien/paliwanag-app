@@ -20,4 +20,16 @@ describe("mcpPack.export", () => {
     expect(pack.promptPack).toContain(EXPORT_ATTRIBUTION_FOOTER);
     expect(pack.combinedMarkdown).toContain("```json");
   });
+
+  it("handles empty high-signal files and omitted excluded noise gracefully", () => {
+    const emptyPack = buildMcpPack({
+      ...DEMO_REPO,
+      highSignalFiles: [],
+      excludedNoise: [],
+    });
+
+    expect(emptyPack.promptPack).toContain("_No high-signal files queued._");
+    expect(emptyPack.promptPack).not.toContain("## Excluded Noise");
+    expect(emptyPack.promptPack).not.toContain("## Captured High-Signal File Contents");
+  });
 });

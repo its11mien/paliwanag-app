@@ -1,10 +1,10 @@
 import { Suspense } from "react";
-import { FileReviewPageView } from "@/features/FileReview/view/FileReviewPageView";
+import { FileReviewView } from "@/features/FileReview/view/FileReviewView";
 
 export default function FilesPage() {
   return (
     <Suspense fallback={null}>
-      <FileReviewPageView />
+      <FileReviewView />
     </Suspense>
   );
 }

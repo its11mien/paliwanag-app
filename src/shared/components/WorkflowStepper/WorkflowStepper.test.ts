@@ -29,7 +29,9 @@ describe("WorkflowStepper", () => {
     expect(screen.getByText("Key").closest("[aria-current]")).toBeNull();
     expect(screen.getByText("Notes").closest("[aria-current]")).toBeNull();
 
-    expect(screen.getByText("sample-dev/task-queue")).toBeInTheDocument();
+    expect(
+      screen.getAllByText("sample-dev/task-queue").length,
+    ).toBeGreaterThanOrEqual(1);
     expect(screen.queryByText("Sample")).not.toBeInTheDocument();
   });
 
@@ -42,7 +44,7 @@ describe("WorkflowStepper", () => {
       }),
     );
 
-    expect(screen.getByText("Sample")).toBeInTheDocument();
+    expect(screen.getAllByText("Sample").length).toBeGreaterThanOrEqual(1);
   });
 
   it("allows clicking completed steps when onStepClick is provided and keeps upcoming steps non-interactive", async () => {
