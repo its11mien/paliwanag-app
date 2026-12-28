@@ -1,12 +1,69 @@
 import { createElement } from "react";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FILE_REVIEW_CONSTANTS } from "@/features/FileReview/model/constants/fileReviewView.constants";
+import * as pageHook from "@/features/FileReview/viewmodel/useFileReviewPage";
 import { DEMO_REPO } from "@/lib/demo/repo.demo";
 import { FileReviewView } from "./FileReviewView";
 
+vi.mock("@/features/FileReview/viewmodel/useFileReviewPage");
+
 describe("FileReviewView", () => {
+  const baseHandlers = {
+    handleContinue: vi.fn(),
+    handleChangeRepo: vi.fn(),
+    handleStepClick: vi.fn(),
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(pageHook.useFileReviewPage).mockReturnValue({
+      repo: DEMO_REPO,
+      isDemoMode: false,
+      isLoading: false,
+      error: null,
+      requestedRepoUrl: null,
+      ...baseHandlers,
+    });
+  });
+
+  it("renders a loading state while scanning a live repository", () => {
+    vi.mocked(pageHook.useFileReviewPage).mockReturnValue({
+      repo: null,
+      isDemoMode: false,
+      isLoading: true,
+      error: null,
+      requestedRepoUrl: "https://github.com/vercel/next.js",
+      ...baseHandlers,
+    });
+
+    render(createElement(FileReviewView));
+
+    expect(
+      screen.getByRole("status", { name: "Scanning repository tree" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Scanning repository files/i)).toBeInTheDocument();
+  });
+
+  it("renders an error alert when scanning fails", () => {
+    vi.mocked(pageHook.useFileReviewPage).mockReturnValue({
+      repo: null,
+      isDemoMode: false,
+      isLoading: false,
+      error: "Repository not found",
+      requestedRepoUrl: "https://github.com/missing/repo",
+      ...baseHandlers,
+    });
+
+    render(createElement(FileReviewView));
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Repository not found");
+    expect(
+      screen.getByRole("button", { name: "Change repo" }),
+    ).toBeInTheDocument();
+  });
+
   it("renders DEMO_REPO by default with WorkflowStepper, stats, selected files, and context budget", () => {
     render(createElement(FileReviewView));
 

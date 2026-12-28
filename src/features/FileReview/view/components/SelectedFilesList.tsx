@@ -1,7 +1,7 @@
 "use client";
 
 import { useId } from "react";
-import { FiChevronDown, FiChevronUp, FiFileText } from "react-icons/fi";
+import type { IconType } from "react-icons";
 import {
   formatBytes,
   formatNumber,
@@ -19,6 +19,9 @@ export interface SelectedFilesListProps {
   emptyMessage: string;
   reasonLabel: string;
   tokensLabel: string;
+  FileIcon: IconType;
+  ChevronUpIcon: IconType;
+  ChevronDownIcon: IconType;
 }
 
 export function SelectedFilesList({
@@ -30,6 +33,9 @@ export function SelectedFilesList({
   emptyMessage,
   reasonLabel,
   tokensLabel,
+  FileIcon,
+  ChevronUpIcon,
+  ChevronDownIcon,
 }: SelectedFilesListProps) {
   const listId = useId();
 
@@ -69,7 +75,7 @@ export function SelectedFilesList({
                   className="flex min-h-[44px] w-full items-center justify-between gap-3 px-5 py-3.5 text-left transition-colors hover:bg-primary/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary cursor-pointer dark:hover:bg-white/[0.03]"
                 >
                   <div className="flex min-w-0 flex-1 items-center gap-3">
-                    <FiFileText
+                    <FileIcon
                       aria-hidden="true"
                       className="h-4 w-4 shrink-0 text-primary"
                     />
@@ -86,12 +92,12 @@ export function SelectedFilesList({
                       {formatBytes(file.size)}
                     </span>
                     {isExpanded ? (
-                      <FiChevronUp
+                      <ChevronUpIcon
                         aria-hidden="true"
                         className="h-4 w-4 text-tertiary dark:text-foreground/60"
                       />
                     ) : (
-                      <FiChevronDown
+                      <ChevronDownIcon
                         aria-hidden="true"
                         className="h-4 w-4 text-tertiary dark:text-foreground/60"
                       />

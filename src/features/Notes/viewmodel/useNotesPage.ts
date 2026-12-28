@@ -33,6 +33,7 @@ interface LiveGenerationState {
 export interface UseNotesPageResult {
   repo: ScannedRepo | null;
   notes: GeneratedNotes | null;
+  isDemoMode: boolean;
   isLoading: boolean;
   error: string | null;
   handleStepClick: (step: WorkflowStep) => void;
@@ -158,6 +159,7 @@ export const useNotesPage = (): UseNotesPageResult => {
   return {
     repo,
     notes,
+    isDemoMode: mode === "demo",
     isLoading,
     error,
     handleStepClick,

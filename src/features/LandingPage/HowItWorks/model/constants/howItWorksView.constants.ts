@@ -1,4 +1,15 @@
-import type { HowItWorksStep } from "@/features/LandingPage/HowItWorks/model/types/howItWorksView.types";
+import type { IconType } from "react-icons";
+import { LuFolderSearch, LuGraduationCap, LuSparkle } from "react-icons/lu";
+import type {
+  HowItWorksIconKey,
+  HowItWorksStep,
+} from "@/features/LandingPage/HowItWorks/model/types/howItWorksView.types";
+
+const STEP_ICONS: Record<HowItWorksIconKey, IconType> = {
+  scan: LuFolderSearch,
+  generate: LuSparkle,
+  practice: LuGraduationCap,
+};
 
 const STEPS: readonly HowItWorksStep[] = [
   {
@@ -28,4 +39,5 @@ export const HOW_IT_WORKS_CONSTANTS = {
   SECTION_ID: "how-it-works",
   HEADING: "How it works",
   STEPS,
+  STEP_ICONS,
 } as const;

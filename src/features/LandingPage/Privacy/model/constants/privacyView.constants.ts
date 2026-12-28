@@ -1,4 +1,16 @@
-import type { PrivacyCardItem } from "@/features/LandingPage/Privacy/model/types/privacyView.types";
+import type { IconType } from "react-icons";
+import { FiArrowRight } from "react-icons/fi";
+import { LuKeyRound, LuShieldCheck, LuUserX } from "react-icons/lu";
+import type {
+  PrivacyCardItem,
+  PrivacyIconKey,
+} from "@/features/LandingPage/Privacy/model/types/privacyView.types";
+
+const CARD_ICONS: Record<PrivacyIconKey, IconType> = {
+  no_account: LuUserX,
+  browser_key: LuKeyRound,
+  preview_files: LuShieldCheck,
+};
 
 const CARDS: readonly PrivacyCardItem[] = [
   {
@@ -33,5 +45,9 @@ export const PRIVACY_CONSTANTS = {
     SUBTITLE: "Turn your repository into clear talking points in minutes.",
     BUTTON_LABEL: "Scan a repo",
     REPO_INPUT_SELECTOR: 'input[type="url"]',
+  },
+  CARD_ICONS,
+  ICONS: {
+    CTA_ARROW: FiArrowRight,
   },
 } as const;

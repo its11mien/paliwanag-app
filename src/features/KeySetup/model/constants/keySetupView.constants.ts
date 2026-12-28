@@ -1,3 +1,13 @@
+import {
+  FiCheck,
+  FiCompass,
+  FiCopy,
+  FiExternalLink,
+  FiEye,
+  FiEyeOff,
+  FiShield,
+} from "react-icons/fi";
+import { HiSparkles } from "react-icons/hi";
 import type {
   AIProviderId,
   AIProviderOption,
@@ -66,5 +76,15 @@ export const KEY_SETUP_CONSTANTS = {
     WAITLIST_BUTTON_LABEL: "Join the $9 waitlist",
     WAITLIST_CONFIRMED_NOTE:
       "Hosted $9 interview pass waitlist is opening soon — check back shortly.",
+  },
+  ICONS: {
+    TOUR: FiCompass,
+    SHIELD: FiShield,
+    EXTERNAL_LINK: FiExternalLink,
+    EYE: FiEye,
+    EYE_OFF: FiEyeOff,
+    GENERATE: HiSparkles,
+    CHECK: FiCheck,
+    COPY: FiCopy,
   },
 } as const;

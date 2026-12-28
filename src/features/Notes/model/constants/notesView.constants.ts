@@ -1,7 +1,36 @@
+import type { IconType } from "react-icons";
+import {
+  FiAlertTriangle,
+  FiBookOpen,
+  FiCheck,
+  FiChevronDown,
+  FiChevronUp,
+  FiChevronsDown,
+  FiChevronsUp,
+  FiCode,
+  FiCompass,
+  FiCopy,
+  FiDownload,
+  FiGitBranch,
+  FiGithub,
+  FiHelpCircle,
+  FiLayers,
+  FiSliders,
+} from "react-icons/fi";
+import { LuGraduationCap } from "react-icons/lu";
 import type {
   NotesNavEntry,
+  NotesSectionIconKey,
   NotesSectionId,
 } from "@/features/Notes/model/types/notesView.types";
+
+const SECTION_ICONS: Record<NotesSectionIconKey, IconType> = {
+  overview: FiBookOpen,
+  stack: FiLayers,
+  "data-flow": FiGitBranch,
+  "trade-offs": FiSliders,
+  "interview-qas": FiHelpCircle,
+};
 
 const NAV_ENTRIES: readonly NotesNavEntry[] = [
   { id: "overview", label: "Overview", icon: "overview" },
@@ -28,6 +57,7 @@ export const NOTES_CONSTANTS = {
   NAV_ENTRIES,
   HEADER: {
     SAMPLE_BADGE: "Sample",
+    START_TOUR_LABEL: "Start Tour",
     BASED_ON_PREFIX: "Based on",
     FILES_UNIT: "files",
     FILE_UNIT: "file",
@@ -45,6 +75,13 @@ export const NOTES_CONSTANTS = {
     FOUND_IN_CODE: "Found in code",
     INFERRED: "Inferred - check this",
   },
+  DATA_FLOW: {
+    HINT_TEXT: "Hover a node to trace · Click for technical breakdown",
+    RESET_VIEW_LABEL: "Reset view",
+    TAKEAWAY_HEADING: "Why this matters",
+    CODE_SNIPPET_HEADING: "Code snippet",
+    CLOSE_DETAIL_LABEL: "Close node details",
+  },
   TRADE_OFFS_LABELS: {
     WHAT: "What",
     HOW: "How",
@@ -58,5 +95,20 @@ export const NOTES_CONSTANTS = {
     MARK_MASTERED_LABEL: "Got it",
     MASTERED_LABEL: "Got it ✓",
     PROGRESS_ARIA_LABEL: "Interview Q&A practice progress",
+  },
+  SECTION_ICONS,
+  ICONS: {
+    ALERT: FiAlertTriangle,
+    CHECK: FiCheck,
+    CHEVRON_DOWN: FiChevronDown,
+    CHEVRON_UP: FiChevronUp,
+    CHEVRONS_DOWN: FiChevronsDown,
+    CHEVRONS_UP: FiChevronsUp,
+    CODE: FiCode,
+    COMPASS: FiCompass,
+    COPY: FiCopy,
+    DOWNLOAD: FiDownload,
+    GITHUB: FiGithub,
+    PRACTICE: LuGraduationCap,
   },
 } as const;

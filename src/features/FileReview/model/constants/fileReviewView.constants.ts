@@ -1,3 +1,11 @@
+import {
+  FiArrowRight,
+  FiChevronDown,
+  FiChevronUp,
+  FiCompass,
+  FiFileText,
+  FiFilter,
+} from "react-icons/fi";
 import type { ExcludedNoiseCategory } from "@/lib/types/repo.types";
 
 export const EXCLUDED_CATEGORY_LABELS: Record<ExcludedNoiseCategory, string> = {
@@ -41,5 +49,13 @@ export const FILE_REVIEW_CONSTANTS = {
       "Large repository trimmed to stay within the token budget cap.",
     CONTINUE_BUTTON_LABEL: "Continue",
     CHANGE_REPO_LABEL: "Change repo",
+  },
+  ICONS: {
+    TOUR: FiCompass,
+    CONTINUE: FiArrowRight,
+    FILTER: FiFilter,
+    FILE: FiFileText,
+    CHEVRON_DOWN: FiChevronDown,
+    CHEVRON_UP: FiChevronUp,
   },
 } as const;

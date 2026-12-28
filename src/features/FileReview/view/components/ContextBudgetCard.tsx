@@ -1,4 +1,4 @@
-import { FiArrowRight } from "react-icons/fi";
+import type { IconType } from "react-icons";
 import { Button } from "@/shared/components/Button/Button";
 
 export interface ContextBudgetCardProps {
@@ -12,6 +12,7 @@ export interface ContextBudgetCardProps {
   truncatedNotice: string;
   continueLabel: string;
   changeRepoLabel: string;
+  ContinueIcon: IconType;
   onContinue: () => void;
   onChangeRepo: () => void;
 }
@@ -27,6 +28,7 @@ export function ContextBudgetCard({
   truncatedNotice,
   continueLabel,
   changeRepoLabel,
+  ContinueIcon,
   onContinue,
   onChangeRepo,
 }: ContextBudgetCardProps) {
@@ -74,7 +76,7 @@ export function ContextBudgetCard({
         <Button
           variant="primary"
           fullWidth
-          rightIcon={<FiArrowRight className="h-4 w-4" />}
+          rightIcon={<ContinueIcon className="h-4 w-4" />}
           onClick={onContinue}
           className="min-h-[44px] rounded-xl font-semibold"
         >

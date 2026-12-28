@@ -1,8 +1,7 @@
 "use client";
 
 import { useId } from "react";
-import { FiExternalLink, FiEye, FiEyeOff } from "react-icons/fi";
-import { HiSparkles } from "react-icons/hi";
+import type { IconType } from "react-icons";
 import type { AIProviderOption } from "@/features/KeySetup/model/types/keySetupView.types";
 import { Button } from "@/shared/components/Button/Button";
 import { cn } from "@/shared/utils/cn.utils";
@@ -19,6 +18,10 @@ export interface ApiKeyCardProps {
   keyError: string | null;
   generateButtonLabel: string;
   clearButtonLabel: string;
+  ExternalLinkIcon: IconType;
+  EyeIcon: IconType;
+  EyeOffIcon: IconType;
+  GenerateIcon: IconType;
   onApiKeyChange: (nextKey: string) => void;
   onToggleShowKey: () => void;
   onGenerate: () => void;
@@ -37,6 +40,10 @@ export function ApiKeyCard({
   keyError,
   generateButtonLabel,
   clearButtonLabel,
+  ExternalLinkIcon,
+  EyeIcon,
+  EyeOffIcon,
+  GenerateIcon,
   onApiKeyChange,
   onToggleShowKey,
   onGenerate,
@@ -62,7 +69,7 @@ export function ApiKeyCard({
           className="inline-flex items-center gap-1.5 text-xs font-medium text-primary transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-sm"
         >
           <span>{docsLinkLabel}</span>
-          <FiExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
+          <ExternalLinkIcon aria-hidden="true" className="h-3.5 w-3.5" />
         </a>
       </div>
 
@@ -94,9 +101,9 @@ export function ApiKeyCard({
           className="inline-flex h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg text-tertiary transition-colors hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer dark:text-foreground/70"
         >
           {showKey ? (
-            <FiEyeOff aria-hidden="true" className="h-4 w-4" />
+            <EyeOffIcon aria-hidden="true" className="h-4 w-4" />
           ) : (
-            <FiEye aria-hidden="true" className="h-4 w-4" />
+            <EyeIcon aria-hidden="true" className="h-4 w-4" />
           )}
         </button>
       </div>
@@ -114,7 +121,7 @@ export function ApiKeyCard({
       <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
         <Button
           variant="primary"
-          leftIcon={<HiSparkles className="h-4 w-4" />}
+          leftIcon={<GenerateIcon className="h-4 w-4" />}
           onClick={onGenerate}
           className="min-h-[44px] flex-1 rounded-xl px-5 font-semibold"
         >

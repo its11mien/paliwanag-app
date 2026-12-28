@@ -1,7 +1,7 @@
 "use client";
 
 import { useId } from "react";
-import { FiChevronDown, FiChevronUp, FiFilter } from "react-icons/fi";
+import type { IconType } from "react-icons";
 import {
   formatExcludedCategoryLabel,
   formatNumber,
@@ -18,6 +18,9 @@ export interface ExcludedFilesAccordionProps {
   emptyMessage: string;
   fileUnit: string;
   filesUnit: string;
+  FilterIcon: IconType;
+  ChevronUpIcon: IconType;
+  ChevronDownIcon: IconType;
 }
 
 export function ExcludedFilesAccordion({
@@ -29,6 +32,9 @@ export function ExcludedFilesAccordion({
   emptyMessage,
   fileUnit,
   filesUnit,
+  FilterIcon,
+  ChevronUpIcon,
+  ChevronDownIcon,
 }: ExcludedFilesAccordionProps) {
   const panelId = useId();
 
@@ -42,7 +48,7 @@ export function ExcludedFilesAccordion({
         className="flex min-h-[44px] w-full items-center justify-between gap-3 px-5 py-4 text-left text-sm font-semibold text-foreground transition-colors hover:bg-primary/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary cursor-pointer dark:hover:bg-white/[0.03]"
       >
         <span className="inline-flex items-center gap-2.5">
-          <FiFilter
+          <FilterIcon
             aria-hidden="true"
             className="h-4 w-4 shrink-0 text-tertiary dark:text-foreground/60"
           />
@@ -51,12 +57,12 @@ export function ExcludedFilesAccordion({
           </span>
         </span>
         {isOpen ? (
-          <FiChevronUp
+          <ChevronUpIcon
             aria-hidden="true"
             className="h-4 w-4 shrink-0 text-tertiary dark:text-foreground/60"
           />
         ) : (
-          <FiChevronDown
+          <ChevronDownIcon
             aria-hidden="true"
             className="h-4 w-4 shrink-0 text-tertiary dark:text-foreground/60"
           />

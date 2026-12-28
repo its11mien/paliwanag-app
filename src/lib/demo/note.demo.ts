@@ -91,6 +91,112 @@ export const DEMO_NOTES: GeneratedNotes = {
           tag: "found_in_code",
         },
       ],
+      dataFlow: {
+        nodes: [
+          {
+            id: "enqueue-api",
+            title: "Enqueue API",
+            subtitle: "Fastify + Zod",
+            kind: "api",
+            summary:
+              "Validates incoming job payloads and deduplicates retries via idempotency_key.",
+            explanation:
+              "Producers submit jobs to POST /jobs where Zod validates jobType, payload, and optional idempotencyKey before touching Postgres. An upsert on the unique idempotency_key constraint safely returns the existing job ID with HTTP 202 when a client retries a timed-out request.",
+            codeSnippet: `INSERT INTO jobs (job_type, payload, idempotency_key, status)
+VALUES ($1, $2::jsonb, $3, 'pending')
+ON CONFLICT (idempotency_key)
+DO UPDATE SET idempotency_key = EXCLUDED.idempotency_key
+RETURNING id;`,
+            codeLanguage: "sql",
+            interviewTakeaway:
+              "Enforcing idempotency at the database constraint layer prevents duplicate jobs on network retries without requiring a distributed lock or separate cache.",
+            fileRef: "src/api/enqueue.ts",
+            tag: "found_in_code",
+            position: { x: 0, y: 40 },
+          },
+          {
+            id: "jobs-table",
+            title: "Postgres Queue",
+            subtitle: "Partial Index",
+            kind: "database",
+            summary:
+              "Persists pending, processing, and dead jobs with a partial index on run_after.",
+            explanation:
+              "All queue states live in a single relational jobs table. A partial B-tree index scoped strictly to WHERE status = 'pending' ordered by run_after keeps worker polls fast even as millions of completed or dead rows accumulate.",
+            codeSnippet: `CREATE INDEX idx_jobs_pending_run_after
+  ON jobs (run_after)
+  WHERE status = 'pending';`,
+            codeLanguage: "sql",
+            interviewTakeaway:
+              "A partial index avoids index bloat from historical jobs and lets application code enqueue work inside the same ACID transaction as domain writes.",
+            fileRef: "db/schema.sql",
+            tag: "found_in_code",
+            position: { x: 280, y: 40 },
+          },
+          {
+            id: "worker-claim",
+            title: "Worker Claim",
+            subtitle: "Atomic Lock",
+            kind: "worker",
+            summary:
+              "Claims one due job per transaction without blocking concurrent worker replicas.",
+            explanation:
+              "Each worker opens a transaction, selects the oldest eligible row using FOR UPDATE SKIP LOCKED LIMIT 1, updates status to processing with a locked_at timestamp, and commits. Other replicas immediately skip locked rows instead of waiting.",
+            codeSnippet: `SELECT id, job_type, payload
+FROM jobs
+WHERE status = 'pending'
+  AND run_after <= NOW()
+ORDER BY run_after ASC
+FOR UPDATE SKIP LOCKED
+LIMIT 1;`,
+            codeLanguage: "sql",
+            interviewTakeaway:
+              "FOR UPDATE SKIP LOCKED is the core concurrency primitive that turns Postgres into a lock-free multi-worker queue with zero double-processing.",
+            fileRef: "src/queue/worker.ts",
+            tag: "found_in_code",
+            position: { x: 560, y: 40 },
+          },
+          {
+            id: "retry-dlq",
+            title: "Retry & DLQ",
+            subtitle: "Backoff Policy",
+            kind: "retry",
+            summary:
+              "Reschedules transient failures with jittered backoff or transitions exhausted jobs to dead.",
+            explanation:
+              "When execution throws, markJobFailed increments attempts. If attempts < max_attempts (default 5), computeNextRetryAt schedules run_after with capped exponential backoff plus random jitter; otherwise status transitions to dead with last_error preserved for inspection.",
+            codeSnippet: `const baseDelayMs = Math.min(1_000 * 2 ** attempts, 60_000);
+const jitterMs = Math.floor(Math.random() * 250);
+const nextRunAfter = new Date(Date.now() + baseDelayMs + jitterMs);`,
+            codeLanguage: "ts",
+            interviewTakeaway:
+              "Adding random jitter to capped exponential backoff prevents thundering-herd retry spikes, while dead-lettering isolates poison pills from healthy traffic.",
+            fileRef: "src/queue/retryPolicy.ts",
+            tag: "found_in_code",
+            position: { x: 840, y: 40 },
+          },
+        ],
+        edges: [
+          {
+            id: "edge-enqueue-jobs",
+            source: "enqueue-api",
+            target: "jobs-table",
+            label: "POST /jobs",
+          },
+          {
+            id: "edge-jobs-worker",
+            source: "jobs-table",
+            target: "worker-claim",
+            label: "SKIP LOCKED",
+          },
+          {
+            id: "edge-worker-retry",
+            source: "worker-claim",
+            target: "retry-dlq",
+            label: "Retry / DLQ",
+          },
+        ],
+      },
     },
     {
       key: "trade_offs",

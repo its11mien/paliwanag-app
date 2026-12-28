@@ -1,11 +1,4 @@
 import type { IconType } from "react-icons";
-import {
-  FiBookOpen,
-  FiGitBranch,
-  FiHelpCircle,
-  FiLayers,
-  FiSliders,
-} from "react-icons/fi";
 import type {
   NotesNavEntry,
   NotesSectionIconKey,
@@ -13,16 +6,9 @@ import type {
 } from "@/features/Notes/model/types/notesView.types";
 import { cn } from "@/shared/utils/cn.utils";
 
-const SECTION_ICONS: Record<NotesSectionIconKey, IconType> = {
-  overview: FiBookOpen,
-  stack: FiLayers,
-  "data-flow": FiGitBranch,
-  "trade-offs": FiSliders,
-  "interview-qas": FiHelpCircle,
-};
-
 export interface NotesSidebarNavProps {
   entries: readonly NotesNavEntry[];
+  sectionIcons: Record<NotesSectionIconKey, IconType>;
   ariaLabel: string;
   activeSection: NotesSectionId;
   onSelectSection: (id: NotesSectionId) => void;
@@ -30,6 +16,7 @@ export interface NotesSidebarNavProps {
 
 export function NotesSidebarNav({
   entries,
+  sectionIcons,
   ariaLabel,
   activeSection,
   onSelectSection,
@@ -42,7 +29,7 @@ export function NotesSidebarNav({
       <ul className="flex flex-row gap-1.5 overflow-x-auto lg:flex-col">
         {entries.map((entry) => {
           const isActive = activeSection === entry.id;
-          const Icon = SECTION_ICONS[entry.icon];
+          const Icon = sectionIcons[entry.icon];
 
           return (
             <li key={entry.id} className="shrink-0 lg:shrink">

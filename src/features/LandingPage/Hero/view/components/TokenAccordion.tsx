@@ -1,13 +1,7 @@
 "use client";
 
 import { useId } from "react";
-import {
-  FiChevronDown,
-  FiChevronUp,
-  FiEye,
-  FiEyeOff,
-  FiLock,
-} from "react-icons/fi";
+import type { IconType } from "react-icons";
 import { Button } from "@/shared/components/Button/Button";
 
 export interface TokenAccordionProps {
@@ -21,6 +15,11 @@ export interface TokenAccordionProps {
   token: string;
   isOpen: boolean;
   isVisible: boolean;
+  LockIcon: IconType;
+  ChevronUpIcon: IconType;
+  ChevronDownIcon: IconType;
+  EyeIcon: IconType;
+  EyeOffIcon: IconType;
   onToggleOpen: () => void;
   onToggleVisibility: () => void;
   onTokenChange: (nextToken: string) => void;
@@ -38,6 +37,11 @@ export function TokenAccordion({
   token,
   isOpen,
   isVisible,
+  LockIcon,
+  ChevronUpIcon,
+  ChevronDownIcon,
+  EyeIcon,
+  EyeOffIcon,
   onToggleOpen,
   onToggleVisibility,
   onTokenChange,
@@ -57,16 +61,16 @@ export function TokenAccordion({
         className="flex min-h-[44px] w-full items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left text-sm font-medium text-foreground transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background cursor-pointer"
       >
         <span className="inline-flex items-center gap-2.5">
-          <FiLock aria-hidden="true" className="h-4 w-4 shrink-0 text-primary" />
+          <LockIcon aria-hidden="true" className="h-4 w-4 shrink-0 text-primary" />
           <span>{title}</span>
         </span>
         {isOpen ? (
-          <FiChevronUp
+          <ChevronUpIcon
             aria-hidden="true"
             className="h-4 w-4 shrink-0 text-tertiary dark:text-foreground/70"
           />
         ) : (
-          <FiChevronDown
+          <ChevronDownIcon
             aria-hidden="true"
             className="h-4 w-4 shrink-0 text-tertiary dark:text-foreground/70"
           />
@@ -100,9 +104,9 @@ export function TokenAccordion({
                 className="inline-flex h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg text-tertiary transition-colors hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer dark:text-foreground/70"
               >
                 {isVisible ? (
-                  <FiEyeOff aria-hidden="true" className="h-4 w-4" />
+                  <EyeOffIcon aria-hidden="true" className="h-4 w-4" />
                 ) : (
-                  <FiEye aria-hidden="true" className="h-4 w-4" />
+                  <EyeIcon aria-hidden="true" className="h-4 w-4" />
                 )}
               </button>
             </div>

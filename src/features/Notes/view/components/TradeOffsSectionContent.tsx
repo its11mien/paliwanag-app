@@ -1,4 +1,4 @@
-import { FiCode } from "react-icons/fi";
+import type { IconType } from "react-icons";
 import {
   buildTradeOffBreakdown,
   getEvidenceBadgeMeta,
@@ -12,6 +12,7 @@ export interface TradeOffsSectionContentProps {
   whatLabel: string;
   howLabel: string;
   whyLabel: string;
+  CodeIcon: IconType;
 }
 
 export function TradeOffsSectionContent({
@@ -20,6 +21,7 @@ export function TradeOffsSectionContent({
   whatLabel,
   howLabel,
   whyLabel,
+  CodeIcon,
 }: TradeOffsSectionContentProps) {
   return (
     <div className="space-y-4">
@@ -72,7 +74,7 @@ export function TradeOffsSectionContent({
 
             {item.fileRef && (
               <div className="mt-3 inline-flex items-center gap-1.5 font-mono text-xs text-primary">
-                <FiCode aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+                <CodeIcon aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
                 <span>{item.fileRef}</span>
               </div>
             )}

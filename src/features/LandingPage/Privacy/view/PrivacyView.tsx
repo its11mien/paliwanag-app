@@ -30,7 +30,7 @@ export function PrivacyView() {
               key={card.id}
               title={card.title}
               description={card.description}
-              icon={card.icon}
+              CardIcon={PRIVACY_CONSTANTS.CARD_ICONS[card.icon]}
             />
           ))}
         </div>
@@ -39,6 +39,7 @@ export function PrivacyView() {
           heading={PRIVACY_CONSTANTS.CTA.HEADING}
           subtitle={PRIVACY_CONSTANTS.CTA.SUBTITLE}
           buttonLabel={PRIVACY_CONSTANTS.CTA.BUTTON_LABEL}
+          ArrowIcon={PRIVACY_CONSTANTS.ICONS.CTA_ARROW}
           onScanRepoClick={handleScanRepoClick}
         />
       </div>

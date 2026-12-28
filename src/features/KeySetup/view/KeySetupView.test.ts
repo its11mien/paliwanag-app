@@ -6,11 +6,22 @@ import {
   KEY_SETUP_CONSTANTS,
   PROVIDER_STORAGE_KEYS,
 } from "@/features/KeySetup/model/constants/keySetupView.constants";
+import * as pageHook from "@/features/KeySetup/viewmodel/useKeySetupPage";
+import { DEMO_REPO } from "@/lib/demo/repo.demo";
 import { KeySetupView } from "./KeySetupView";
+
+vi.mock("@/features/KeySetup/viewmodel/useKeySetupPage");
 
 describe("KeySetupView", () => {
   beforeEach(() => {
     window.localStorage.clear();
+    vi.clearAllMocks();
+    vi.mocked(pageHook.useKeySetupPage).mockReturnValue({
+      repo: DEMO_REPO,
+      isDemoMode: false,
+      handleGenerate: vi.fn(),
+      handleStepClick: vi.fn(),
+    });
   });
 
   afterEach(() => {

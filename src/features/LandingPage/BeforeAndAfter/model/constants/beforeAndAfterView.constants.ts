@@ -1,3 +1,9 @@
+import {
+  FiAlertTriangle,
+  FiCheck,
+  FiCheckCircle,
+  FiX,
+} from "react-icons/fi";
 import type { ComparisonCardData } from "@/features/LandingPage/BeforeAndAfter/model/types/beforeAndAfterView.types";
 
 const CARDS: readonly ComparisonCardData[] = [
@@ -27,4 +33,10 @@ export const BEFORE_AND_AFTER_CONSTANTS = {
   SECTION_ID: "before-after",
   HEADING: "Before and after",
   CARDS,
+  ICONS: {
+    BEFORE_HEADER: FiAlertTriangle,
+    AFTER_HEADER: FiCheckCircle,
+    BEFORE_POINT: FiX,
+    AFTER_POINT: FiCheck,
+  },
 } as const;

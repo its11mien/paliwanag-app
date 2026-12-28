@@ -3,6 +3,48 @@ import type { RepoSource } from "@/lib/types/repo.types";
 
 export type ConfidenceTag = "found_in_code" | "inferred";
 
+export type DataFlowNodeKind =
+  | "client"
+  | "api"
+  | "database"
+  | "worker"
+  | "queue"
+  | "retry"
+  | "service";
+
+export interface DataFlowNodePosition {
+  readonly x: number;
+  readonly y: number;
+}
+
+export interface DataFlowNodeItem {
+  readonly id: string;
+  readonly title: string;
+  readonly subtitle?: string;
+  readonly kind?: DataFlowNodeKind;
+  readonly summary: string;
+  readonly explanation: string;
+  readonly codeSnippet?: string;
+  readonly codeLanguage?: string;
+  readonly interviewTakeaway: string;
+  readonly fileRef?: string;
+  readonly tag?: ConfidenceTag;
+  readonly position?: DataFlowNodePosition;
+}
+
+export interface DataFlowEdgeItem {
+  readonly id: string;
+  readonly source: string;
+  readonly target: string;
+  readonly label?: string;
+  readonly animated?: boolean;
+}
+
+export interface DataFlowGraph {
+  readonly nodes: readonly DataFlowNodeItem[];
+  readonly edges: readonly DataFlowEdgeItem[];
+}
+
 export interface NoteItem {
   readonly title: string;
   readonly detail: string;
@@ -32,6 +74,7 @@ export interface NoteSection {
   readonly title: string;
   readonly summary: string;
   readonly items: readonly NoteItem[];
+  readonly dataFlow?: DataFlowGraph;
 }
 
 export interface GeneratedNotes {

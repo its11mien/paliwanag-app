@@ -1,4 +1,4 @@
-import { FiCheck } from "react-icons/fi";
+import type { IconType } from "react-icons";
 import type {
   AIProviderId,
   AIProviderOption,
@@ -9,6 +9,7 @@ export interface ProviderCardGridProps {
   providers: readonly AIProviderOption[];
   selectedProvider: AIProviderId;
   groupAriaLabel: string;
+  CheckIcon: IconType;
   onSelectProvider: (provider: AIProviderId) => void;
 }
 
@@ -16,6 +17,7 @@ export function ProviderCardGrid({
   providers,
   selectedProvider,
   groupAriaLabel,
+  CheckIcon,
   onSelectProvider,
 }: ProviderCardGridProps) {
   return (
@@ -54,7 +56,7 @@ export function ProviderCardGrid({
                     : "border-tertiary/40 bg-transparent dark:border-white/25",
                 )}
               >
-                {isSelected && <FiCheck className="h-3 w-3" />}
+                {isSelected && <CheckIcon className="h-3 w-3" />}
               </span>
             </div>
 

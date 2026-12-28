@@ -26,6 +26,16 @@ export function BeforeAndAfterView() {
               variant={card.variant}
               title={card.title}
               points={card.points}
+              HeaderIcon={
+                card.variant === "before"
+                  ? BEFORE_AND_AFTER_CONSTANTS.ICONS.BEFORE_HEADER
+                  : BEFORE_AND_AFTER_CONSTANTS.ICONS.AFTER_HEADER
+              }
+              PointIcon={
+                card.variant === "before"
+                  ? BEFORE_AND_AFTER_CONSTANTS.ICONS.BEFORE_POINT
+                  : BEFORE_AND_AFTER_CONSTANTS.ICONS.AFTER_POINT
+              }
             />
           ))}
         </div>

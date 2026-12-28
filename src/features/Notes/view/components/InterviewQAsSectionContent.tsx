@@ -1,7 +1,7 @@
 "use client";
 
 import { useId } from "react";
-import { FiCheck, FiChevronDown, FiChevronUp, FiCode } from "react-icons/fi";
+import type { IconType } from "react-icons";
 import { getEvidenceBadgeMeta } from "@/features/Notes/model/utils/notesView.utils";
 import type { InterviewQA } from "@/lib/types/notes.types";
 import { Badge } from "@/shared/components/Badge/Badge";
@@ -21,6 +21,10 @@ export interface InterviewQAsSectionContentProps {
   markMasteredLabel: string;
   masteredLabel: string;
   progressAriaLabel: string;
+  CheckIcon: IconType;
+  ChevronDownIcon: IconType;
+  ChevronUpIcon: IconType;
+  CodeIcon: IconType;
   onToggleRevealQA: (index: number) => void;
   onToggleMasteredQA: (index: number) => void;
 }
@@ -39,6 +43,10 @@ export function InterviewQAsSectionContent({
   markMasteredLabel,
   masteredLabel,
   progressAriaLabel,
+  CheckIcon,
+  ChevronDownIcon,
+  ChevronUpIcon,
+  CodeIcon,
   onToggleRevealQA,
   onToggleMasteredQA,
 }: InterviewQAsSectionContentProps) {
@@ -111,9 +119,9 @@ export function InterviewQAsSectionContent({
                 <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-semibold text-primary">
                   <span>{isRevealed ? hideLabel : revealLabel}</span>
                   {isRevealed ? (
-                    <FiChevronUp aria-hidden="true" className="h-4 w-4" />
+                    <ChevronUpIcon aria-hidden="true" className="h-4 w-4" />
                   ) : (
-                    <FiChevronDown aria-hidden="true" className="h-4 w-4" />
+                    <ChevronDownIcon aria-hidden="true" className="h-4 w-4" />
                   )}
                 </span>
               </button>
@@ -134,7 +142,7 @@ export function InterviewQAsSectionContent({
                       </Badge>
                       {qa.fileRef && (
                         <span className="inline-flex items-center gap-1 font-mono text-xs text-primary">
-                          <FiCode aria-hidden="true" className="h-3.5 w-3.5" />
+                          <CodeIcon aria-hidden="true" className="h-3.5 w-3.5" />
                           <span>{qa.fileRef}</span>
                         </span>
                       )}
@@ -151,7 +159,7 @@ export function InterviewQAsSectionContent({
                           : "border-black/15 bg-background text-foreground hover:border-primary hover:text-primary dark:border-white/15 dark:bg-secondary/70",
                       )}
                     >
-                      <FiCheck aria-hidden="true" className="h-3.5 w-3.5" />
+                      <CheckIcon aria-hidden="true" className="h-3.5 w-3.5" />
                       <span>
                         {isMastered ? masteredLabel : markMasteredLabel}
                       </span>

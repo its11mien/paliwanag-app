@@ -356,6 +356,7 @@ export const filterGitHubTree = (
   for (const candidate of candidates) {
     if (queuedTokens + candidate.file.estimatedTokens > tokenBudgetCap) {
       isTruncated = true;
+      recordNoise("low_signal", candidate.file.path);
       continue;
     }
 

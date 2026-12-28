@@ -101,6 +101,13 @@ describe("filterGitHubTree", () => {
     ]);
     expect(result.queuedTokens).toBe(600);
     expect(result.isTruncated).toBe(true);
+    const totalExcluded = result.excludedNoise.reduce(
+      (sum, group) => sum + group.count,
+      0,
+    );
+    expect(result.highSignalFiles.length + totalExcluded).toBe(
+      result.totalFilesScanned,
+    );
   });
 
   it("estimates at least 1 token even for empty files", () => {

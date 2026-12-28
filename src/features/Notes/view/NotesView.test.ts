@@ -2,10 +2,13 @@ import { createElement } from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NotesView } from "@/features/Notes/view/NotesView";
+import type { UseNotesPageResult } from "@/features/Notes/viewmodel/useNotesPage";
 import { DEMO_NOTES } from "@/lib/demo/note.demo";
+import { DEMO_REPO } from "@/lib/demo/repo.demo";
 
 const copyMock = vi.fn<() => Promise<void>>();
 const downloadMock = vi.fn<() => Promise<void>>();
+const useNotesPageMock = vi.fn<() => UseNotesPageResult>();
 
 vi.mock("@/lib/export/googleDocs.export", () => ({
   copyNotesForGoogleDocs: () => copyMock(),
@@ -15,17 +18,81 @@ vi.mock("@/lib/export/docx.export", () => ({
   downloadNotesAsDocx: () => downloadMock(),
 }));
 
+vi.mock("@/features/Notes/viewmodel/useNotesPage", () => ({
+  useNotesPage: () => useNotesPageMock(),
+}));
+
 describe("NotesView", () => {
+  const handleStepClick = vi.fn();
+  const handleBackToKey = vi.fn();
+
   beforeEach(() => {
     copyMock.mockReset();
     downloadMock.mockReset();
+    handleStepClick.mockReset();
+    handleBackToKey.mockReset();
+    useNotesPageMock.mockReturnValue({
+      repo: DEMO_REPO,
+      notes: DEMO_NOTES,
+      isDemoMode: false,
+      isLoading: false,
+      error: null,
+      handleStepClick,
+      handleBackToKey,
+    });
+  });
+
+  it("renders loading state while notes are generating", () => {
+    useNotesPageMock.mockReturnValue({
+      repo: null,
+      notes: null,
+      isDemoMode: false,
+      isLoading: true,
+      error: null,
+      handleStepClick,
+      handleBackToKey,
+    });
+
+    render(createElement(NotesView));
+
+    expect(
+      screen.getByText(/Synthesizing What \/ How \/ Why interview notes/i),
+    ).toBeInTheDocument();
+  });
+
+  it("renders error alert and back button when generation fails", () => {
+    useNotesPageMock.mockReturnValue({
+      repo: null,
+      notes: null,
+      isDemoMode: false,
+      isLoading: false,
+      error: "Invalid AI key",
+      handleStepClick,
+      handleBackToKey,
+    });
+
+    render(createElement(NotesView));
+
+    expect(
+      screen.getByText("Unable to generate interview notes"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Invalid AI key")).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Back to AI key setup" }),
+    );
+    expect(handleBackToKey).toHaveBeenCalledTimes(1);
   });
 
   it("renders stepper, header card, sidebar nav, and all 5 cheat sheet sections", () => {
     render(createElement(NotesView));
 
-    expect(screen.getByRole("navigation", { name: "Workflow progress" })).toBeInTheDocument();
-    expect(screen.getAllByText("sample-dev/task-queue").length).toBeGreaterThanOrEqual(1);
+    expect(
+      screen.getByRole("navigation", { name: "Workflow progress" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getAllByText("sample-dev/task-queue").length,
+    ).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("Sample").length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText("Based on 6 files")).toBeInTheDocument();
     expect(
@@ -45,11 +112,15 @@ describe("NotesView", () => {
       screen.getAllByText("storage and queue").length,
     ).toBeGreaterThanOrEqual(1);
     expect(screen.getByText("API")).toBeInTheDocument();
-    expect(screen.getAllByText("Found in code").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("Found in code").length).toBeGreaterThanOrEqual(
+      1,
+    );
     expect(
       screen.getAllByText("Inferred - check this").length,
     ).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText("src/queue/worker.ts").length).toBeGreaterThanOrEqual(1);
+    expect(
+      screen.getAllByText("src/queue/worker.ts").length,
+    ).toBeGreaterThanOrEqual(1);
     expect(screen.getByText(DEMO_NOTES.qas[0].question)).toBeInTheDocument();
   });
 

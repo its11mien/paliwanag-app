@@ -26,7 +26,7 @@ export function HowItWorksView() {
               number={step.number}
               title={step.title}
               description={step.description}
-              icon={step.icon}
+              StepIcon={HOW_IT_WORKS_CONSTANTS.STEP_ICONS[step.icon]}
             />
           ))}
         </div>

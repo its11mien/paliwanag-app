@@ -1,3 +1,14 @@
+import {
+  FiArrowRight,
+  FiChevronDown,
+  FiChevronUp,
+  FiCode,
+  FiEye,
+  FiEyeOff,
+  FiGithub,
+  FiLock,
+} from "react-icons/fi";
+import { HiSparkles } from "react-icons/hi";
 import { STORAGE_KEYS } from "@/shared/constants/storage.constants";
 
 export const HERO_CONSTANTS = {
@@ -48,5 +59,16 @@ export const HERO_CONSTANTS = {
     QA_REVEAL_LABEL: "Tap to reveal",
     QA_HIDE_LABEL: "Hide answer",
     QA_ANSWER: "Workers lock rows with SKIP LOCKED.",
+  },
+  ICONS: {
+    ARROW_RIGHT: FiArrowRight,
+    CHEVRON_DOWN: FiChevronDown,
+    CHEVRON_UP: FiChevronUp,
+    CODE: FiCode,
+    DEMO: HiSparkles,
+    EYE: FiEye,
+    EYE_OFF: FiEyeOff,
+    GITHUB: FiGithub,
+    LOCK: FiLock,
   },
 } as const;

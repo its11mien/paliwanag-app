@@ -7,6 +7,9 @@ describe("useFileReview", () => {
   it("computes derived repo stats and token budget string from ScannedRepo", () => {
     const { result } = renderHook(() => useFileReview(DEMO_REPO));
 
+    expect(result.current.totalFound).toBe(
+      result.current.selectedCount + result.current.excludedCount,
+    );
     expect(result.current.totalFound).toBe(DEMO_REPO.totalFilesScanned);
     expect(result.current.selectedCount).toBe(DEMO_REPO.highSignalFiles.length);
     expect(result.current.excludedCount).toBe(464);

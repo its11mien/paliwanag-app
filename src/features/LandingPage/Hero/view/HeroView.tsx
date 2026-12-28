@@ -2,8 +2,6 @@
 
 import { useCallback, useId } from "react";
 import { useRouter } from "next/navigation";
-import { FiArrowRight, FiGithub } from "react-icons/fi";
-import { HiSparkles } from "react-icons/hi";
 import { HERO_CONSTANTS } from "@/features/LandingPage/Hero/model/constants/heroView.constants";
 import type { HeroSubmitPayload } from "@/features/LandingPage/Hero/model/types/heroView.types";
 import { useHeroRepoForm } from "@/features/LandingPage/Hero/viewmodel/useHeroRepoForm";
@@ -59,6 +57,9 @@ export function HeroView({ onScan, onTryDemo }: HeroViewProps) {
   });
 
   const { isAnswerRevealed, toggleAnswer } = useSamplePreview();
+  const DemoIcon = HERO_CONSTANTS.ICONS.DEMO;
+  const GithubIcon = HERO_CONSTANTS.ICONS.GITHUB;
+  const ArrowRightIcon = HERO_CONSTANTS.ICONS.ARROW_RIGHT;
 
   return (
     <section
@@ -77,7 +78,7 @@ export function HeroView({ onScan, onTryDemo }: HeroViewProps) {
 
           <Button
             variant="outline"
-            leftIcon={<HiSparkles className="h-4 w-4 text-primary" />}
+            leftIcon={<DemoIcon className="h-4 w-4 text-primary" />}
             onClick={handleTryDemo}
             className="min-h-[44px] rounded-xl px-4"
           >
@@ -112,7 +113,7 @@ export function HeroView({ onScan, onTryDemo }: HeroViewProps) {
                       "border-danger focus-within:border-danger focus-within:ring-danger/35",
                   )}
                 >
-                  <FiGithub
+                  <GithubIcon
                     aria-hidden="true"
                     className="h-5 w-5 shrink-0 text-tertiary dark:text-foreground/60"
                   />
@@ -133,7 +134,7 @@ export function HeroView({ onScan, onTryDemo }: HeroViewProps) {
                 <Button
                   type="submit"
                   variant="primary"
-                  rightIcon={<FiArrowRight className="h-4 w-4" />}
+                  rightIcon={<ArrowRightIcon className="h-4 w-4" />}
                   className="min-h-[44px] h-12 shrink-0 rounded-xl px-6 text-sm font-semibold"
                 >
                   {HERO_CONSTANTS.FORM.SCAN_BUTTON_LABEL}
@@ -164,6 +165,11 @@ export function HeroView({ onScan, onTryDemo }: HeroViewProps) {
               token={token}
               isOpen={isTokenAccordionOpen}
               isVisible={isTokenVisible}
+              LockIcon={HERO_CONSTANTS.ICONS.LOCK}
+              ChevronUpIcon={HERO_CONSTANTS.ICONS.CHEVRON_UP}
+              ChevronDownIcon={HERO_CONSTANTS.ICONS.CHEVRON_DOWN}
+              EyeIcon={HERO_CONSTANTS.ICONS.EYE}
+              EyeOffIcon={HERO_CONSTANTS.ICONS.EYE_OFF}
               onToggleOpen={toggleTokenAccordion}
               onToggleVisibility={toggleTokenVisibility}
               onTokenChange={handleTokenChange}
@@ -185,6 +191,10 @@ export function HeroView({ onScan, onTryDemo }: HeroViewProps) {
               qaHideLabel={HERO_CONSTANTS.SAMPLE_PREVIEW.QA_HIDE_LABEL}
               qaAnswer={HERO_CONSTANTS.SAMPLE_PREVIEW.QA_ANSWER}
               isAnswerRevealed={isAnswerRevealed}
+              GithubIcon={HERO_CONSTANTS.ICONS.GITHUB}
+              CodeIcon={HERO_CONSTANTS.ICONS.CODE}
+              ChevronUpIcon={HERO_CONSTANTS.ICONS.CHEVRON_UP}
+              ChevronDownIcon={HERO_CONSTANTS.ICONS.CHEVRON_DOWN}
               onToggleAnswer={toggleAnswer}
             />
           </div>

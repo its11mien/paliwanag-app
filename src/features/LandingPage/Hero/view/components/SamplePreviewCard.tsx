@@ -1,7 +1,7 @@
 "use client";
 
 import { useId } from "react";
-import { FiChevronDown, FiChevronUp, FiCode, FiGithub } from "react-icons/fi";
+import type { IconType } from "react-icons";
 import { Badge } from "@/shared/components/Badge/Badge";
 
 export interface SamplePreviewCardProps {
@@ -17,6 +17,10 @@ export interface SamplePreviewCardProps {
   qaHideLabel: string;
   qaAnswer: string;
   isAnswerRevealed: boolean;
+  GithubIcon: IconType;
+  CodeIcon: IconType;
+  ChevronUpIcon: IconType;
+  ChevronDownIcon: IconType;
   onToggleAnswer: () => void;
 }
 
@@ -33,6 +37,10 @@ export function SamplePreviewCard({
   qaHideLabel,
   qaAnswer,
   isAnswerRevealed,
+  GithubIcon,
+  CodeIcon,
+  ChevronUpIcon,
+  ChevronDownIcon,
   onToggleAnswer,
 }: SamplePreviewCardProps) {
   const answerId = useId();
@@ -44,7 +52,7 @@ export function SamplePreviewCard({
     >
       <div className="flex items-center justify-between gap-3 border-b border-tertiary/15 pb-3.5 dark:border-tertiary/25">
         <span className="inline-flex min-w-0 items-center gap-2 font-mono text-sm font-medium text-foreground">
-          <FiGithub aria-hidden="true" className="h-4 w-4 shrink-0 text-primary" />
+          <GithubIcon aria-hidden="true" className="h-4 w-4 shrink-0 text-primary" />
           <span className="truncate">{repoName}</span>
         </span>
         <Badge tone="neutral">{sampleBadge}</Badge>
@@ -62,7 +70,7 @@ export function SamplePreviewCard({
 
         <div className="flex flex-col gap-1.5 rounded-lg border border-tertiary/20 bg-background/90 px-3 py-2.5 dark:border-tertiary/30 dark:bg-secondary/90">
           <span className="inline-flex items-center gap-1.5 font-mono text-xs font-medium text-primary">
-            <FiCode aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+            <CodeIcon aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
             <span>{snippetPath}</span>
           </span>
           <code className="overflow-x-auto font-mono text-xs leading-relaxed text-foreground/85">
@@ -89,9 +97,9 @@ export function SamplePreviewCard({
           >
             <span>{isAnswerRevealed ? qaHideLabel : qaRevealLabel}</span>
             {isAnswerRevealed ? (
-              <FiChevronUp aria-hidden="true" className="h-4 w-4" />
+              <ChevronUpIcon aria-hidden="true" className="h-4 w-4" />
             ) : (
-              <FiChevronDown aria-hidden="true" className="h-4 w-4" />
+              <ChevronDownIcon aria-hidden="true" className="h-4 w-4" />
             )}
           </button>
         </div>
