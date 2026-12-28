@@ -21,9 +21,10 @@ export function DataFlowSectionContent({
 
   return (
     <div className="space-y-6">
-      {/* Desktop/tablet interactive React Flow diagram */}
-      <div className="hidden md:block" data-lenis-prevent>
+      {/* Desktop/tablet interactive React Flow diagram (no data-lenis-prevent so page scrolls normally) */}
+      <div className="hidden md:block">
         <DataFlowDiagram
+          graph={dataFlow}
           nodes={dataFlow?.nodes}
           edges={dataFlow?.edges}
           fallbackItems={items}

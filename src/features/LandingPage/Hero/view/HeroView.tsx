@@ -7,6 +7,7 @@ import type { HeroSubmitPayload } from "@/features/LandingPage/Hero/model/types/
 import { useHeroRepoForm } from "@/features/LandingPage/Hero/viewmodel/useHeroRepoForm";
 import { useSamplePreview } from "@/features/LandingPage/Hero/viewmodel/useSamplePreview";
 import { Button } from "@/shared/components/Button/Button";
+import { startDemoTourSession } from "@/shared/components/DemoTour/tourSession.utils";
 import { Input } from "@/shared/components/Input/Input";
 import { ROUTE_PATHS } from "@/shared/constants/routes.constants";
 import { SamplePreviewCard } from "./components/SamplePreviewCard";
@@ -37,6 +38,7 @@ export function HeroView({ onScan, onTryDemo }: HeroViewProps) {
 
   const handleDemoAction = useCallback(() => {
     setPendingAction("demo");
+    startDemoTourSession(0);
     onTryDemo?.();
     router.push(ROUTE_PATHS.FILES_DEMO);
   }, [onTryDemo, router]);

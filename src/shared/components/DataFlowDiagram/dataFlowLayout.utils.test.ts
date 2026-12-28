@@ -4,6 +4,7 @@ import type { DataFlowNodeItem } from "@/lib/types/notes.types";
 import {
   exportGraphAsMermaid,
   MAX_DATA_FLOW_NODES,
+  normalizeDataFlowStories,
   validateAndLayoutDataFlow,
 } from "./dataFlowLayout.utils";
 
@@ -94,5 +95,37 @@ describe("dataFlowLayout.utils", () => {
     );
     expect(mermaid).toContain("flowchart LR");
     expect(mermaid).toContain("POST /jobs");
+  });
+
+  it("normalizes flows[] including missing plain fields and falls back cleanly from legacy nodes/edges", () => {
+    const demoFlow = DEMO_NOTES.sections.find((s) => s.key === "data_flow")
+      ?.dataFlow;
+    const stories = normalizeDataFlowStories(demoFlow);
+    expect(stories.length).toBeGreaterThanOrEqual(1);
+    expect(stories[0].title).toBe("How a job gets in");
+    expect(stories[0].steps[0].dataOut).toBeDefined();
+
+    // Missing `plain` derives cleanly from `technical`
+    const partialStories = normalizeDataFlowStories({
+      nodes: demoFlow?.nodes ?? [],
+      edges: demoFlow?.edges ?? [],
+      flows: [
+        {
+          id: "f1",
+          title: "Partial flow",
+          nodes: demoFlow?.nodes ?? [],
+          edges: demoFlow?.edges ?? [],
+          steps: [
+            {
+              title: "Only technical",
+              technical: "Runs SQL transaction. Commits row.",
+              node: "enqueue-api",
+            },
+          ],
+        },
+      ],
+    });
+    expect(partialStories[0].steps[0].plain.length).toBeGreaterThan(0);
+    expect(partialStories[0].steps[0].dataIn).toBeUndefined();
   });
 });

@@ -1,6 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { createPortal } from "react-dom";
 import {
   Background,
@@ -11,7 +19,7 @@ import {
   ReactFlowProvider,
   useReactFlow,
 } from "@xyflow/react";
-import type { NodeTypes } from "@xyflow/react";
+import type { Edge, NodeTypes, ReactFlowInstance } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import {
   FiChevronLeft,
@@ -25,6 +33,7 @@ import {
 } from "react-icons/fi";
 import type {
   DataFlowEdgeItem,
+  DataFlowGraph,
   DataFlowNodeItem,
   NoteItem,
 } from "@/lib/types/notes.types";
@@ -35,24 +44,43 @@ import { DataFlowDetailPanel } from "./DataFlowDetailPanel";
 import { DATA_FLOW_DIAGRAM_STYLES } from "./dataFlowDiagram.styles";
 import {
   buildFlowEdges,
-  buildFlowNodes,
-  getConnectedEdgeIds,
+  buildStableFlowNodes,
 } from "./dataFlowDiagram.utils";
+import type { DataFlowFlowNode } from "./dataFlowDiagram.utils";
 import { DataFlowFallbackFlow } from "./DataFlowFallbackFlow";
 import {
   exportGraphAsMermaid,
+  normalizeDataFlowStories,
   validateAndLayoutDataFlow,
 } from "./dataFlowLayout.utils";
+import type { NormalizedDataFlowStep } from "./dataFlowLayout.utils";
 import { DataFlowNodeCard } from "./DataFlowNodeCard";
+import {
+  createDataFlowInteractionStore,
+  useDataFlowStoreState,
+} from "./dataFlowStore";
+import type { DataFlowInteractionStore } from "./dataFlowStore";
 
+// Module-scoped React Flow constants to prevent re-creating references on render.
 const NODE_TYPES: NodeTypes = {
   dataFlowNode: DataFlowNodeCard,
 };
 
-const FIT_VIEW_OPTIONS = {
-  padding: 0.22,
-  duration: 200,
+const PRO_OPTIONS = { hideAttribution: true } as const;
+
+const FIT_VIEW_INIT_OPTIONS = {
+  padding: 0.28,
+  duration: 0,
 } as const;
+
+const FIT_VIEW_OPTIONS = {
+  padding: 0.28,
+  duration: 240,
+} as const;
+
+const emptySubscribe = () => () => {};
+const getClientSnapshot = () => true;
+const getServerSnapshot = () => false;
 
 export interface DataFlowDiagramLabels {
   readonly hintText?: string;
@@ -67,12 +95,13 @@ export interface DataFlowDiagramLabels {
 export interface DataFlowDiagramProps {
   nodes?: readonly DataFlowNodeItem[];
   edges?: readonly DataFlowEdgeItem[];
+  graph?: DataFlowGraph;
   fallbackItems?: readonly NoteItem[];
   labels?: DataFlowDiagramLabels;
 }
 
 const DEFAULT_LABELS: Required<DataFlowDiagramLabels> = {
-  hintText: "Drag to pan · Click a node or step through below",
+  hintText: "Drag to pan · Ctrl+wheel or open full view to zoom",
   resetViewLabel: "Reset view",
   takeawayHeading: "Why this matters",
   codeSnippetHeading: "Code snippet",
@@ -81,14 +110,168 @@ const DEFAULT_LABELS: Required<DataFlowDiagramLabels> = {
   inferredLabel: "Inferred - check this",
 };
 
+interface HoverTooltipProps {
+  nodes: readonly DataFlowNodeItem[];
+  store: DataFlowInteractionStore;
+}
+
+const DataFlowHoverTooltip = memo(function DataFlowHoverTooltip({
+  nodes,
+  store,
+}: HoverTooltipProps) {
+  const { hoveredNodeId } = useDataFlowStoreState(store);
+  const hoveredNode = useMemo(
+    () => nodes.find((node) => node.id === hoveredNodeId) ?? null,
+    [nodes, hoveredNodeId],
+  );
+
+  if (!hoveredNode) {
+    return null;
+  }
+
+  return (
+    <div
+      role="tooltip"
+      className={DATA_FLOW_DIAGRAM_STYLES.HOVER_TOOLTIP}
+    >
+      <p className={DATA_FLOW_DIAGRAM_STYLES.HOVER_TOOLTIP_SUMMARY}>
+        <span className="font-semibold">{hoveredNode.title}:</span>{" "}
+        {hoveredNode.summary}
+      </p>
+      {hoveredNode.fileRef && (
+        <span className={DATA_FLOW_DIAGRAM_STYLES.HOVER_TOOLTIP_FILE}>
+          {hoveredNode.fileRef}
+        </span>
+      )}
+    </div>
+  );
+});
+
+interface SelectedDetailOverlayProps {
+  nodes: readonly DataFlowNodeItem[];
+  store: DataFlowInteractionStore;
+  labels: Required<DataFlowDiagramLabels>;
+  isFullView: boolean;
+}
+
+const SelectedDetailOverlay = memo(function SelectedDetailOverlay({
+  nodes,
+  store,
+  labels,
+  isFullView,
+}: SelectedDetailOverlayProps) {
+  const { selectedNodeId } = useDataFlowStoreState(store);
+  const selectedNode = useMemo(
+    () => nodes.find((node) => node.id === selectedNodeId) ?? null,
+    [nodes, selectedNodeId],
+  );
+
+  if (!selectedNode) {
+    return null;
+  }
+
+  if (isFullView) {
+    return (
+      <div
+        data-lenis-prevent
+        className="pointer-events-auto absolute inset-x-3 bottom-20 z-20 max-h-[45dvh] overflow-y-auto rounded-lg border border-line bg-surface shadow-lg lg:inset-x-auto lg:bottom-20 lg:right-4 lg:top-16 lg:max-h-none lg:w-[380px]"
+      >
+        <DataFlowDetailPanel
+          node={selectedNode}
+          takeawayHeading={labels.takeawayHeading}
+          codeSnippetHeading={labels.codeSnippetHeading}
+          closeLabel={labels.closeDetailLabel}
+          foundInCodeLabel={labels.foundInCodeLabel}
+          inferredLabel={labels.inferredLabel}
+          onClose={() => store.setSelectedNodeId(null)}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <DataFlowDetailPanel
+      node={selectedNode}
+      takeawayHeading={labels.takeawayHeading}
+      codeSnippetHeading={labels.codeSnippetHeading}
+      closeLabel={labels.closeDetailLabel}
+      foundInCodeLabel={labels.foundInCodeLabel}
+      inferredLabel={labels.inferredLabel}
+      onClose={() => store.setSelectedNodeId(null)}
+    />
+  );
+});
+
+interface DataDiffCardProps {
+  step: NormalizedDataFlowStep;
+}
+
+const DataDiffCard = memo(function DataDiffCard({ step }: DataDiffCardProps) {
+  if (!step.dataIn && !step.dataOut) {
+    return null;
+  }
+
+  const changedSet = new Set(step.changed);
+  const inKeys = new Set(Object.keys(step.dataIn ?? {}));
+
+  return (
+    <div className="rounded-lg border border-line bg-background p-3.5">
+      <p className="font-mono text-xs font-semibold uppercase tracking-wider text-tertiary">
+        Data at this step
+      </p>
+      <div className="mt-2.5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {step.dataIn && (
+          <div className="rounded-md border border-line bg-surface p-2.5">
+            <p className="font-mono text-xs text-tertiary">Before</p>
+            <pre className="mt-1 overflow-x-auto font-mono text-xs leading-relaxed text-foreground">
+              {JSON.stringify(step.dataIn, null, 2)}
+            </pre>
+          </div>
+        )}
+        {step.dataOut && (
+          <div className="rounded-md border border-line bg-surface p-2.5">
+            <p className="font-mono text-xs text-tertiary">After</p>
+            <div className="mt-1 space-y-0.5 font-mono text-xs leading-relaxed">
+              {Object.entries(step.dataOut).map(([key, value]) => {
+                const isAdded = !inKeys.has(key);
+                const isChanged = changedSet.has(key);
+                return (
+                  <div
+                    key={key}
+                    className={cn(
+                      "rounded px-1.5 py-0.5",
+                      isAdded
+                        ? "bg-success-soft text-success"
+                        : isChanged
+                          ? "bg-warning-soft text-warning"
+                          : "text-foreground",
+                    )}
+                  >
+                    <span className="font-semibold">{key}:</span>{" "}
+                    <span>{JSON.stringify(value)}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+});
+
 interface InteractiveDiagramCanvasProps {
   nodes: readonly DataFlowNodeItem[];
   edges: readonly DataFlowEdgeItem[];
+  steps: readonly NormalizedDataFlowStep[];
   lanes: readonly string[];
   labels: Required<DataFlowDiagramLabels>;
+  store: DataFlowInteractionStore;
   isFullView?: boolean;
   activeStepIndex: number;
   isPlaying: boolean;
+  readingLevel: "simple" | "technical";
+  showFailurePaths: boolean;
   onStepChange: (index: number) => void;
   onTogglePlay: () => void;
   onOpenFullView?: () => void;
@@ -97,38 +280,98 @@ interface InteractiveDiagramCanvasProps {
 function InteractiveDiagramCanvas({
   nodes,
   edges,
+  steps,
   lanes,
   labels,
+  store,
   isFullView = false,
   activeStepIndex,
   isPlaying,
+  readingLevel,
+  showFailurePaths,
   onStepChange,
   onTogglePlay,
   onOpenFullView,
 }: InteractiveDiagramCanvasProps) {
-  const { fitView, zoomIn, zoomOut } = useReactFlow();
-  const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
-  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+  const { fitView, setCenter, zoomIn, zoomOut } = useReactFlow();
   const [copiedMermaid, setCopiedMermaid] = useState(false);
+  const hasUserMovedRef = useRef(false);
+  const prevStepIndexRef = useRef<number>(activeStepIndex);
 
   const handleSelectNode = useCallback(
     (nodeId: string) => {
-      setSelectedNodeId((prev) => (prev === nodeId ? null : nodeId));
-      const idx = nodes.findIndex((n) => n.id === nodeId);
+      const currentSelected = store.getSnapshot().selectedNodeId;
+      store.setSelectedNodeId(currentSelected === nodeId ? null : nodeId);
+      const idx = steps.findIndex((s) => s.nodeId === nodeId);
       if (idx >= 0) {
         onStepChange(idx);
       }
     },
-    [nodes, onStepChange],
+    [store, steps, onStepChange],
   );
 
-  const handleHoverNode = useCallback((nodeId: string | null) => {
-    setHoveredNodeId(nodeId);
-  }, []);
+  const handleHoverNode = useCallback(
+    (nodeId: string | null) => {
+      store.setHoveredNodeId(nodeId);
+    },
+    [store],
+  );
+
+  const handleInit = useCallback(
+    (instance: ReactFlowInstance<DataFlowFlowNode, Edge>) => {
+      void instance.fitView(FIT_VIEW_INIT_OPTIONS);
+    },
+    [],
+  );
 
   const handleResetView = useCallback(() => {
+    hasUserMovedRef.current = false;
     void fitView(FIT_VIEW_OPTIONS);
   }, [fitView]);
+
+  // Debounced resize refit ONLY if user has not manually panned/zoomed.
+  useEffect(() => {
+    if (typeof window === "undefined") {
+      return;
+    }
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const onResize = () => {
+      if (hasUserMovedRef.current) {
+        return;
+      }
+      if (timer) {
+        clearTimeout(timer);
+      }
+      timer = setTimeout(() => {
+        void fitView(FIT_VIEW_OPTIONS);
+      }, 150);
+    };
+    window.addEventListener("resize", onResize);
+    return () => {
+      window.removeEventListener("resize", onResize);
+      if (timer) {
+        clearTimeout(timer);
+      }
+    };
+  }, [fitView]);
+
+  // Pan explicitly ONLY on step change (never on hover!).
+  useEffect(() => {
+    const step = steps[activeStepIndex];
+    store.setActiveStep(step?.nodeId ?? null, isPlaying || activeStepIndex > 0);
+
+    if (prevStepIndexRef.current !== activeStepIndex && step) {
+      prevStepIndexRef.current = activeStepIndex;
+      const targetNode = nodes.find((n) => n.id === step.nodeId);
+      if (targetNode?.position) {
+        void setCenter(
+          targetNode.position.x + 110,
+          targetNode.position.y + 36,
+          { zoom: 1, duration: 400 },
+        );
+      }
+    }
+  }, [activeStepIndex, isPlaying, nodes, steps, store, setCenter]);
 
   const handleCopyMermaid = useCallback(async () => {
     if (typeof navigator === "undefined" || !navigator.clipboard?.writeText) {
@@ -156,16 +399,16 @@ function InteractiveDiagramCanvas({
         void zoomOut();
       } else if (event.key === "0") {
         event.preventDefault();
-        void fitView(FIT_VIEW_OPTIONS);
+        handleResetView();
       } else if (event.key === " ") {
         event.preventDefault();
         onTogglePlay();
-      } else if (event.key === "[") {
+      } else if (event.key === "[" || event.key === "ArrowLeft") {
         event.preventDefault();
         onStepChange(Math.max(0, activeStepIndex - 1));
-      } else if (event.key === "]") {
+      } else if (event.key === "]" || event.key === "ArrowRight") {
         event.preventDefault();
-        onStepChange(Math.min(nodes.length - 1, activeStepIndex + 1));
+        onStepChange(Math.min(steps.length - 1, activeStepIndex + 1));
       }
     };
     window.addEventListener("keydown", handleKey);
@@ -174,60 +417,58 @@ function InteractiveDiagramCanvas({
     isFullView,
     zoomIn,
     zoomOut,
-    fitView,
+    handleResetView,
     onTogglePlay,
     onStepChange,
     activeStepIndex,
-    nodes.length,
+    steps.length,
   ]);
 
-  const stepNode = nodes[activeStepIndex] ?? nodes[0];
-  const activeNodeId = hoveredNodeId ?? selectedNodeId ?? (isPlaying ? stepNode?.id ?? null : null);
-
-  const highlightedEdgeIds = useMemo(
-    () => getConnectedEdgeIds(edges, activeNodeId),
-    [edges, activeNodeId],
+  // Filter failure edges only when toggle is off.
+  const visibleEdges = useMemo(
+    () =>
+      showFailurePaths
+        ? edges
+        : edges.filter((e) => !/retry|dlq|fail|error/i.test(e.label ?? "")),
+    [edges, showFailurePaths],
   );
 
+  const activeStepEdgeIds = useMemo(() => {
+    const step = steps[activeStepIndex];
+    if (!step) {
+      return new Set<string>();
+    }
+    if (step.edgeId) {
+      return new Set([step.edgeId]);
+    }
+    const outgoing = visibleEdges.find((e) => e.source === step.nodeId);
+    return outgoing ? new Set([outgoing.id]) : new Set<string>();
+  }, [steps, activeStepIndex, visibleEdges]);
+
+  // Memoize nodes by graph data only; edges highlight ONLY active step (never hover!).
   const flowNodes = useMemo(
-    () =>
-      buildFlowNodes(
-        nodes,
-        selectedNodeId ?? (isPlaying ? stepNode?.id ?? null : null),
-        hoveredNodeId,
-        handleSelectNode,
-        handleHoverNode,
-      ),
-    [
-      nodes,
-      selectedNodeId,
-      isPlaying,
-      stepNode?.id,
-      hoveredNodeId,
-      handleSelectNode,
-      handleHoverNode,
-    ],
+    () => buildStableFlowNodes(nodes, store, handleSelectNode, handleHoverNode),
+    [nodes, store, handleSelectNode, handleHoverNode],
   );
 
   const flowEdges = useMemo(
-    () => buildFlowEdges(edges, highlightedEdgeIds),
-    [edges, highlightedEdgeIds],
+    () => buildFlowEdges(visibleEdges, activeStepEdgeIds),
+    [visibleEdges, activeStepEdgeIds],
   );
 
-  const hoveredNode = useMemo(
-    () => nodes.find((node) => node.id === hoveredNodeId) ?? null,
-    [nodes, hoveredNodeId],
-  );
-
-  const selectedNode = useMemo(
-    () => nodes.find((node) => node.id === selectedNodeId) ?? null,
-    [nodes, selectedNodeId],
-  );
+  const currentStep = steps[activeStepIndex] ?? steps[0];
 
   return (
-    <div className={cn(DATA_FLOW_DIAGRAM_STYLES.WRAPPER, isFullView && "flex h-full flex-col")}>
+    <div
+      className={cn(
+        DATA_FLOW_DIAGRAM_STYLES.WRAPPER,
+        "select-none",
+        isFullView && "relative flex h-full flex-col space-y-0",
+      )}
+    >
       <div
         aria-label="Interactive data flow diagram"
+        style={{ contain: "layout paint" }}
         className={cn(
           DATA_FLOW_DIAGRAM_STYLES.CANVAS_SHELL,
           isFullView && "min-h-0 flex-1 rounded-none border-0 touch-none",
@@ -286,18 +527,24 @@ function InteractiveDiagramCanvas({
           nodes={flowNodes}
           edges={flowEdges}
           nodeTypes={NODE_TYPES}
-          fitView
-          fitViewOptions={FIT_VIEW_OPTIONS}
+          onInit={handleInit}
+          onMoveStart={(event) => {
+            if (event) {
+              hasUserMovedRef.current = true;
+            }
+          }}
           nodesDraggable={false}
           nodesConnectable={false}
           elementsSelectable={true}
           panOnDrag={true}
           zoomOnScroll={isFullView}
+          panOnScroll={false}
+          zoomActivationKeyCode={isFullView ? null : "Control"}
           zoomOnPinch={isFullView}
           zoomOnDoubleClick={isFullView}
           preventScrolling={isFullView}
-          proOptions={{ hideAttribution: true }}
-          onPaneClick={() => setSelectedNodeId(null)}
+          proOptions={PRO_OPTIONS}
+          onPaneClick={() => store.setSelectedNodeId(null)}
         >
           <Background
             variant={BackgroundVariant.Dots}
@@ -306,35 +553,32 @@ function InteractiveDiagramCanvas({
             color="rgba(20, 32, 26, 0.16)"
           />
           {isFullView && <Controls />}
-          {isFullView && <MiniMap className="hidden md:block" />}
+          {isFullView && nodes.length > 8 && (
+            <MiniMap className="hidden md:block" />
+          )}
         </ReactFlow>
 
-        {hoveredNode && (
-          <div
-            role="tooltip"
-            className={DATA_FLOW_DIAGRAM_STYLES.HOVER_TOOLTIP}
-          >
-            <p className={DATA_FLOW_DIAGRAM_STYLES.HOVER_TOOLTIP_SUMMARY}>
-              <span className="font-semibold">{hoveredNode.title}:</span>{" "}
-              {hoveredNode.summary}
-            </p>
-            {hoveredNode.fileRef && (
-              <span className={DATA_FLOW_DIAGRAM_STYLES.HOVER_TOOLTIP_FILE}>
-                {hoveredNode.fileRef}
-              </span>
-            )}
-          </div>
-        )}
+        <DataFlowHoverTooltip nodes={nodes} store={store} />
       </div>
 
-      {/* Step Player under canvas */}
-      {stepNode && (
-        <div className="flex flex-col justify-between gap-3 rounded-lg border border-line bg-surface px-4 py-3 sm:flex-row sm:items-center">
+      {/* Step Player pinned at bottom */}
+      {currentStep && (
+        <div
+          className={cn(
+            "flex flex-col justify-between gap-3 rounded-lg border border-line bg-surface px-4 py-3 sm:flex-row sm:items-center",
+            isFullView &&
+              "min-h-[64px] shrink-0 rounded-none border-x-0 border-b-0",
+          )}
+        >
           <div className="min-w-0 space-y-0.5">
             <p className="font-mono text-xs font-semibold text-primary">
-              Step {activeStepIndex + 1} of {nodes.length}: {stepNode.title}
+              Step {activeStepIndex + 1} of {steps.length}: {currentStep.title}
             </p>
-            <p className="text-sm text-tertiary">{stepNode.summary}</p>
+            <p className="text-sm text-tertiary">
+              {readingLevel === "simple"
+                ? currentStep.plain
+                : currentStep.technical}
+            </p>
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5">
@@ -366,9 +610,9 @@ function InteractiveDiagramCanvas({
               variant="outline"
               size="sm"
               aria-label="Next step"
-              disabled={activeStepIndex >= nodes.length - 1}
+              disabled={activeStepIndex >= steps.length - 1}
               onClick={() =>
-                onStepChange(Math.min(nodes.length - 1, activeStepIndex + 1))
+                onStepChange(Math.min(steps.length - 1, activeStepIndex + 1))
               }
             >
               <FiChevronRight className="h-4 w-4" />
@@ -377,17 +621,16 @@ function InteractiveDiagramCanvas({
         </div>
       )}
 
-      {selectedNode && (
-        <DataFlowDetailPanel
-          node={selectedNode}
-          takeawayHeading={labels.takeawayHeading}
-          codeSnippetHeading={labels.codeSnippetHeading}
-          closeLabel={labels.closeDetailLabel}
-          foundInCodeLabel={labels.foundInCodeLabel}
-          inferredLabel={labels.inferredLabel}
-          onClose={() => setSelectedNodeId(null)}
-        />
+      {!isFullView && currentStep && readingLevel === "technical" && (
+        <DataDiffCard step={currentStep} />
       )}
+
+      <SelectedDetailOverlay
+        nodes={nodes}
+        store={store}
+        labels={labels}
+        isFullView={isFullView}
+      />
     </div>
   );
 }
@@ -395,38 +638,70 @@ function InteractiveDiagramCanvas({
 export function DataFlowDiagram({
   nodes = [],
   edges = [],
+  graph,
   fallbackItems = [],
   labels,
 }: DataFlowDiagramProps) {
+  const isClient = useSyncExternalStore(
+    emptySubscribe,
+    getClientSnapshot,
+    getServerSnapshot,
+  );
   const mergedLabels = useMemo<Required<DataFlowDiagramLabels>>(
     () => ({ ...DEFAULT_LABELS, ...labels }),
     [labels],
   );
   const { stopScroll, startScroll } = useSmoothScroll();
 
+  const stories = useMemo(
+    () => normalizeDataFlowStories(graph, nodes, edges),
+    [graph, nodes, edges],
+  );
+  const [selectedFlowIndex, setSelectedFlowIndex] = useState(0);
+  const safeFlowIndex = Math.min(
+    selectedFlowIndex,
+    Math.max(0, stories.length - 1),
+  );
+  const activeStory = stories[safeFlowIndex];
+
   const layout = useMemo(
-    () => validateAndLayoutDataFlow(nodes, edges),
-    [nodes, edges],
+    () =>
+      activeStory
+        ? validateAndLayoutDataFlow(activeStory.nodes, activeStory.edges)
+        : null,
+    [activeStory],
   );
 
+  const [store] = useState<DataFlowInteractionStore>(() =>
+    createDataFlowInteractionStore(),
+  );
   const [activeStepIndex, setActiveStepIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [readingLevel, setReadingLevel] = useState<"simple" | "technical">(
+    "simple",
+  );
+  const [showFailurePaths, setShowFailurePaths] = useState(true);
   const [isFullView, setIsFullView] = useState(false);
   const [isRotatedFallback, setIsRotatedFallback] = useState(false);
   const triggerRef = useRef<HTMLDivElement | null>(null);
 
+  const steps = useMemo(
+    () => activeStory?.steps ?? [],
+    [activeStory],
+  );
+
   // Auto-advance step player when playing
   useEffect(() => {
-    if (!isPlaying || !layout) {
+    if (!isPlaying || steps.length === 0) {
       return;
     }
     const timer = window.setInterval(() => {
       setActiveStepIndex((prev) =>
-        prev >= layout.nodes.length - 1 ? 0 : prev + 1,
+        prev >= steps.length - 1 ? 0 : prev + 1,
       );
     }, 2400);
     return () => window.clearInterval(timer);
-  }, [isPlaying, layout]);
+  }, [isPlaying, steps.length]);
 
   const closeFullView = useCallback(() => {
     setIsFullView(false);
@@ -439,7 +714,7 @@ export function DataFlowDiagram({
         void document.exitFullscreen();
       }
     } catch {
-      // Orientation/fullscreen unlock is best-effort
+      // Best-effort unlock
     }
     triggerRef.current?.focus();
   }, []);
@@ -480,25 +755,121 @@ export function DataFlowDiagram({
         return;
       }
     } catch {
-      // Fallback to CSS 90-degree canvas rotation on iOS / unsupported browsers
+      // Fallback to CSS 90-degree canvas rotation
     }
     setIsRotatedFallback((prev) => !prev);
   };
 
-  if (!layout) {
+  if (!layout || !activeStory) {
     return <DataFlowFallbackFlow items={fallbackItems} />;
   }
 
+  if (!isClient) {
+    return (
+      <div
+        aria-label="Loading data flow diagram"
+        className={DATA_FLOW_DIAGRAM_STYLES.CANVAS_SHELL}
+      />
+    );
+  }
+
+  const safeStepIndex = Math.min(activeStepIndex, Math.max(0, steps.length - 1));
+
   return (
-    <div ref={triggerRef} tabIndex={-1} className="outline-none">
+    <div ref={triggerRef} tabIndex={-1} className="space-y-4 outline-none">
+      {/* Comprehension toolbar: flow tabs + Simple/Technical + Failure paths */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {stories.length > 1 &&
+            stories.map((story, idx) => (
+              <Button
+                key={story.id}
+                variant={safeFlowIndex === idx ? "primary" : "outline"}
+                size="xs"
+                onClick={() => {
+                  setSelectedFlowIndex(idx);
+                  setActiveStepIndex(0);
+                  setIsPlaying(false);
+                  store.setSelectedNodeId(null);
+                }}
+              >
+                {story.title}
+              </Button>
+            ))}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div
+            role="group"
+            aria-label="Reading level"
+            className="inline-flex rounded-md border border-line bg-background p-0.5"
+          >
+            <button
+              type="button"
+              aria-pressed={readingLevel === "simple"}
+              onClick={() => setReadingLevel("simple")}
+              className={cn(
+                "rounded px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer",
+                readingLevel === "simple"
+                  ? "bg-primary text-primary-foreground"
+                  : "text-tertiary hover:text-foreground",
+              )}
+            >
+              Simple
+            </button>
+            <button
+              type="button"
+              aria-pressed={readingLevel === "technical"}
+              onClick={() => setReadingLevel("technical")}
+              className={cn(
+                "rounded px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer",
+                readingLevel === "technical"
+                  ? "bg-primary text-primary-foreground"
+                  : "text-tertiary hover:text-foreground",
+              )}
+            >
+              Technical
+            </button>
+          </div>
+
+          <Button
+            variant={showFailurePaths ? "outline" : "ghost"}
+            size="xs"
+            aria-pressed={showFailurePaths}
+            onClick={() => setShowFailurePaths((prev) => !prev)}
+            className={cn(
+              showFailurePaths && "border-warning/50 text-warning",
+            )}
+          >
+            Failure paths
+          </Button>
+        </div>
+      </div>
+
+      {/* Trigger / Outcome summary bar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line bg-background px-3.5 py-2 text-xs text-tertiary">
+        <span>
+          <strong className="font-semibold text-foreground">Starts:</strong>{" "}
+          {activeStory.trigger}
+        </span>
+        <span>
+          <strong className="font-semibold text-foreground">Ends:</strong>{" "}
+          {activeStory.outcome}
+        </span>
+      </div>
+
       <ReactFlowProvider>
         <InteractiveDiagramCanvas
           nodes={layout.nodes}
           edges={layout.edges}
+          steps={steps}
           lanes={layout.lanes}
           labels={mergedLabels}
-          activeStepIndex={Math.min(activeStepIndex, layout.nodes.length - 1)}
+          store={store}
+          activeStepIndex={safeStepIndex}
           isPlaying={isPlaying}
+          readingLevel={readingLevel}
+          showFailurePaths={showFailurePaths}
           onStepChange={setActiveStepIndex}
           onTogglePlay={() => setIsPlaying((prev) => !prev)}
           onOpenFullView={() => setIsFullView(true)}
@@ -506,7 +877,6 @@ export function DataFlowDiagram({
       </ReactFlowProvider>
 
       {isFullView &&
-        typeof document !== "undefined" &&
         createPortal(
           <div
             role="dialog"
@@ -517,7 +887,7 @@ export function DataFlowDiagram({
           >
             <div className="flex items-center justify-between gap-3 border-b border-line bg-surface px-4 py-2.5">
               <p className="font-serif text-lg font-medium text-foreground">
-                Data Flow Explorer
+                {activeStory.title}
               </p>
               <div className="flex items-center gap-2">
                 <Button
@@ -554,22 +924,22 @@ export function DataFlowDiagram({
             <div
               className={cn(
                 "min-h-0 flex-1 overflow-hidden",
-                isRotatedFallback &&
-                  "origin-center rotate-90 scale-[0.72]",
+                isRotatedFallback && "origin-center rotate-90 scale-[0.72]",
               )}
             >
               <ReactFlowProvider>
                 <InteractiveDiagramCanvas
                   nodes={layout.nodes}
                   edges={layout.edges}
+                  steps={steps}
                   lanes={layout.lanes}
                   labels={mergedLabels}
+                  store={store}
                   isFullView
-                  activeStepIndex={Math.min(
-                    activeStepIndex,
-                    layout.nodes.length - 1,
-                  )}
+                  activeStepIndex={safeStepIndex}
                   isPlaying={isPlaying}
+                  readingLevel={readingLevel}
+                  showFailurePaths={showFailurePaths}
                   onStepChange={setActiveStepIndex}
                   onTogglePlay={() => setIsPlaying((prev) => !prev)}
                 />

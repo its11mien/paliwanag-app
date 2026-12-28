@@ -9,6 +9,7 @@ import { DEMO_REPO } from "@/lib/demo/repo.demo";
 import { Button } from "@/shared/components/Button/Button";
 import { DemoTour } from "@/shared/components/DemoTour/DemoTour";
 import { LoadingOverlay } from "@/shared/components/LoadingOverlay/LoadingOverlay";
+import { ROUTE_PATHS } from "@/shared/constants/routes.constants";
 import { WorkflowStepper } from "@/shared/components/WorkflowStepper/WorkflowStepper";
 import { ApiKeyCard } from "./components/ApiKeyCard";
 import { NoKeyFallbackCard } from "./components/NoKeyFallbackCard";
@@ -195,6 +196,8 @@ export function KeySetupView({
           route="/key"
           isOpen={isTourOpen}
           autoStart={false}
+          nextRoute={ROUTE_PATHS.NOTES_DEMO}
+          onNavigateNext={() => handleGenerateClick()}
           onOpenChange={setIsTourOpen}
         />
       )}

@@ -52,9 +52,9 @@ describe("dataFlowDiagram.utils", () => {
     );
 
     expect(highlighted[0].animated).toBe(true);
-    expect(highlighted[0].zIndex).toBe(10);
+    expect(highlighted[0].zIndex).toBe(20);
     expect(highlighted[1].animated).toBe(false);
-    expect(highlighted[1].zIndex).toBe(0);
+    expect(highlighted[1].zIndex).toBe(10);
   });
 
   it("strips leading numeric step prefixes for fallback titles", () => {

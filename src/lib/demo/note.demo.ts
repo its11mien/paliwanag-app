@@ -276,6 +276,169 @@ const nextRunAfter = new Date(Date.now() + baseDelayMs + jitterMs);`,
             label: "Retry / DLQ",
           },
         ],
+        flows: [
+          {
+            id: "enqueue-flow",
+            title: "How a job gets in",
+            trigger: "A producer calls POST /jobs with a payload and optional idempotency key.",
+            outcome: "Postgres stores one deduplicated pending job and returns HTTP 202.",
+            nodes: [
+              {
+                id: "enqueue-api",
+                title: "Enqueue API",
+                subtitle: "Fastify + Zod",
+                kind: "api",
+                summary:
+                  "Validates incoming job payloads and deduplicates retries via idempotency_key.",
+                explanation:
+                  "Producers submit jobs to POST /jobs where Zod validates jobType, payload, and optional idempotencyKey before touching Postgres.",
+                codeSnippet: `INSERT INTO jobs (job_type, payload, idempotency_key, status)
+VALUES ($1, $2::jsonb, $3, 'pending')
+ON CONFLICT (idempotency_key)
+DO UPDATE SET idempotency_key = EXCLUDED.idempotency_key
+RETURNING id;`,
+                codeLanguage: "sql",
+                interviewTakeaway:
+                  "Enforcing idempotency at the database constraint layer prevents duplicate jobs on network retries.",
+                fileRef: "src/api/enqueue.ts",
+                tag: "found_in_code",
+              },
+              {
+                id: "jobs-table",
+                title: "Postgres Queue",
+                subtitle: "Partial Index",
+                kind: "database",
+                summary:
+                  "Persists pending jobs with a partial index on run_after.",
+                explanation:
+                  "All queue states live in a single relational jobs table with a partial B-tree index scoped to WHERE status = 'pending'.",
+                codeSnippet: `CREATE INDEX idx_jobs_pending_run_after
+  ON jobs (run_after)
+  WHERE status = 'pending';`,
+                codeLanguage: "sql",
+                interviewTakeaway:
+                  "A partial index avoids index bloat from historical jobs.",
+                fileRef: "db/schema.sql",
+                tag: "found_in_code",
+              },
+              {
+                id: "worker-claim",
+                title: "Worker Claim",
+                subtitle: "Atomic Lock",
+                kind: "worker",
+                summary:
+                  "Claims one due job per transaction without blocking concurrent workers.",
+                explanation:
+                  "Each worker runs SELECT ... FOR UPDATE SKIP LOCKED LIMIT 1 and marks the row as processing inside one transaction.",
+                codeSnippet: `SELECT id, job_type, payload
+FROM jobs
+WHERE status = 'pending' AND run_after <= NOW()
+ORDER BY run_after ASC
+FOR UPDATE SKIP LOCKED
+LIMIT 1;`,
+                codeLanguage: "sql",
+                interviewTakeaway:
+                  "FOR UPDATE SKIP LOCKED turns Postgres into a lock-free multi-worker queue.",
+                fileRef: "src/queue/worker.ts",
+                tag: "found_in_code",
+              },
+              {
+                id: "retry-dlq",
+                title: "Retry & DLQ",
+                subtitle: "Backoff Policy",
+                kind: "retry",
+                summary:
+                  "Reschedules transient failures with jittered backoff or marks exhausted jobs dead.",
+                explanation:
+                  "When execution throws, markJobFailed increments attempts and either reschedules run_after with exponential backoff + jitter or sets status = 'dead'.",
+                codeSnippet: `const baseDelayMs = Math.min(1_000 * 2 ** attempts, 60_000);
+const jitterMs = Math.floor(Math.random() * 250);`,
+                codeLanguage: "ts",
+                interviewTakeaway:
+                  "Jitter prevents thundering-herd retry spikes while dead-lettering isolates poison pills.",
+                fileRef: "src/queue/retryPolicy.ts",
+                tag: "found_in_code",
+              },
+            ],
+            edges: [
+              {
+                id: "edge-enqueue-jobs",
+                source: "enqueue-api",
+                target: "jobs-table",
+                label: "POST /jobs",
+              },
+              {
+                id: "edge-jobs-worker",
+                source: "jobs-table",
+                target: "worker-claim",
+                label: "SKIP LOCKED",
+              },
+              {
+                id: "edge-worker-retry",
+                source: "worker-claim",
+                target: "retry-dlq",
+                label: "Retry / DLQ",
+              },
+            ],
+            steps: [
+              {
+                title: "Enqueue API validates request",
+                plain: "Fastify checks the job payload and ignores duplicate retries.",
+                technical:
+                  "Zod validates jobType, payload, and optional idempotencyKey before executing an ON CONFLICT upsert.",
+                node: "enqueue-api",
+                edge: "edge-enqueue-jobs",
+                dataIn: { jobType: "send_email", idempotencyKey: "ord-42" },
+                dataOut: {
+                  jobType: "send_email",
+                  idempotencyKey: "ord-42",
+                  status: "pending",
+                },
+                changed: ["status"],
+                file: "src/api/enqueue.ts",
+                lines: "12-24",
+              },
+              {
+                title: "Postgres indexes pending row",
+                plain: "Postgres saves the job in a fast pending-only index.",
+                technical:
+                  "The partial index idx_jobs_pending_run_after indexes only status = 'pending' rows ordered by run_after.",
+                node: "jobs-table",
+                edge: "edge-jobs-worker",
+                dataIn: { status: "pending", attempts: 0 },
+                dataOut: { status: "pending", attempts: 0, indexed: true },
+                changed: ["indexed"],
+                file: "db/schema.sql",
+                lines: "16-18",
+              },
+              {
+                title: "Worker claims atomically",
+                plain: "One worker locks the oldest ready job while others skip past it.",
+                technical:
+                  "claimNextJob opens a transaction, runs FOR UPDATE SKIP LOCKED LIMIT 1, sets status = 'processing' and increments attempts.",
+                node: "worker-claim",
+                edge: "edge-worker-retry",
+                dataIn: { status: "pending", attempts: 0 },
+                dataOut: { status: "processing", attempts: 1 },
+                changed: ["status", "attempts"],
+                file: "src/queue/worker.ts",
+                lines: "5-32",
+              },
+              {
+                title: "Failure triggers backoff or DLQ",
+                plain: "Failed jobs wait longer each try, or move to dead after 5 attempts.",
+                technical:
+                  "markJobFailed computes jittered exponential backoff via computeNextRetryAt or transitions exhausted rows to status = 'dead'.",
+                node: "retry-dlq",
+                dataIn: { status: "processing", attempts: 5 },
+                dataOut: { status: "dead", attempts: 5, lastError: "timeout" },
+                changed: ["status", "lastError"],
+                file: "src/queue/retryPolicy.ts",
+                lines: "4-8",
+              },
+            ],
+          },
+        ],
       },
     },
     {

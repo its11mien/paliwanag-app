@@ -136,6 +136,77 @@ export const useNotes = (notes: GeneratedNotes): UseNotesResult => {
     [],
   );
 
+  // Dynamic chapter scroll-spy for NotesSidebarNav
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof document === "undefined") {
+      return undefined;
+    }
+
+    const presentIds = ALL_SECTION_IDS.filter(
+      (id) => document.getElementById(id) !== null,
+    );
+    if (presentIds.length === 0) {
+      return undefined;
+    }
+
+    const handleScrollBounds = () => {
+      if (window.scrollY <= 16) {
+        setActiveSection(presentIds[0]);
+        return;
+      }
+      const docHeight = document.documentElement.scrollHeight;
+      if (window.innerHeight + window.scrollY >= docHeight - 24) {
+        setActiveSection(presentIds[presentIds.length - 1]);
+      }
+    };
+
+    window.addEventListener("scroll", handleScrollBounds, { passive: true });
+
+    if (typeof IntersectionObserver === "undefined") {
+      return () => {
+        window.removeEventListener("scroll", handleScrollBounds);
+      };
+    }
+
+    const visibleIds = new Set<NotesSectionId>();
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          const id = entry.target.id as NotesSectionId;
+          if (!presentIds.includes(id)) {
+            continue;
+          }
+          if (entry.isIntersecting) {
+            visibleIds.add(id);
+          } else {
+            visibleIds.delete(id);
+          }
+        }
+
+        const firstVisible = presentIds.find((id) => visibleIds.has(id));
+        if (firstVisible) {
+          setActiveSection(firstVisible);
+        }
+      },
+      {
+        rootMargin: "-20% 0px -60% 0px",
+        threshold: [0, 0.25, 0.5],
+      },
+    );
+
+    presentIds.forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) {
+        observer.observe(el);
+      }
+    });
+
+    return () => {
+      window.removeEventListener("scroll", handleScrollBounds);
+      observer.disconnect();
+    };
+  }, [notes]);
+
   const persistPractice = useCallback(
     (nextMastered: Set<number>, nextReviewAgain: Set<number>) => {
       const payload: PersistedPracticeState = {

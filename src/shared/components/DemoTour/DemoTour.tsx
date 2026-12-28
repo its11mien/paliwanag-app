@@ -11,10 +11,26 @@ import {
 import { createPortal } from "react-dom";
 import { FiX } from "react-icons/fi";
 import { Button } from "@/shared/components/Button/Button";
+import { useSmoothScroll } from "@/shared/components/SmoothScrollProvider/SmoothScrollProvider";
 import { cn } from "@/shared/utils/cn.utils";
 import { DEMO_TOUR_STYLES } from "./demoTour.styles";
+import {
+  clearDemoTourSession,
+  readDemoTourSession,
+  updateDemoTourStep,
+} from "./tourSession.utils";
 import { DEMO_TOUR_STEPS, getTourStepsForRoute } from "./tourSteps";
 import type { DemoTourRoute, DemoTourStep } from "./tourSteps";
+
+const SCROLL_BLOCK_KEYS = new Set([
+  " ",
+  "PageUp",
+  "PageDown",
+  "ArrowUp",
+  "ArrowDown",
+  "Home",
+  "End",
+]);
 
 const SPOTLIGHT_PADDING = 8;
 const TOOLTIP_GAP = 14;
@@ -77,6 +93,8 @@ export interface DemoTourProps {
   steps?: readonly DemoTourStep[];
   isOpen: boolean;
   autoStart?: boolean;
+  nextRoute?: string;
+  onNavigateNext?: (href: string) => void;
   onOpenChange: (open: boolean) => void;
 }
 
@@ -89,8 +107,11 @@ export function DemoTour({
   steps,
   isOpen,
   autoStart = false,
+  nextRoute,
+  onNavigateNext,
   onOpenChange,
 }: DemoTourProps) {
+  const { stopScroll, startScroll } = useSmoothScroll();
   const [stepIndex, setStepIndex] = useState(0);
   const [availableStepIds, setAvailableStepIds] = useState<
     readonly string[] | null
@@ -100,6 +121,7 @@ export function DemoTour({
   );
   const [tooltipPos, setTooltipPos] = useState<TooltipPosition | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
+  const prevFocusRef = useRef<HTMLElement | null>(null);
 
   const isClient = useSyncExternalStore(
     emptySubscribe,
@@ -123,11 +145,14 @@ export function DemoTour({
   }, [candidateSteps, availableStepIds]);
 
   useEffect(() => {
-    if (!autoStart || candidateSteps.length === 0) {
+    if (candidateSteps.length === 0) {
       return;
     }
 
-    onOpenChange(true);
+    const session = readDemoTourSession();
+    if (autoStart || session?.active) {
+      onOpenChange(true);
+    }
   }, [autoStart, candidateSteps.length, onOpenChange]);
 
   const safeStepIndex = Math.min(
@@ -137,42 +162,85 @@ export function DemoTour({
   const currentStep = activeSteps[safeStepIndex];
 
   const handleClose = useCallback(() => {
+    clearDemoTourSession();
     setStepIndex(0);
     setAvailableStepIds(null);
     onOpenChange(false);
+    prevFocusRef.current?.focus();
   }, [onOpenChange]);
 
   const handleNext = useCallback(() => {
     if (safeStepIndex >= activeSteps.length - 1) {
+      const session = readDemoTourSession();
+      if (nextRoute && onNavigateNext && session?.active) {
+        updateDemoTourStep(0);
+        onOpenChange(false);
+        onNavigateNext(nextRoute);
+        return;
+      }
       handleClose();
       return;
     }
-    setStepIndex(safeStepIndex + 1);
-  }, [safeStepIndex, activeSteps.length, handleClose]);
+    const nextIdx = safeStepIndex + 1;
+    updateDemoTourStep(nextIdx);
+    setStepIndex(nextIdx);
+  }, [
+    safeStepIndex,
+    activeSteps.length,
+    nextRoute,
+    onNavigateNext,
+    onOpenChange,
+    handleClose,
+  ]);
 
   const handleBack = useCallback(() => {
-    setStepIndex(Math.max(0, safeStepIndex - 1));
+    const prevIdx = Math.max(0, safeStepIndex - 1);
+    updateDemoTourStep(prevIdx);
+    setStepIndex(prevIdx);
   }, [safeStepIndex]);
 
-  // Lock page scrolling while the guided tour is open; restore on close/unmount.
+  // Strict scroll-lock (CSS + Lenis + wheel/touch/keyboard) while open; restore on close/unmount.
   useEffect(() => {
     if (!isOpen || !currentStep || typeof document === "undefined") {
       return;
     }
 
+    prevFocusRef.current = document.activeElement as HTMLElement | null;
+    stopScroll();
+
     const html = document.documentElement;
     const body = document.body;
     const prevHtmlOverflow = html.style.overflow;
+    const prevHtmlGutter = html.style.scrollbarGutter;
     const prevBodyOverflow = body.style.overflow;
 
     html.style.overflow = "hidden";
+    html.style.scrollbarGutter = "stable";
     body.style.overflow = "hidden";
 
-    return () => {
-      html.style.overflow = prevHtmlOverflow;
-      body.style.overflow = prevBodyOverflow;
+    const blockUserScroll = (event: Event) => {
+      if (
+        cardRef.current &&
+        event.target instanceof Node &&
+        cardRef.current.contains(event.target)
+      ) {
+        return;
+      }
+      event.preventDefault();
     };
-  }, [isOpen, currentStep]);
+
+    window.addEventListener("wheel", blockUserScroll, { passive: false });
+    window.addEventListener("touchmove", blockUserScroll, { passive: false });
+
+    return () => {
+      window.removeEventListener("wheel", blockUserScroll);
+      window.removeEventListener("touchmove", blockUserScroll);
+      html.style.overflow = prevHtmlOverflow;
+      html.style.scrollbarGutter = prevHtmlGutter;
+      body.style.overflow = prevBodyOverflow;
+      startScroll();
+    };
+  }, [isOpen, currentStep, stopScroll, startScroll]);
 
   const measureAndPosition = useCallback(
     (shouldScrollIntoView: boolean) => {
@@ -283,6 +351,36 @@ export function DemoTour({
       if (event.key === "Escape") {
         event.preventDefault();
         handleClose();
+        return;
+      }
+
+      const insideCard =
+        cardRef.current !== null &&
+        event.target instanceof Node &&
+        cardRef.current.contains(event.target);
+
+      if (event.key === "Tab" && cardRef.current) {
+        const focusables = Array.from(
+          cardRef.current.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
+          ),
+        );
+        if (focusables.length > 0) {
+          const first = focusables[0];
+          const last = focusables[focusables.length - 1];
+          if (event.shiftKey && document.activeElement === first) {
+            event.preventDefault();
+            last.focus();
+          } else if (!event.shiftKey && document.activeElement === last) {
+            event.preventDefault();
+            first.focus();
+          }
+        }
+        return;
+      }
+
+      if (!insideCard && SCROLL_BLOCK_KEYS.has(event.key)) {
+        event.preventDefault();
       }
     };
 
@@ -346,7 +444,7 @@ export function DemoTour({
         }
       >
         <div className={DEMO_TOUR_STYLES.HEADER}>
-          <span className={DEMO_TOUR_STYLES.STEP_PILL}>
+          <span aria-live="polite" className={DEMO_TOUR_STYLES.STEP_PILL}>
             Step {safeStepIndex + 1} of {activeSteps.length}
           </span>
           <Button

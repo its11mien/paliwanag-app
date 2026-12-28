@@ -5,11 +5,14 @@ import type {
   DataFlowNodeItem,
 } from "@/lib/types/notes.types";
 import { DATA_FLOW_EDGE_COLORS } from "./dataFlowDiagram.styles";
+import type { DataFlowInteractionStore } from "./dataFlowStore";
 
 export interface DataFlowCustomNodeData extends Record<string, unknown> {
   readonly item: DataFlowNodeItem;
-  readonly isSelected: boolean;
-  readonly isHovered: boolean;
+  readonly stepNumber?: number;
+  readonly store: DataFlowInteractionStore;
+  readonly isSelected?: boolean;
+  readonly isHovered?: boolean;
   readonly onSelect: (nodeId: string) => void;
   readonly onHover: (nodeId: string | null) => void;
 }
@@ -36,10 +39,9 @@ export const getConnectedEdgeIds = (
   );
 };
 
-export const buildFlowNodes = (
+export const buildStableFlowNodes = (
   items: readonly DataFlowNodeItem[],
-  selectedNodeId: string | null,
-  hoveredNodeId: string | null,
+  store: DataFlowInteractionStore,
   onSelect: (nodeId: string) => void,
   onHover: (nodeId: string | null) => void,
 ): DataFlowFlowNode[] =>
@@ -54,6 +56,37 @@ export const buildFlowNodes = (
     selectable: true,
     data: {
       item,
+      stepNumber: index + 1,
+      store,
+      onSelect,
+      onHover,
+    },
+  }));
+
+/**
+ * Legacy helper kept for backward compatibility with unit tests.
+ */
+export const buildFlowNodes = (
+  items: readonly DataFlowNodeItem[],
+  selectedNodeId: string | null,
+  hoveredNodeId: string | null,
+  onSelect: (nodeId: string) => void,
+  onHover: (nodeId: string | null) => void,
+  store?: DataFlowInteractionStore,
+): DataFlowFlowNode[] =>
+  items.map((item, index) => ({
+    id: item.id,
+    type: "dataFlowNode",
+    position: item.position ?? {
+      x: index * DEFAULT_NODE_X_GAP,
+      y: DEFAULT_NODE_Y,
+    },
+    draggable: false,
+    selectable: true,
+    data: {
+      item,
+      stepNumber: index + 1,
+      store: store as DataFlowInteractionStore,
       isSelected: selectedNodeId === item.id,
       isHovered: hoveredNodeId === item.id,
       onSelect,
@@ -63,22 +96,25 @@ export const buildFlowNodes = (
 
 export const buildFlowEdges = (
   items: readonly DataFlowEdgeItem[],
-  highlightedEdgeIds: Set<string>,
+  highlightedEdgeIds: Set<string> = new Set(),
 ): Edge[] =>
-  items.map((edge) => {
+  items.map((edge, idx) => {
     const isHighlighted = highlightedEdgeIds.has(edge.id);
+    const isFailure = /retry|dlq|fail|error/i.test(edge.label ?? "");
     const stroke = isHighlighted
       ? DATA_FLOW_EDGE_COLORS.STROKE_HIGHLIGHTED
-      : DATA_FLOW_EDGE_COLORS.STROKE_DEFAULT;
+      : isFailure
+        ? "#9A5B00"
+        : DATA_FLOW_EDGE_COLORS.STROKE_DEFAULT;
 
     return {
       id: edge.id,
       source: edge.source,
       target: edge.target,
-      label: edge.label,
+      label: edge.label ? `${idx + 1} · ${edge.label}` : undefined,
       type: "smoothstep",
       animated: isHighlighted || Boolean(edge.animated),
-      zIndex: isHighlighted ? 10 : 0,
+      zIndex: isHighlighted ? 20 : 10,
       markerEnd: {
         type: MarkerType.ArrowClosed,
         color: stroke,
@@ -88,27 +124,27 @@ export const buildFlowEdges = (
       style: {
         stroke,
         strokeWidth: isHighlighted ? 2.5 : 1.75,
-        transition: "stroke 150ms ease, stroke-width 150ms ease",
+        strokeDasharray: isFailure ? "6 4" : undefined,
       },
       labelStyle: {
         fill: isHighlighted
-          ? DATA_FLOW_EDGE_COLORS.LABEL_TEXT_HIGHLIGHTED
-          : DATA_FLOW_EDGE_COLORS.LABEL_TEXT_DEFAULT,
-        fontSize: 11,
+          ? "#ffffff"
+          : "var(--color-foreground, #14201A)",
+        fontSize: 12,
         fontWeight: 600,
         fontFamily: "var(--font-mono), ui-monospace, monospace",
       },
       labelBgStyle: {
         fill: isHighlighted
           ? DATA_FLOW_EDGE_COLORS.LABEL_BG_HIGHLIGHTED
-          : DATA_FLOW_EDGE_COLORS.LABEL_BG_DEFAULT,
-        fillOpacity: 0.94,
+          : "var(--color-surface, #FBFAF6)",
+        fillOpacity: 1,
         stroke: isHighlighted
           ? DATA_FLOW_EDGE_COLORS.STROKE_HIGHLIGHTED
-          : "rgba(94, 230, 176, 0.25)",
+          : "var(--color-line, rgba(20, 32, 26, 0.22))",
         strokeWidth: 1,
       },
-      labelBgPadding: [6, 3],
+      labelBgPadding: [10, 5],
       labelBgBorderRadius: 6,
     };
   });

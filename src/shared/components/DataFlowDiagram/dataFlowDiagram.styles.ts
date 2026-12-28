@@ -14,7 +14,7 @@ export const DATA_FLOW_DIAGRAM_STYLES = {
   HOVER_TOOLTIP_FILE:
     "shrink-0 rounded bg-primary/10 px-2 py-0.5 font-mono text-xs font-medium text-primary",
   NODE_BASE:
-    "group relative flex w-[220px] items-center gap-2.5 rounded-lg border bg-surface px-3.5 py-3 text-left transition-colors duration-150 cursor-pointer",
+    "group relative flex min-w-[236px] max-w-[264px] items-center gap-2.5 rounded-lg border bg-surface px-3.5 py-3 text-left cursor-pointer",
   NODE_DEFAULT: "border-line hover:border-primary/60",
   NODE_HIGHLIGHTED: "border-primary ring-2 ring-primary/20",
   NODE_SELECTED: "border-primary bg-primary/[0.06] ring-2 ring-primary/25",

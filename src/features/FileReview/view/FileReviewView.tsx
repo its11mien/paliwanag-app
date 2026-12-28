@@ -9,6 +9,7 @@ import type { ScannedRepo } from "@/lib/types/repo.types";
 import { Alert } from "@/shared/components/Alert/Alert";
 import { Button } from "@/shared/components/Button/Button";
 import { DemoTour } from "@/shared/components/DemoTour/DemoTour";
+import { ROUTE_PATHS } from "@/shared/constants/routes.constants";
 import { Spinner } from "@/shared/components/Spinner/Spinner";
 import { WorkflowStepper } from "@/shared/components/WorkflowStepper/WorkflowStepper";
 import type { WorkflowStep } from "@/shared/components/WorkflowStepper/WorkflowStepper";
@@ -227,6 +228,8 @@ export function FileReviewView({
           route="/files"
           isOpen={isTourOpen}
           autoStart={false}
+          nextRoute={ROUTE_PATHS.KEY_DEMO}
+          onNavigateNext={resolvedOnContinue}
           onOpenChange={setIsTourOpen}
         />
       )}

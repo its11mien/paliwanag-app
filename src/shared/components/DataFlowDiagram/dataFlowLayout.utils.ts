@@ -1,7 +1,10 @@
 import type {
   DataFlowEdgeItem,
+  DataFlowGraph,
   DataFlowNodeItem,
   DataFlowNodeKind,
+  DataFlowStepItem,
+  DataFlowStory,
 } from "@/lib/types/notes.types";
 
 export const MIN_DATA_FLOW_NODES = 3;
@@ -27,8 +30,8 @@ const KIND_TO_LANE: Record<DataFlowNodeKind, DataFlowLane> = {
   service: "External",
 };
 
-const COL_GAP = 270;
-const ROW_GAP = 128;
+const COL_GAP = 350;
+const ROW_GAP = 168;
 
 export interface LayoutedDataFlow {
   readonly nodes: readonly DataFlowNodeItem[];
@@ -213,4 +216,117 @@ export const exportGraphAsMermaid = (
     );
   }
   return lines.join("\n");
+};
+
+export interface NormalizedDataFlowStep {
+  readonly title: string;
+  readonly plain: string;
+  readonly technical: string;
+  readonly nodeId: string;
+  readonly edgeId?: string;
+  readonly dataIn?: Record<string, unknown>;
+  readonly dataOut?: Record<string, unknown>;
+  readonly changed: readonly string[];
+  readonly file?: string;
+  readonly lines?: string;
+  readonly failure?: string;
+}
+
+export interface NormalizedDataFlowStory {
+  readonly id: string;
+  readonly title: string;
+  readonly trigger: string;
+  readonly outcome: string;
+  readonly nodes: readonly DataFlowNodeItem[];
+  readonly edges: readonly DataFlowEdgeItem[];
+  readonly steps: readonly NormalizedDataFlowStep[];
+}
+
+const normalizeStepsForStory = (
+  nodes: readonly DataFlowNodeItem[],
+  rawSteps?: readonly DataFlowStepItem[],
+): readonly NormalizedDataFlowStep[] => {
+  const nodeMap = new Map(nodes.map((node) => [node.id, node]));
+
+  if (rawSteps && rawSteps.length > 0) {
+    const valid = rawSteps
+      .filter((step) => nodeMap.has(step.node))
+      .map((step) => {
+        const node = nodeMap.get(step.node);
+        const technical =
+          step.technical?.trim() || node?.explanation || node?.summary || "";
+        const plain =
+          step.plain?.trim() ||
+          node?.summary ||
+          technical.split(/(?<=[.!?])\s+/)[0] ||
+          step.title;
+
+        return {
+          title: step.title.trim() || node?.title || step.node,
+          plain,
+          technical,
+          nodeId: step.node,
+          ...(step.edge ? { edgeId: step.edge } : {}),
+          ...(step.dataIn ? { dataIn: step.dataIn } : {}),
+          ...(step.dataOut ? { dataOut: step.dataOut } : {}),
+          changed: step.changed ?? [],
+          file: step.file ?? node?.fileRef,
+          ...(step.lines ? { lines: step.lines } : {}),
+          ...(step.failure ? { failure: step.failure } : {}),
+        };
+      });
+
+    if (valid.length > 0) {
+      return valid;
+    }
+  }
+
+  return nodes.map((node) => ({
+    title: node.title,
+    plain: node.summary,
+    technical: node.explanation || node.summary,
+    nodeId: node.id,
+    changed: [],
+    file: node.fileRef,
+  }));
+};
+
+/**
+ * Normalizes either multi-flow `flows[]` or legacy `{ nodes, edges }` into
+ * 1..4 validated story flows with graceful fallbacks for missing fields.
+ */
+export const normalizeDataFlowStories = (
+  graph?: DataFlowGraph,
+  fallbackNodes: readonly DataFlowNodeItem[] = [],
+  fallbackEdges: readonly DataFlowEdgeItem[] = [],
+): readonly NormalizedDataFlowStory[] => {
+  const rawFlows: readonly DataFlowStory[] =
+    graph?.flows && graph.flows.length > 0
+      ? graph.flows.slice(0, 4)
+      : (graph?.nodes?.length ?? fallbackNodes.length) > 0
+        ? [
+            {
+              id: "main-flow",
+              title: "End-to-end request flow",
+              trigger: `Starts at ${(graph?.nodes ?? fallbackNodes)[0]?.title ?? "entry"}`,
+              outcome: `Ends at ${(graph?.nodes ?? fallbackNodes)[(graph?.nodes ?? fallbackNodes).length - 1]?.title ?? "completion"}`,
+              nodes: graph?.nodes ?? fallbackNodes,
+              edges: graph?.edges ?? fallbackEdges,
+            },
+          ]
+        : [];
+
+  return rawFlows.map((flow, idx) => ({
+    id: flow.id || `flow-${idx + 1}`,
+    title: flow.title || `Flow ${idx + 1}`,
+    trigger:
+      flow.trigger?.trim() ||
+      `Starts at ${flow.nodes[0]?.title ?? "entry point"}`,
+    outcome:
+      flow.outcome?.trim() ||
+      `Ends at ${flow.nodes[flow.nodes.length - 1]?.title ?? "final step"}`,
+    nodes: flow.nodes,
+    edges: flow.edges,
+    steps: normalizeStepsForStory(flow.nodes, flow.steps),
+  }));
 };

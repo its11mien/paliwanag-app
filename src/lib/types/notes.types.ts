@@ -49,9 +49,34 @@ export interface DataFlowEdgeItem {
   readonly animated?: boolean;
 }
 
+export interface DataFlowStepItem {
+  readonly title: string;
+  readonly plain?: string;
+  readonly technical?: string;
+  readonly node: string;
+  readonly edge?: string;
+  readonly dataIn?: Record<string, unknown>;
+  readonly dataOut?: Record<string, unknown>;
+  readonly changed?: readonly string[];
+  readonly file?: string;
+  readonly lines?: string;
+  readonly failure?: string;
+}
+
+export interface DataFlowStory {
+  readonly id: string;
+  readonly title: string;
+  readonly trigger?: string;
+  readonly outcome?: string;
+  readonly nodes: readonly DataFlowNodeItem[];
+  readonly edges: readonly DataFlowEdgeItem[];
+  readonly steps?: readonly DataFlowStepItem[];
+}
+
 export interface DataFlowGraph {
   readonly nodes: readonly DataFlowNodeItem[];
   readonly edges: readonly DataFlowEdgeItem[];
+  readonly flows?: readonly DataFlowStory[];
 }
 
 export interface NoteItem {

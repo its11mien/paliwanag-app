@@ -8,6 +8,7 @@ import { useActiveSection } from "@/features/Header/viewmodel/useActiveSection";
 import { Badge } from "@/shared/components/Badge/Badge";
 import { BrandWordmark } from "@/shared/components/BrandWordmark/BrandWordmark";
 import { Button } from "@/shared/components/Button/Button";
+import { startDemoTourSession } from "@/shared/components/DemoTour/tourSession.utils";
 import { ThemeToggle } from "@/shared/components/ThemeToggle/ThemeToggle";
 import { NavLinks } from "./components/NavLinks";
 
@@ -89,6 +90,7 @@ export function HeaderView() {
               <ThemeToggle />
               <Link
                 href={HEADER_CONSTANTS.CTA.HREF}
+                onClick={() => startDemoTourSession(0)}
                 className="inline-flex min-h-[40px] items-center justify-center rounded-lg border border-line bg-surface px-3.5 text-sm font-medium text-foreground transition-colors hover:border-primary/60 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
                 {HEADER_CONSTANTS.CTA.LABEL}
@@ -158,7 +160,10 @@ export function HeaderView() {
 
           <Link
             href={HEADER_CONSTANTS.CTA.HREF}
-            onClick={() => setIsMobileMenuOpen(false)}
+            onClick={() => {
+              startDemoTourSession(0);
+              setIsMobileMenuOpen(false);
+            }}
             className="inline-flex min-h-[48px] w-full items-center justify-center rounded-lg bg-foreground text-base font-medium text-surface dark:bg-primary dark:text-primary-foreground"
           >
             {HEADER_CONSTANTS.CTA.LABEL}

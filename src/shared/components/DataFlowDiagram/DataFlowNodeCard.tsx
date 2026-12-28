@@ -1,32 +1,15 @@
 "use client";
 
+import { memo } from "react";
 import type { KeyboardEvent } from "react";
 import { Handle, Position } from "@xyflow/react";
 import type { NodeProps } from "@xyflow/react";
-import type { IconType } from "react-icons";
-import {
-  FiBox,
-  FiCpu,
-  FiDatabase,
-  FiGlobe,
-  FiLayers,
-  FiRefreshCw,
-  FiServer,
-} from "react-icons/fi";
 import type { DataFlowNodeKind } from "@/lib/types/notes.types";
 import { cn } from "@/shared/utils/cn.utils";
+import { DATA_FLOW_NODE_ICONS } from "./dataFlowDiagram.constants";
 import { DATA_FLOW_DIAGRAM_STYLES } from "./dataFlowDiagram.styles";
 import type { DataFlowFlowNode } from "./dataFlowDiagram.utils";
-
-const NODE_KIND_ICONS: Record<DataFlowNodeKind, IconType> = {
-  client: FiGlobe,
-  api: FiServer,
-  database: FiDatabase,
-  worker: FiCpu,
-  queue: FiLayers,
-  retry: FiRefreshCw,
-  service: FiBox,
-};
+import { useDataFlowStoreState } from "./dataFlowStore";
 
 export interface DataFlowNodeIconProps {
   kind?: DataFlowNodeKind;
@@ -37,12 +20,23 @@ export function DataFlowNodeIcon({
   kind = "service",
   className = "h-4 w-4",
 }: DataFlowNodeIconProps) {
-  const Icon = NODE_KIND_ICONS[kind];
+  const Icon = DATA_FLOW_NODE_ICONS[kind];
   return <Icon aria-hidden="true" className={className} />;
 }
 
-export function DataFlowNodeCard({ data }: NodeProps<DataFlowFlowNode>) {
-  const { item, isSelected, isHovered, onSelect, onHover } = data;
+function DataFlowNodeCardInner({ data }: NodeProps<DataFlowFlowNode>) {
+  const { item, stepNumber, store, onSelect, onHover } = data;
+  const storeState = useDataFlowStoreState(store);
+
+  const isSelected = storeState.selectedNodeId === item.id;
+  const isHovered = storeState.hoveredNodeId === item.id;
+  const isActiveStep =
+    storeState.isStepping && storeState.activeStepNodeId === item.id;
+  const isDimmed =
+    storeState.isStepping &&
+    storeState.activeStepNodeId !== null &&
+    storeState.activeStepNodeId !== item.id &&
+    !isHovered;
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === "Enter" || event.key === " ") {
@@ -57,6 +51,9 @@ export function DataFlowNodeCard({ data }: NodeProps<DataFlowFlowNode>) {
       tabIndex={0}
       aria-pressed={isSelected}
       aria-label={`${item.title}${item.subtitle ? ` — ${item.subtitle}` : ""}`}
+      data-selected={isSelected ? "true" : "false"}
+      data-hovered={isHovered ? "true" : "false"}
+      data-active-step={isActiveStep ? "true" : "false"}
       onClick={() => onSelect(item.id)}
       onMouseEnter={() => onHover(item.id)}
       onMouseLeave={() => onHover(null)}
@@ -65,11 +62,14 @@ export function DataFlowNodeCard({ data }: NodeProps<DataFlowFlowNode>) {
       onKeyDown={handleKeyDown}
       className={cn(
         DATA_FLOW_DIAGRAM_STYLES.NODE_BASE,
-        isSelected
+        item.kind === "retry" && "border-dashed",
+        item.kind === "client" && "rounded-full",
+        isSelected || isActiveStep
           ? DATA_FLOW_DIAGRAM_STYLES.NODE_SELECTED
           : isHovered
             ? DATA_FLOW_DIAGRAM_STYLES.NODE_HIGHLIGHTED
             : DATA_FLOW_DIAGRAM_STYLES.NODE_DEFAULT,
+        isDimmed && "opacity-40",
       )}
     >
       <Handle
@@ -83,7 +83,14 @@ export function DataFlowNodeCard({ data }: NodeProps<DataFlowFlowNode>) {
       </span>
 
       <div className="min-w-0 flex-1">
-        <p className={DATA_FLOW_DIAGRAM_STYLES.NODE_TITLE}>{item.title}</p>
+        <div className="flex items-center gap-1.5">
+          {stepNumber !== undefined && (
+            <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded bg-primary/15 font-mono text-xs font-semibold text-primary">
+              {stepNumber}
+            </span>
+          )}
+          <p className={DATA_FLOW_DIAGRAM_STYLES.NODE_TITLE}>{item.title}</p>
+        </div>
         {item.subtitle && (
           <p className={DATA_FLOW_DIAGRAM_STYLES.NODE_SUBTITLE}>
             {item.subtitle}
@@ -99,3 +106,5 @@ export function DataFlowNodeCard({ data }: NodeProps<DataFlowFlowNode>) {
     </div>
   );
 }
+
+export const DataFlowNodeCard = memo(DataFlowNodeCardInner);

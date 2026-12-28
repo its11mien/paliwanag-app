@@ -93,3 +93,14 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Keep React Flow edge labels crisp and layered above edges and adjacent nodes */
+.react-flow__edgelabel-renderer {
+  z-index: 30 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .react-flow__edge-path {
+    animation: none !important;
+  }
+}
