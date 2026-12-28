@@ -16,6 +16,7 @@ export interface ApiKeyCardProps {
   showKeyLabel: string;
   hideKeyLabel: string;
   keyError: string | null;
+  keyWarning?: string | null;
   isSampleMode: boolean;
   canGenerate: boolean;
   isGenerating?: boolean;
@@ -51,6 +52,7 @@ export function ApiKeyCard({
   showKeyLabel,
   hideKeyLabel,
   keyError,
+  keyWarning = null,
   isSampleMode,
   canGenerate,
   isGenerating = false,
@@ -169,7 +171,11 @@ export function ApiKeyCard({
         }
       />
 
-      {isValidated && (
+      {keyWarning && !keyError && (
+        <p className="mt-2 text-xs font-medium text-warning">{keyWarning}</p>
+      )}
+
+      {isValidated && !keyWarning && (
         <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-primary">
           <CheckIcon aria-hidden="true" className="h-3.5 w-3.5" />
           <span>

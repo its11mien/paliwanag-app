@@ -41,6 +41,7 @@ export function KeySetupView({
     apiKey,
     showKey,
     keyError,
+    keyWarning,
     canGenerate,
     copiedPrompt,
     waitlistJoined,
@@ -121,6 +122,7 @@ export function KeySetupView({
             showKeyLabel={KEY_SETUP_CONSTANTS.KEY_CARD.SHOW_KEY_LABEL}
             hideKeyLabel={KEY_SETUP_CONSTANTS.KEY_CARD.HIDE_KEY_LABEL}
             keyError={keyError}
+            keyWarning={keyWarning}
             isSampleMode={effectiveSampleMode}
             canGenerate={canGenerate}
             isGenerating={isGenerating}

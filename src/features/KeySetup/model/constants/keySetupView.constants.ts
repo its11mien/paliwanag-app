@@ -44,10 +44,10 @@ export const PROVIDER_STORAGE_KEYS: Record<AIProviderId, string> = {
 };
 
 export interface ProviderKeyValidationRule {
-  readonly prefix: string;
-  readonly minLength: number;
+  readonly prefixes: readonly string[];
   readonly prefixError: string;
-  readonly lengthError: string;
+  readonly warningPrefix?: string;
+  readonly warningMessage?: string;
 }
 
 export const PROVIDER_KEY_VALIDATION: Record<
@@ -55,22 +55,19 @@ export const PROVIDER_KEY_VALIDATION: Record<
   ProviderKeyValidationRule
 > = {
   openai: {
-    prefix: "sk-",
-    minLength: 20,
-    prefixError: "OpenAI API keys usually start with sk-",
-    lengthError: "OpenAI API keys must be at least 20 characters",
+    prefixes: ["sk-"],
+    prefixError: "OpenAI API keys typically start with sk-",
+    warningPrefix: "sk-admin-",
+    warningMessage:
+      "Note: sk-admin- keys are Admin API keys and cannot call models. Use a standard or project key (sk-proj-...) instead.",
   },
   anthropic: {
-    prefix: "sk-ant-",
-    minLength: 20,
-    prefixError: "Anthropic API keys usually start with sk-ant-",
-    lengthError: "Anthropic API keys must be at least 20 characters",
+    prefixes: ["sk-ant-"],
+    prefixError: "Anthropic API keys typically start with sk-ant-",
   },
   gemini: {
-    prefix: "AIza",
-    minLength: 20,
-    prefixError: "Gemini API keys usually start with AIza",
-    lengthError: "Gemini API keys must be at least 20 characters",
+    prefixes: ["AQ.", "AIza"],
+    prefixError: "Gemini API keys typically start with AQ. or AIza",
   },
 };
 
@@ -84,12 +81,29 @@ export const validateProviderApiKey = (
   }
 
   const rule = PROVIDER_KEY_VALIDATION[provider];
-  if (!trimmed.startsWith(rule.prefix)) {
+  if (!rule.prefixes.some((prefix) => trimmed.startsWith(prefix))) {
     return rule.prefixError;
   }
 
-  if (trimmed.length < rule.minLength) {
-    return rule.lengthError;
+  return null;
+};
+
+export const getProviderApiKeyWarning = (
+  provider: AIProviderId,
+  rawKey: string,
+): string | null => {
+  const trimmed = rawKey.trim();
+  if (!trimmed) {
+    return null;
+  }
+
+  const rule = PROVIDER_KEY_VALIDATION[provider];
+  if (
+    rule.warningPrefix &&
+    rule.warningMessage &&
+    trimmed.startsWith(rule.warningPrefix)
+  ) {
+    return rule.warningMessage;
   }
 
   return null;

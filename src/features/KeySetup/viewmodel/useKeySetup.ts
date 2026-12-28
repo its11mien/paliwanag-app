@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
 import {
+  getProviderApiKeyWarning,
   KEY_SETUP_CONSTANTS,
   PROVIDER_STORAGE_KEYS,
   validateProviderApiKey,
@@ -71,6 +72,7 @@ export interface UseKeySetupResult {
   apiKey: string;
   showKey: boolean;
   keyError: string | null;
+  keyWarning: string | null;
   isSampleMode: boolean;
   canGenerate: boolean;
   copiedPrompt: boolean;
@@ -109,6 +111,11 @@ export const useKeySetup = ({
 
   const validationError = useMemo(
     () => (isSampleMode ? null : validateProviderApiKey(selectedProvider, apiKey)),
+    [isSampleMode, selectedProvider, apiKey],
+  );
+
+  const keyWarning = useMemo(
+    () => (isSampleMode ? null : getProviderApiKeyWarning(selectedProvider, apiKey)),
     [isSampleMode, selectedProvider, apiKey],
   );
 
@@ -221,6 +228,7 @@ export const useKeySetup = ({
     apiKey,
     showKey,
     keyError: displayKeyError,
+    keyWarning,
     isSampleMode,
     canGenerate,
     copiedPrompt,

@@ -125,16 +125,14 @@ describe("useKeySetup", () => {
     );
     expect(liveResult.current.canGenerate).toBe(false);
 
-    // Valid prefix but too short
+    // Valid new Gemini AQ. prefix (with surrounding whitespace)
     act(() => {
-      liveResult.current.handleApiKeyChange("AIza12345");
+      liveResult.current.handleApiKeyChange("  AQ.Ab8RN6-sample-key  ");
     });
-    expect(liveResult.current.keyError).toBe(
-      PROVIDER_KEY_VALIDATION.gemini.lengthError,
-    );
-    expect(liveResult.current.canGenerate).toBe(false);
+    expect(liveResult.current.keyError).toBeNull();
+    expect(liveResult.current.canGenerate).toBe(true);
 
-    // Valid Gemini key
+    // Valid legacy Gemini AIza prefix
     act(() => {
       liveResult.current.handleApiKeyChange(VALID_GEMINI_KEY);
     });
@@ -150,16 +148,60 @@ describe("useKeySetup", () => {
       isSampleMode: false,
     });
 
-    // Anthropic validation
+    // Anthropic validation (sk-ant- and sk-ant-api03-)
     act(() => {
       liveResult.current.selectProvider("anthropic");
     });
     expect(liveResult.current.canGenerate).toBe(false);
 
     act(() => {
+      liveResult.current.handleApiKeyChange("random-text");
+    });
+    expect(liveResult.current.keyError).toBe(
+      PROVIDER_KEY_VALIDATION.anthropic.prefixError,
+    );
+    expect(liveResult.current.canGenerate).toBe(false);
+
+    act(() => {
+      liveResult.current.handleApiKeyChange("  sk-ant-api03-sample  ");
+    });
+    expect(liveResult.current.keyError).toBeNull();
+    expect(liveResult.current.canGenerate).toBe(true);
+
+    act(() => {
       liveResult.current.handleApiKeyChange(VALID_ANTHROPIC_KEY);
     });
     expect(liveResult.current.keyError).toBeNull();
+    expect(liveResult.current.canGenerate).toBe(true);
+
+    // OpenAI validation (sk-proj-, sk-svcacct-, sk-, and non-blocking sk-admin- warning)
+    act(() => {
+      liveResult.current.selectProvider("openai");
+    });
+    act(() => {
+      liveResult.current.handleApiKeyChange("not-an-openai-key");
+    });
+    expect(liveResult.current.keyError).toBe(
+      PROVIDER_KEY_VALIDATION.openai.prefixError,
+    );
+    expect(liveResult.current.canGenerate).toBe(false);
+
+    for (const candidate of ["sk-proj-abc123", "sk-svcacct-xyz789", "  sk-legacy  "]) {
+      act(() => {
+        liveResult.current.handleApiKeyChange(candidate);
+      });
+      expect(liveResult.current.keyError).toBeNull();
+      expect(liveResult.current.keyWarning).toBeNull();
+      expect(liveResult.current.canGenerate).toBe(true);
+    }
+
+    act(() => {
+      liveResult.current.handleApiKeyChange("sk-admin-org-key");
+    });
+    expect(liveResult.current.keyError).toBeNull();
+    expect(liveResult.current.keyWarning).toBe(
+      PROVIDER_KEY_VALIDATION.openai.warningMessage,
+    );
     expect(liveResult.current.canGenerate).toBe(true);
   });
 
