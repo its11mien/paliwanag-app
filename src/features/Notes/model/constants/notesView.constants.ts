@@ -82,6 +82,15 @@ export const NOTES_CONSTANTS = {
     CODE_SNIPPET_HEADING: "Code snippet",
     CLOSE_DETAIL_LABEL: "Close node details",
   },
+  LOADING_OVERLAY: {
+    TITLE: "Generating interview notes...",
+    SUBTITLE: "Usually takes a few seconds",
+    STEPS: [
+      "Filtering high-signal files...",
+      "Sending context to AI provider...",
+      "Building Data Flow diagram...",
+    ] as readonly string[],
+  },
   TRADE_OFFS_LABELS: {
     WHAT: "What",
     HOW: "How",

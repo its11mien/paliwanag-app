@@ -15,7 +15,7 @@ import { DEMO_REPO } from "@/lib/demo/repo.demo";
 import { Alert } from "@/shared/components/Alert/Alert";
 import { Button } from "@/shared/components/Button/Button";
 import { DemoTour } from "@/shared/components/DemoTour/DemoTour";
-import { Spinner } from "@/shared/components/Spinner/Spinner";
+import { LoadingOverlay } from "@/shared/components/LoadingOverlay/LoadingOverlay";
 import { WorkflowStepper } from "@/shared/components/WorkflowStepper/WorkflowStepper";
 import { CollapsibleSectionCard } from "./components/CollapsibleSectionCard";
 import { DataFlowSectionContent } from "./components/DataFlowSectionContent";
@@ -97,16 +97,13 @@ export function NotesView({
           repoLabel="Generating notes..."
           onStepClick={resolvedOnStepClick}
         />
-        <div className="mx-auto flex max-w-[1400px] flex-col items-center justify-center gap-4 px-4 py-24 text-center md:px-6 lg:px-8">
-          <Spinner size="lg" label="Generating interview cheat sheet" />
-          <p className="text-base font-semibold text-foreground">
-            Synthesizing What / How / Why interview notes...
-          </p>
-          <p className="max-w-md text-sm text-tertiary dark:text-foreground/70">
-            Your browser is sending only the selected high-signal files straight
-            to your chosen AI provider.
-          </p>
-        </div>
+        <LoadingOverlay
+          isOpen={true}
+          title={NOTES_CONSTANTS.LOADING_OVERLAY.TITLE}
+          subtitle={NOTES_CONSTANTS.LOADING_OVERLAY.SUBTITLE}
+          steps={NOTES_CONSTANTS.LOADING_OVERLAY.STEPS}
+          currentStepIndex={page.generationStepIndex}
+        />
       </div>
     );
   }

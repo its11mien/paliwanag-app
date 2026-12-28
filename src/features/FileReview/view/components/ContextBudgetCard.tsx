@@ -12,6 +12,7 @@ export interface ContextBudgetCardProps {
   truncatedNotice: string;
   continueLabel: string;
   changeRepoLabel: string;
+  isContinuing?: boolean;
   ContinueIcon: IconType;
   onContinue: () => void;
   onChangeRepo: () => void;
@@ -28,6 +29,7 @@ export function ContextBudgetCard({
   truncatedNotice,
   continueLabel,
   changeRepoLabel,
+  isContinuing = false,
   ContinueIcon,
   onContinue,
   onChangeRepo,
@@ -76,6 +78,7 @@ export function ContextBudgetCard({
         <Button
           variant="primary"
           fullWidth
+          isLoading={isContinuing}
           rightIcon={<ContinueIcon className="h-4 w-4" />}
           onClick={onContinue}
           className="min-h-[44px] rounded-xl font-semibold"

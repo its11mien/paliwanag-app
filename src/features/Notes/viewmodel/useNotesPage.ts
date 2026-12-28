@@ -35,6 +35,7 @@ export interface UseNotesPageResult {
   notes: GeneratedNotes | null;
   isDemoMode: boolean;
   isLoading: boolean;
+  generationStepIndex: number;
   error: string | null;
   handleStepClick: (step: WorkflowStep) => void;
   handleBackToKey: () => void;
@@ -60,6 +61,7 @@ export const useNotesPage = (): UseNotesPageResult => {
     notes: null,
     error: null,
   });
+  const [generationStepIndex, setGenerationStepIndex] = useState(0);
 
   useEffect(() => {
     if (!shouldRunLive || !repoParam || !requestKey) {
@@ -71,12 +73,18 @@ export const useNotesPage = (): UseNotesPageResult => {
     const apiKey = getStorageItem(PROVIDER_STORAGE_KEYS[provider]) ?? "";
 
     const run = async () => {
+      setGenerationStepIndex(0);
       const scannedRepo = await scanGitHubRepo({
         url: repoParam,
         token: githubToken,
         signal: controller.signal,
       });
 
+      if (controller.signal.aborted) {
+        return;
+      }
+
+      setGenerationStepIndex(1);
       const generated = await generateInterviewNotes({
         repo: scannedRepo,
         provider,
@@ -85,6 +93,7 @@ export const useNotesPage = (): UseNotesPageResult => {
       });
 
       if (!controller.signal.aborted) {
+        setGenerationStepIndex(2);
         setLiveState({
           requestKey,
           repo: scannedRepo,
@@ -161,6 +170,7 @@ export const useNotesPage = (): UseNotesPageResult => {
     notes,
     isDemoMode: mode === "demo",
     isLoading,
+    generationStepIndex,
     error,
     handleStepClick,
     handleBackToKey,

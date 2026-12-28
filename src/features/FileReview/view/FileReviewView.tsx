@@ -34,6 +34,7 @@ export function FileReviewView({
 }: FileReviewViewProps) {
   const page = useFileReviewPage();
   const [isTourOpen, setIsTourOpen] = useState(false);
+  const [isContinuing, setIsContinuing] = useState(false);
 
   const hasExplicitRepo = repoProp !== undefined;
   const resolvedRepo = repoProp ?? page.repo ?? DEMO_REPO;
@@ -41,6 +42,11 @@ export function FileReviewView({
   const resolvedOnContinue = onContinueProp ?? page.handleContinue;
   const resolvedOnChangeRepo = onChangeRepoProp ?? page.handleChangeRepo;
   const resolvedOnStepClick = onStepClickProp ?? page.handleStepClick;
+
+  const handleContinueClick = () => {
+    setIsContinuing(true);
+    resolvedOnContinue();
+  };
 
   const {
     totalFound,
@@ -195,8 +201,9 @@ export function FileReviewView({
             FILE_REVIEW_CONSTANTS.BUDGET_CARD.CONTINUE_BUTTON_LABEL
           }
           changeRepoLabel={FILE_REVIEW_CONSTANTS.BUDGET_CARD.CHANGE_REPO_LABEL}
+          isContinuing={isContinuing}
           ContinueIcon={FILE_REVIEW_CONSTANTS.ICONS.CONTINUE}
-          onContinue={resolvedOnContinue}
+          onContinue={handleContinueClick}
           onChangeRepo={resolvedOnChangeRepo}
         />
       </div>

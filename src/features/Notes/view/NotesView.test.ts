@@ -36,6 +36,7 @@ describe("NotesView", () => {
       notes: DEMO_NOTES,
       isDemoMode: false,
       isLoading: false,
+      generationStepIndex: 0,
       error: null,
       handleStepClick,
       handleBackToKey,
@@ -48,6 +49,7 @@ describe("NotesView", () => {
       notes: null,
       isDemoMode: false,
       isLoading: true,
+      generationStepIndex: 1,
       error: null,
       handleStepClick,
       handleBackToKey,
@@ -56,7 +58,10 @@ describe("NotesView", () => {
     render(createElement(NotesView));
 
     expect(
-      screen.getByText(/Synthesizing What \/ How \/ Why interview notes/i),
+      screen.getByText("Generating interview notes..."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Sending context to AI provider..."),
     ).toBeInTheDocument();
   });
 
@@ -66,6 +71,7 @@ describe("NotesView", () => {
       notes: null,
       isDemoMode: false,
       isLoading: false,
+      generationStepIndex: 0,
       error: "Invalid AI key",
       handleStepClick,
       handleBackToKey,

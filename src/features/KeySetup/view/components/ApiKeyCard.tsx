@@ -18,6 +18,7 @@ export interface ApiKeyCardProps {
   keyError: string | null;
   isSampleMode: boolean;
   canGenerate: boolean;
+  isGenerating?: boolean;
   generateButtonLabel: string;
   clearButtonLabel: string;
   ExternalLinkIcon: IconType;
@@ -42,6 +43,7 @@ export function ApiKeyCard({
   keyError,
   isSampleMode,
   canGenerate,
+  isGenerating = false,
   generateButtonLabel,
   clearButtonLabel,
   ExternalLinkIcon,
@@ -112,7 +114,8 @@ export function ApiKeyCard({
       <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
         <Button
           variant="primary"
-          disabled={!canGenerate}
+          isLoading={isGenerating}
+          disabled={!canGenerate || isGenerating}
           leftIcon={<GenerateIcon className="h-4 w-4" />}
           onClick={onGenerate}
           className="min-h-[44px] flex-1 rounded-xl px-5 font-semibold"

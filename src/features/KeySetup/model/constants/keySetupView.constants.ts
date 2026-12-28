@@ -129,6 +129,15 @@ export const KEY_SETUP_CONSTANTS = {
     WAITLIST_CONFIRMED_NOTE:
       "Hosted $9 interview pass waitlist is opening soon — check back shortly.",
   },
+  LOADING_OVERLAY: {
+    TITLE: "Generating interview notes...",
+    SUBTITLE: "Usually takes a few seconds",
+    STEPS: [
+      "Filtering high-signal files...",
+      "Sending context to AI provider...",
+      "Building Data Flow diagram...",
+    ] as readonly string[],
+  },
   ICONS: {
     TOUR: FiCompass,
     SHIELD: FiShield,

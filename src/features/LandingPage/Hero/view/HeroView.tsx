@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useId } from "react";
+import { useCallback, useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { HERO_CONSTANTS } from "@/features/LandingPage/Hero/model/constants/heroView.constants";
 import type { HeroSubmitPayload } from "@/features/LandingPage/Hero/model/types/heroView.types";
@@ -21,9 +21,13 @@ export interface HeroViewProps {
 export function HeroView({ onScan, onTryDemo }: HeroViewProps) {
   const headlineId = useId();
   const router = useRouter();
+  const [pendingAction, setPendingAction] = useState<"scan" | "demo" | null>(
+    null,
+  );
 
   const handleScanSuccess = useCallback(
     (payload: HeroSubmitPayload) => {
+      setPendingAction("scan");
       onScan?.(payload);
       router.push(
         `${ROUTE_PATHS.FILES}?repo=${encodeURIComponent(payload.repo.normalizedUrl)}`,
@@ -33,6 +37,7 @@ export function HeroView({ onScan, onTryDemo }: HeroViewProps) {
   );
 
   const handleDemoAction = useCallback(() => {
+    setPendingAction("demo");
     onTryDemo?.();
     router.push(ROUTE_PATHS.FILES_DEMO);
   }, [onTryDemo, router]);
@@ -77,6 +82,8 @@ export function HeroView({ onScan, onTryDemo }: HeroViewProps) {
 
           <Button
             variant="outline"
+            isLoading={pendingAction === "demo"}
+            disabled={pendingAction !== null}
             leftIcon={<DemoIcon className="h-4 w-4 text-primary" />}
             onClick={handleTryDemo}
             className="min-h-[44px] rounded-xl px-4"
@@ -129,6 +136,8 @@ export function HeroView({ onScan, onTryDemo }: HeroViewProps) {
                 <Button
                   type="submit"
                   variant="primary"
+                  isLoading={pendingAction === "scan"}
+                  disabled={pendingAction !== null}
                   rightIcon={<ArrowRightIcon className="h-4 w-4" />}
                   className="min-h-[44px] h-12 shrink-0 rounded-xl px-6 text-sm font-semibold"
                 >

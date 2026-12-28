@@ -8,6 +8,7 @@ import { useKeySetupPage } from "@/features/KeySetup/viewmodel/useKeySetupPage";
 import { DEMO_REPO } from "@/lib/demo/repo.demo";
 import { Button } from "@/shared/components/Button/Button";
 import { DemoTour } from "@/shared/components/DemoTour/DemoTour";
+import { LoadingOverlay } from "@/shared/components/LoadingOverlay/LoadingOverlay";
 import { WorkflowStepper } from "@/shared/components/WorkflowStepper/WorkflowStepper";
 import { ApiKeyCard } from "./components/ApiKeyCard";
 import { NoKeyFallbackCard } from "./components/NoKeyFallbackCard";
@@ -22,6 +23,7 @@ export function KeySetupView({
 }: KeySetupViewProps) {
   const page = useKeySetupPage();
   const [isTourOpen, setIsTourOpen] = useState(false);
+  const [isGenerating, setIsGenerating] = useState(false);
 
   const repo = repoProp ?? page.repo ?? DEMO_REPO;
   const isDemoMode = isDemoModeProp ?? page.isDemoMode;
@@ -48,6 +50,13 @@ export function KeySetupView({
 
   const TourIcon = KEY_SETUP_CONSTANTS.ICONS.TOUR;
   const ShieldIcon = KEY_SETUP_CONSTANTS.ICONS.SHIELD;
+
+  const handleGenerateClick = () => {
+    const payload = handleGenerate();
+    if (payload) {
+      setIsGenerating(true);
+    }
+  };
 
   return (
     <div className="min-h-[calc(100vh-4rem)] w-full bg-[#F7F9F8] dark:bg-background">
@@ -109,6 +118,7 @@ export function KeySetupView({
             keyError={keyError}
             isSampleMode={isSampleMode}
             canGenerate={canGenerate}
+            isGenerating={isGenerating}
             generateButtonLabel={
               KEY_SETUP_CONSTANTS.KEY_CARD.GENERATE_BUTTON_LABEL
             }
@@ -119,7 +129,7 @@ export function KeySetupView({
             GenerateIcon={KEY_SETUP_CONSTANTS.ICONS.GENERATE}
             onApiKeyChange={handleApiKeyChange}
             onToggleShowKey={toggleShowKey}
-            onGenerate={handleGenerate}
+            onGenerate={handleGenerateClick}
             onClearStoredKey={clearStoredKey}
           />
         </div>
@@ -165,6 +175,14 @@ export function KeySetupView({
           onOpenChange={setIsTourOpen}
         />
       )}
+
+      <LoadingOverlay
+        isOpen={isGenerating && !isSampleMode}
+        title={KEY_SETUP_CONSTANTS.LOADING_OVERLAY.TITLE}
+        subtitle={KEY_SETUP_CONSTANTS.LOADING_OVERLAY.SUBTITLE}
+        steps={KEY_SETUP_CONSTANTS.LOADING_OVERLAY.STEPS}
+        currentStepIndex={0}
+      />
     </div>
   );
 }
