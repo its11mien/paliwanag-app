@@ -43,8 +43,8 @@ const ANTHROPIC_ENDPOINT = "https://api.anthropic.com/v1/messages";
 const ANTHROPIC_MODEL = "claude-3-5-sonnet-latest";
 
 const GEMINI_ENDPOINT =
-  "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent";
-const GEMINI_MODEL = "gemini-2.5-flash";
+  "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent";
+const GEMINI_MODEL = "gemini-3.5-flash-lite";
 
 export const getProviderModelName = (provider: AiProvider): string => {
   if (provider === "openai") {
@@ -564,14 +564,53 @@ export const trySalvagePartialNotes = (
 const isAbortError = (error: unknown): boolean =>
   error instanceof Error && error.name === "AbortError";
 
+const extractProviderErrorDetail = async (
+  response: Response,
+  apiKey: string,
+): Promise<string | null> => {
+  try {
+    const raw = (await response.text()).trim();
+    if (!raw) {
+      return null;
+    }
+
+    let extracted = raw;
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      if (isRecord(parsed)) {
+        if (isRecord(parsed.error) && typeof parsed.error.message === "string") {
+          extracted = parsed.error.message;
+        } else if (typeof parsed.message === "string") {
+          extracted = parsed.message;
+        }
+      }
+    } catch {
+      // Non-JSON error body; keep raw text
+    }
+
+    const sanitized = apiKey
+      ? extracted.split(apiKey).join("[redacted]")
+      : extracted;
+    const singleLine = sanitized.replace(/\s+/g, " ").trim();
+    return singleLine.length > 240
+      ? `${singleLine.slice(0, 237)}...`
+      : singleLine;
+  } catch {
+    return null;
+  }
+};
+
 const mapProviderHttpError = (
   provider: AiProvider,
   status: number,
+  detail?: string | null,
 ): PaliwanagLibError => {
+  const detailSuffix = detail ? ` (${detail})` : "";
+
   if (status === 401 || status === 403) {
     return createLibError({
       code: "INVALID_API_KEY",
-      message: `Your ${provider} API key was rejected or expired. Double-check the key on /key and try again.`,
+      message: `Your ${provider} API key was rejected or expired.${detailSuffix} Double-check the key on /key and try again.`,
       retryable: false,
     });
   }
@@ -581,15 +620,15 @@ const mapProviderHttpError = (
       code: "RATE_LIMITED",
       message:
         status === 402
-          ? `Your ${provider} account has no remaining quota or billing credit. Check your provider billing dashboard.`
-          : `Rate limit or quota reached on ${provider}. Wait a moment or switch providers and retry.`,
+          ? `Your ${provider} account has no remaining quota or billing credit.${detailSuffix} Check your provider billing dashboard.`
+          : `Rate limit or quota reached on ${provider}.${detailSuffix} Wait a moment or switch providers and retry.`,
       retryable: true,
     });
   }
 
   return createLibError({
     code: "AI_PROVIDER_ERROR",
-    message: `${provider} API returned HTTP ${status}. Retry in a moment or copy the prompt pack instead.`,
+    message: `${provider} API returned HTTP ${status}${detail ? `: ${detail}` : "."} Retry in a moment or copy the prompt pack instead.`,
     retryable: status >= 500,
   });
 };
@@ -687,7 +726,8 @@ const requestProviderText = async (
   }
 
   if (!response.ok) {
-    throw mapProviderHttpError(provider, response.status);
+    const detail = await extractProviderErrorDetail(response, apiKey);
+    throw mapProviderHttpError(provider, response.status, detail);
   }
 
   const data: unknown = await response.json();

@@ -29,7 +29,7 @@ export const FAQ_ITEMS: readonly FaqItem[] = [
     id: "providers",
     question: "Which AI providers are supported?",
     answer:
-      "OpenAI (GPT-4o mini), Anthropic (Claude 3.5 Sonnet), and Google Gemini (Gemini 2.5 Flash). You can also copy the filtered prompt pack for free and paste it into any chat app without an API key.",
+      "OpenAI (GPT-4o mini), Anthropic (Claude 3.5 Sonnet), and Google Gemini (Gemini 3.5 Flash-Lite). You can also copy the filtered prompt pack for free and paste it into any chat app without an API key.",
   },
   {
     id: "limits",

@@ -31,7 +31,7 @@ const PROVIDERS: readonly AIProviderOption[] = [
   {
     id: "gemini",
     name: "Gemini",
-    models: "Gemini 2.5 Flash",
+    models: "Gemini 3.5 Flash-Lite",
     docsUrl: "https://aistudio.google.com/apikey",
     livePlaceholder: "Enter your Gemini API key",
   },

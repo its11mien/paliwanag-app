@@ -121,6 +121,30 @@ describe("client.ai", () => {
     ).rejects.toMatchObject({ code: "RATE_LIMITED", retryable: true });
   });
 
+  it("surfaces provider HTTP 404 error.message safely while redacting the API key", async () => {
+    const secretKey = "AQ.secret-test-key-123";
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          error: {
+            message: `models/gemini-3.5-flash-lite is not found for key ${secretKey}`,
+          },
+        }),
+        { status: 404 },
+      ),
+    );
+
+    await expect(
+      generateInterviewNotes({
+        repo: DEMO_REPO,
+        provider: "gemini",
+        apiKey: secretKey,
+      }),
+    ).rejects.toThrow(
+      /gemini API returned HTTP 404: models\/gemini-3\.5-flash-lite is not found for key \[redacted\]/,
+    );
+  });
+
   it("retries once on malformed JSON and salvages partial sections if retry is still incomplete", async () => {
     const partialPayload = JSON.stringify({
       tldr: { oneLiner: "Short summary", pitch30s: "30s pitch" },
