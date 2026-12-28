@@ -126,7 +126,7 @@ Paliwanag builds as a static export and deploys automatically through GitHub Act
 
 ## License
 
-Copyright (c) 2026 Lorenzo Laforteza. All rights reserved.
+MIT licensed. See the `LICENSE` file for details.
 
 ## Author
 
