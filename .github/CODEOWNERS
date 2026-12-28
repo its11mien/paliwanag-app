@@ -1,3 +1,12 @@
-# Pipeline and CI/CD workflow changes require repository owner review.
-/.github/workflows/ @its11mien
-/.github/dependabot.yml @its11mien
+# Require maintainer review on workflows, dependencies, security, and core clients
+/.github/ @its11mien
+/.gitleaksignore @its11mien
+/package.json @its11mien
+/package-lock.json @its11mien
+/next.config.ts @its11mien
+/vitest.config.ts @its11mien
+/tsconfig.json @its11mien
+/src/lib/ai/ @its11mien
+/src/lib/github/ @its11mien
+/LICENSE @its11mien
+/CONTRIBUTING.md @its11mien
