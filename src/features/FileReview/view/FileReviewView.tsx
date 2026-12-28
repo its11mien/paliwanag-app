@@ -119,14 +119,14 @@ export function FileReviewView({
 
       {isSample && (
         <div className="mx-auto flex max-w-[1400px] justify-end px-4 pt-4 md:px-6 lg:px-8">
-          <button
-            type="button"
+          <Button
+            variant="pill"
+            size="xs"
+            leftIcon={<TourIcon className="h-3.5 w-3.5" />}
             onClick={() => setIsTourOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/8 px-3 py-1 text-xs font-medium text-primary transition-colors hover:border-primary/50 hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer dark:border-[#5EE6B0]/30 dark:bg-[#5EE6B0]/10 dark:text-[#5EE6B0] dark:hover:border-[#5EE6B0]/55 dark:hover:bg-[#5EE6B0]/20"
           >
-            <TourIcon aria-hidden="true" className="h-3.5 w-3.5" />
-            <span>Start Tour</span>
-          </button>
+            Start Tour
+          </Button>
         </div>
       )}
 

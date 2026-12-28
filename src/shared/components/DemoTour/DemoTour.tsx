@@ -10,6 +10,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { FiX } from "react-icons/fi";
+import { Button } from "@/shared/components/Button/Button";
 import { cn } from "@/shared/utils/cn.utils";
 import { DEMO_TOUR_STYLES } from "./demoTour.styles";
 import { DEMO_TOUR_STEPS, getTourStepsForRoute } from "./tourSteps";
@@ -345,14 +346,15 @@ export function DemoTour({
           <span className={DEMO_TOUR_STYLES.STEP_PILL}>
             Step {safeStepIndex + 1} of {activeSteps.length}
           </span>
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="icon"
             onClick={handleClose}
             aria-label="Close tour"
-            className={DEMO_TOUR_STYLES.CLOSE_BTN}
+            className="h-7 w-7 border border-white/10 bg-white/5 text-[#F4F7F5]/70 hover:border-[#5EE6B0]/40 hover:bg-white/10 hover:text-white focus-visible:ring-[#5EE6B0]"
           >
             <FiX aria-hidden="true" className="h-4 w-4" />
-          </button>
+          </Button>
         </div>
 
         <h3 id="demo-tour-title" className={DEMO_TOUR_STYLES.TITLE}>
@@ -363,30 +365,33 @@ export function DemoTour({
         </p>
 
         <div className={DEMO_TOUR_STYLES.FOOTER}>
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="sm"
             onClick={handleClose}
-            className={DEMO_TOUR_STYLES.SKIP_BTN}
+            className="px-2.5 text-[#D9F3E7]/70 hover:bg-white/5 hover:text-white focus-visible:ring-[#5EE6B0]"
           >
             Skip
-          </button>
+          </Button>
 
           <div className={DEMO_TOUR_STYLES.NAV_GROUP}>
-            <button
-              type="button"
+            <Button
+              variant="outline"
+              size="sm"
               onClick={handleBack}
               disabled={isFirstStep}
-              className={DEMO_TOUR_STYLES.BACK_BTN}
+              className="border-white/15 bg-white/5 text-[#F4F7F5] hover:border-[#5EE6B0]/40 hover:bg-white/10 hover:text-white focus-visible:ring-[#5EE6B0]"
             >
               Back
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
+              variant="accent"
+              size="sm"
               onClick={handleNext}
-              className={DEMO_TOUR_STYLES.NEXT_BTN}
+              className="px-3.5 font-semibold focus-visible:ring-white"
             >
               {isLastStep ? "Done" : "Next"}
-            </button>
+            </Button>
           </div>
         </div>
       </div>

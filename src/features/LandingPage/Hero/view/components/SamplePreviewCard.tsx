@@ -3,6 +3,7 @@
 import { useId } from "react";
 import type { IconType } from "react-icons";
 import { Badge } from "@/shared/components/Badge/Badge";
+import { Button } from "@/shared/components/Button/Button";
 
 export interface SamplePreviewCardProps {
   repoName: string;
@@ -88,20 +89,23 @@ export function SamplePreviewCard({
           <h3 className="text-sm font-semibold text-foreground sm:text-base">
             {qaQuestion}
           </h3>
-          <button
-            type="button"
+          <Button
+            variant="outline"
+            size="sm"
             aria-expanded={isAnswerRevealed}
             aria-controls={answerId}
             onClick={onToggleAnswer}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-primary/30 bg-primary/10 px-3.5 py-2 text-xs font-semibold text-primary transition-colors hover:bg-primary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer"
+            rightIcon={
+              isAnswerRevealed ? (
+                <ChevronUpIcon className="h-4 w-4" />
+              ) : (
+                <ChevronDownIcon className="h-4 w-4" />
+              )
+            }
+            className="min-h-[44px] border-primary/30 bg-primary/10 px-3.5 py-2 font-semibold text-primary hover:bg-primary/20"
           >
-            <span>{isAnswerRevealed ? qaHideLabel : qaRevealLabel}</span>
-            {isAnswerRevealed ? (
-              <ChevronUpIcon aria-hidden="true" className="h-4 w-4" />
-            ) : (
-              <ChevronDownIcon aria-hidden="true" className="h-4 w-4" />
-            )}
-          </button>
+            {isAnswerRevealed ? qaHideLabel : qaRevealLabel}
+          </Button>
         </div>
 
         {isAnswerRevealed && (

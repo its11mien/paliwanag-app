@@ -8,8 +8,8 @@ import { useHeroRepoForm } from "@/features/LandingPage/Hero/viewmodel/useHeroRe
 import { useSamplePreview } from "@/features/LandingPage/Hero/viewmodel/useSamplePreview";
 import { Badge } from "@/shared/components/Badge/Badge";
 import { Button } from "@/shared/components/Button/Button";
+import { Input } from "@/shared/components/Input/Input";
 import { ROUTE_PATHS } from "@/shared/constants/routes.constants";
-import { cn } from "@/shared/utils/cn.utils";
 import { SamplePreviewCard } from "./components/SamplePreviewCard";
 import { TokenAccordion } from "./components/TokenAccordion";
 
@@ -20,7 +20,6 @@ export interface HeroViewProps {
 
 export function HeroView({ onScan, onTryDemo }: HeroViewProps) {
   const headlineId = useId();
-  const errorId = useId();
   const router = useRouter();
 
   const handleScanSuccess = useCallback(
@@ -105,31 +104,27 @@ export function HeroView({ onScan, onTryDemo }: HeroViewProps) {
               noValidate
               className="flex flex-col gap-3"
             >
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-stretch">
-                <div
-                  className={cn(
-                    "flex min-h-[44px] h-12 flex-1 items-center gap-3 rounded-xl border border-tertiary/30 bg-background px-3.5 text-foreground transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/35 dark:border-tertiary/40 dark:bg-secondary/50",
-                    urlError &&
-                      "border-danger focus-within:border-danger focus-within:ring-danger/35",
-                  )}
-                >
-                  <GithubIcon
-                    aria-hidden="true"
-                    className="h-5 w-5 shrink-0 text-tertiary dark:text-foreground/60"
-                  />
-                  <input
-                    type="url"
-                    value={repoUrl}
-                    onChange={(event) => handleUrlChange(event.target.value)}
-                    placeholder={HERO_CONSTANTS.FORM.REPO_INPUT_PLACEHOLDER}
-                    aria-label={HERO_CONSTANTS.FORM.REPO_INPUT_LABEL}
-                    aria-invalid={urlError ? true : undefined}
-                    aria-describedby={urlError ? errorId : undefined}
-                    autoComplete="off"
-                    spellCheck={false}
-                    className="h-full min-h-[44px] w-full min-w-0 bg-transparent font-mono text-sm text-foreground placeholder:text-tertiary focus:outline-none dark:placeholder:text-foreground/50"
-                  />
-                </div>
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+                <Input
+                  type="url"
+                  size="lg"
+                  isMonospace
+                  value={repoUrl}
+                  onChange={(event) => handleUrlChange(event.target.value)}
+                  placeholder={HERO_CONSTANTS.FORM.REPO_INPUT_PLACEHOLDER}
+                  aria-label={HERO_CONSTANTS.FORM.REPO_INPUT_LABEL}
+                  error={urlError ?? undefined}
+                  autoComplete="off"
+                  spellCheck={false}
+                  leftAddon={
+                    <GithubIcon
+                      aria-hidden="true"
+                      className="h-5 w-5 text-tertiary dark:text-foreground/60"
+                    />
+                  }
+                  containerClassName="flex-1"
+                  className="text-sm placeholder:text-tertiary dark:placeholder:text-foreground/50"
+                />
 
                 <Button
                   type="submit"
@@ -140,16 +135,6 @@ export function HeroView({ onScan, onTryDemo }: HeroViewProps) {
                   {HERO_CONSTANTS.FORM.SCAN_BUTTON_LABEL}
                 </Button>
               </div>
-
-              {urlError && (
-                <p
-                  id={errorId}
-                  role="alert"
-                  className="rounded-xl border border-danger/25 bg-danger-soft px-3.5 py-2.5 text-sm font-medium text-danger"
-                >
-                  {urlError}
-                </p>
-              )}
             </form>
 
             <TokenAccordion

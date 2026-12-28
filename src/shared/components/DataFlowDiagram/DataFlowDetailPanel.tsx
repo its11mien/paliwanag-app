@@ -3,6 +3,7 @@
 import { FiCode, FiFileText, FiX } from "react-icons/fi";
 import type { DataFlowNodeItem } from "@/lib/types/notes.types";
 import { Badge } from "@/shared/components/Badge/Badge";
+import { Button } from "@/shared/components/Button/Button";
 import { DATA_FLOW_DIAGRAM_STYLES } from "./dataFlowDiagram.styles";
 import { DataFlowNodeIcon } from "./DataFlowNodeCard";
 
@@ -48,14 +49,15 @@ export function DataFlowDetailPanel({
           </div>
         </div>
 
-        <button
-          type="button"
+        <Button
+          variant="outline"
+          size="icon"
           onClick={onClose}
           aria-label={closeLabel}
-          className={DATA_FLOW_DIAGRAM_STYLES.DETAIL_CLOSE_BTN}
+          className="h-7 w-7 border-black/10 bg-white text-tertiary hover:border-primary/40 hover:text-foreground dark:border-white/10 dark:bg-[#0F2820] dark:text-foreground/70 dark:hover:border-[#5EE6B0]/40 dark:hover:text-foreground"
         >
           <FiX aria-hidden="true" className="h-4 w-4" />
-        </button>
+        </Button>
       </div>
 
       {(node.fileRef || node.tag) && (

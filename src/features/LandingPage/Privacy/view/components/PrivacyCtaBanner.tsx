@@ -1,4 +1,5 @@
 import type { IconType } from "react-icons";
+import { Button } from "@/shared/components/Button/Button";
 
 export interface PrivacyCtaBannerProps {
   heading: string;
@@ -26,14 +27,14 @@ export function PrivacyCtaBanner({
         </p>
       </div>
 
-      <button
-        type="button"
+      <Button
+        variant="accent"
+        rightIcon={<ArrowIcon className="h-4 w-4" />}
         onClick={onScanRepoClick}
-        className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl bg-[#5EE6B0] px-6 py-2.5 text-sm font-semibold text-[#0B1F18] transition-colors hover:bg-[#4AD9A0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5EE6B0] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0B1F18] cursor-pointer"
+        className="min-h-[44px] shrink-0 rounded-xl px-6 py-2.5 font-semibold focus-visible:ring-[#5EE6B0] focus-visible:ring-offset-[#0B1F18]"
       >
-        <span>{buttonLabel}</span>
-        <ArrowIcon aria-hidden="true" className="h-4 w-4" />
-      </button>
+        {buttonLabel}
+      </Button>
     </div>
   );
 }

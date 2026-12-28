@@ -1,12 +1,11 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { Spinner } from "@/shared/components/Spinner/Spinner";
-import type { ComponentSize } from "@/shared/types/ui.types";
 import { cn } from "@/shared/utils/cn.utils";
 import { BUTTON_STYLES } from "./button.styles";
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: keyof typeof BUTTON_STYLES.VARIANTS;
-  size?: ComponentSize;
+  size?: keyof typeof BUTTON_STYLES.SIZES;
   isLoading?: boolean;
   loadingLabel?: string;
   leftIcon?: ReactNode;
@@ -53,7 +52,7 @@ export function Button({
           </span>
         )
       )}
-      <span>{children}</span>
+      {children !== undefined && children !== null && <span>{children}</span>}
       {!isLoading && rightIcon && (
         <span aria-hidden="true" className={BUTTON_STYLES.ICON_SLOT}>
           {rightIcon}

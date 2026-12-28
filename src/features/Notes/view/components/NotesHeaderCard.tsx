@@ -96,14 +96,14 @@ export function NotesHeaderCard({
                 {basedOnLabel}
               </span>
               {isSample && onStartTour && startTourLabel && (
-                <button
-                  type="button"
+                <Button
+                  variant="pill"
+                  size="xs"
+                  leftIcon={<CompassIcon className="h-3.5 w-3.5" />}
                   onClick={onStartTour}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/8 px-2.5 py-1 text-xs font-medium text-primary transition-colors hover:border-primary/50 hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer dark:border-[#5EE6B0]/30 dark:bg-[#5EE6B0]/10 dark:text-[#5EE6B0] dark:hover:border-[#5EE6B0]/55 dark:hover:bg-[#5EE6B0]/20"
                 >
-                  <CompassIcon aria-hidden="true" className="h-3.5 w-3.5" />
-                  <span>{startTourLabel}</span>
-                </button>
+                  {startTourLabel}
+                </Button>
               )}
             </div>
 

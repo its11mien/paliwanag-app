@@ -83,13 +83,14 @@ export function ContextBudgetCard({
           {continueLabel}
         </Button>
 
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          fullWidth
           onClick={onChangeRepo}
-          className="inline-flex min-h-[44px] w-full items-center justify-center rounded-xl text-sm font-medium text-tertiary transition-colors hover:bg-primary/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer dark:text-foreground/70 dark:hover:bg-white/5 dark:hover:text-foreground"
+          className="min-h-[44px] rounded-xl text-tertiary hover:bg-primary/5 hover:text-foreground dark:text-foreground/70 dark:hover:bg-white/5 dark:hover:text-foreground"
         >
           {changeRepoLabel}
-        </button>
+        </Button>
       </div>
     </aside>
   );

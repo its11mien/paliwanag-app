@@ -16,6 +16,7 @@ import type {
   DataFlowNodeItem,
   NoteItem,
 } from "@/lib/types/notes.types";
+import { Button } from "@/shared/components/Button/Button";
 import { DataFlowDetailPanel } from "./DataFlowDetailPanel";
 import { DATA_FLOW_DIAGRAM_STYLES } from "./dataFlowDiagram.styles";
 import {
@@ -134,15 +135,16 @@ function InteractiveDiagramCanvas({
             {labels.hintText}
           </span>
 
-          <button
-            type="button"
+          <Button
+            variant="outline"
+            size="xs"
+            leftIcon={<FiMaximize2 className="h-3 w-3" />}
             onClick={handleResetView}
             aria-label={labels.resetViewLabel}
-            className={DATA_FLOW_DIAGRAM_STYLES.RESET_BUTTON}
+            className="pointer-events-auto border-black/10 bg-white/90 shadow-xs backdrop-blur-sm dark:border-white/10 dark:bg-[#0F2820]/90 dark:text-foreground/90 dark:hover:border-[#5EE6B0]/50 dark:hover:text-[#5EE6B0]"
           >
-            <FiMaximize2 aria-hidden="true" className="h-3 w-3" />
-            <span>{labels.resetViewLabel}</span>
-          </button>
+            {labels.resetViewLabel}
+          </Button>
         </div>
 
         <ReactFlow

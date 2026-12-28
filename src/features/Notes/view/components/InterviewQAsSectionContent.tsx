@@ -5,6 +5,7 @@ import type { IconType } from "react-icons";
 import { getEvidenceBadgeMeta } from "@/features/Notes/model/utils/notesView.utils";
 import type { InterviewQA } from "@/lib/types/notes.types";
 import { Badge } from "@/shared/components/Badge/Badge";
+import { Button } from "@/shared/components/Button/Button";
 import { cn } from "@/shared/utils/cn.utils";
 
 export interface InterviewQAsSectionContentProps {
@@ -148,22 +149,21 @@ export function InterviewQAsSectionContent({
                       )}
                     </div>
 
-                    <button
-                      type="button"
+                    <Button
+                      variant="outline"
+                      size="sm"
                       aria-pressed={isMastered}
+                      leftIcon={<CheckIcon className="h-3.5 w-3.5" />}
                       onClick={() => onToggleMasteredQA(index)}
                       className={cn(
-                        "inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer",
+                        "min-h-[44px] rounded-xl px-3.5 py-2 font-semibold",
                         isMastered
-                          ? "border-success bg-success-soft text-success dark:border-[#5EE6B0] dark:bg-[#5EE6B0]/15 dark:text-[#5EE6B0]"
-                          : "border-black/15 bg-background text-foreground hover:border-primary hover:text-primary dark:border-white/15 dark:bg-secondary/70",
+                          ? "border-success bg-success-soft text-success hover:border-success hover:text-success dark:border-[#5EE6B0] dark:bg-[#5EE6B0]/15 dark:text-[#5EE6B0]"
+                          : "border-black/15 bg-background text-foreground dark:border-white/15 dark:bg-secondary/70",
                       )}
                     >
-                      <CheckIcon aria-hidden="true" className="h-3.5 w-3.5" />
-                      <span>
-                        {isMastered ? masteredLabel : markMasteredLabel}
-                      </span>
-                    </button>
+                      {isMastered ? masteredLabel : markMasteredLabel}
+                    </Button>
                   </div>
                 </div>
               )}

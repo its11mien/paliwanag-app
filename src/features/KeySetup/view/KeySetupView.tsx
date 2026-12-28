@@ -6,6 +6,7 @@ import type { KeySetupViewProps } from "@/features/KeySetup/model/types/keySetup
 import { useKeySetup } from "@/features/KeySetup/viewmodel/useKeySetup";
 import { useKeySetupPage } from "@/features/KeySetup/viewmodel/useKeySetupPage";
 import { DEMO_REPO } from "@/lib/demo/repo.demo";
+import { Button } from "@/shared/components/Button/Button";
 import { DemoTour } from "@/shared/components/DemoTour/DemoTour";
 import { WorkflowStepper } from "@/shared/components/WorkflowStepper/WorkflowStepper";
 import { ApiKeyCard } from "./components/ApiKeyCard";
@@ -71,14 +72,14 @@ export function KeySetupView({
           </div>
 
           {(isSampleMode || isDemoMode) && (
-            <button
-              type="button"
+            <Button
+              variant="pill"
+              size="xs"
+              leftIcon={<TourIcon className="h-3.5 w-3.5" />}
               onClick={() => setIsTourOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/8 px-3 py-1 text-xs font-medium text-primary transition-colors hover:border-primary/50 hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer dark:border-[#5EE6B0]/30 dark:bg-[#5EE6B0]/10 dark:text-[#5EE6B0] dark:hover:border-[#5EE6B0]/55 dark:hover:bg-[#5EE6B0]/20"
             >
-              <TourIcon aria-hidden="true" className="h-3.5 w-3.5" />
-              <span>Start Tour</span>
-            </button>
+              Start Tour
+            </Button>
           )}
         </div>
 
