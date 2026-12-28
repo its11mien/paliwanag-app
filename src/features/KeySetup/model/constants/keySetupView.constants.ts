@@ -43,6 +43,58 @@ export const PROVIDER_STORAGE_KEYS: Record<AIProviderId, string> = {
   gemini: "paliwanag_ai_key_gemini",
 };
 
+export interface ProviderKeyValidationRule {
+  readonly prefix: string;
+  readonly minLength: number;
+  readonly prefixError: string;
+  readonly lengthError: string;
+}
+
+export const PROVIDER_KEY_VALIDATION: Record<
+  AIProviderId,
+  ProviderKeyValidationRule
+> = {
+  openai: {
+    prefix: "sk-",
+    minLength: 20,
+    prefixError: "OpenAI API keys usually start with sk-",
+    lengthError: "OpenAI API keys must be at least 20 characters",
+  },
+  anthropic: {
+    prefix: "sk-ant-",
+    minLength: 20,
+    prefixError: "Anthropic API keys usually start with sk-ant-",
+    lengthError: "Anthropic API keys must be at least 20 characters",
+  },
+  gemini: {
+    prefix: "AIza",
+    minLength: 20,
+    prefixError: "Gemini API keys usually start with AIza",
+    lengthError: "Gemini API keys must be at least 20 characters",
+  },
+};
+
+export const validateProviderApiKey = (
+  provider: AIProviderId,
+  rawKey: string,
+): string | null => {
+  const trimmed = rawKey.trim();
+  if (!trimmed) {
+    return null;
+  }
+
+  const rule = PROVIDER_KEY_VALIDATION[provider];
+  if (!trimmed.startsWith(rule.prefix)) {
+    return rule.prefixError;
+  }
+
+  if (trimmed.length < rule.minLength) {
+    return rule.lengthError;
+  }
+
+  return null;
+};
+
 export const KEY_SETUP_CONSTANTS = {
   DEFAULT_PROVIDER: "gemini" as AIProviderId,
   PROVIDERS,
@@ -56,7 +108,7 @@ export const KEY_SETUP_CONSTANTS = {
   KEY_CARD: {
     LABEL_SUFFIX: "API key",
     DOCS_LINK_LABEL: "How to get a key",
-    SAMPLE_PLACEHOLDER: "Optional in Sample mode — leave empty",
+    SAMPLE_PLACEHOLDER: "Disabled in Sample mode — no API key needed",
     SHOW_KEY_LABEL: "Show API key",
     HIDE_KEY_LABEL: "Hide API key",
     GENERATE_BUTTON_LABEL: "Generate notes",

@@ -4,6 +4,7 @@ import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
 import {
   KEY_SETUP_CONSTANTS,
   PROVIDER_STORAGE_KEYS,
+  validateProviderApiKey,
 } from "@/features/KeySetup/model/constants/keySetupView.constants";
 import type {
   AIProviderId,
@@ -59,6 +60,7 @@ const subscribeKeys = (onStoreChange: () => void): (() => void) => {
 
 export interface UseKeySetupOptions {
   readonly repo: ScannedRepo;
+  readonly isDemoMode?: boolean;
   readonly onGenerate?: (payload: KeySetupGeneratePayload) => void;
   readonly onJoinWaitlist?: () => void;
 }
@@ -70,6 +72,7 @@ export interface UseKeySetupResult {
   showKey: boolean;
   keyError: string | null;
   isSampleMode: boolean;
+  canGenerate: boolean;
   copiedPrompt: boolean;
   waitlistJoined: boolean;
   selectProvider: (provider: AIProviderId) => void;
@@ -83,6 +86,7 @@ export interface UseKeySetupResult {
 
 export const useKeySetup = ({
   repo,
+  isDemoMode = false,
   onGenerate,
   onJoinWaitlist,
 }: UseKeySetupOptions): UseKeySetupResult => {
@@ -101,7 +105,16 @@ export const useKeySetup = ({
   );
 
   const apiKey = memoryKeys[selectedProvider] ?? storedKey;
-  const isSampleMode = repo.source === "demo";
+  const isSampleMode = repo.source === "demo" || isDemoMode;
+
+  const validationError = useMemo(
+    () => (isSampleMode ? null : validateProviderApiKey(selectedProvider, apiKey)),
+    [isSampleMode, selectedProvider, apiKey],
+  );
+
+  const displayKeyError = isSampleMode ? null : (keyError ?? validationError);
+  const canGenerate =
+    isSampleMode || (apiKey.trim().length > 0 && validationError === null);
 
   const activeProviderOption = useMemo(
     () =>
@@ -166,16 +179,24 @@ export const useKeySetup = ({
   const handleGenerate = useCallback((): KeySetupGeneratePayload | null => {
     const trimmedKey = apiKey.trim();
 
-    if (!isSampleMode && !trimmedKey) {
-      setKeyError(
-        `${activeProviderOption.name} ${KEY_SETUP_CONSTANTS.KEY_CARD.MISSING_KEY_ERROR_SUFFIX}`,
-      );
-      return null;
+    if (!isSampleMode) {
+      if (!trimmedKey) {
+        setKeyError(
+          `${activeProviderOption.name} ${KEY_SETUP_CONSTANTS.KEY_CARD.MISSING_KEY_ERROR_SUFFIX}`,
+        );
+        return null;
+      }
+
+      const formatError = validateProviderApiKey(selectedProvider, trimmedKey);
+      if (formatError) {
+        setKeyError(formatError);
+        return null;
+      }
     }
 
     const payload: KeySetupGeneratePayload = {
       provider: selectedProvider,
-      apiKey: trimmedKey,
+      apiKey: isSampleMode ? "" : trimmedKey,
       isSampleMode,
     };
 
@@ -199,8 +220,9 @@ export const useKeySetup = ({
     activeProviderOption,
     apiKey,
     showKey,
-    keyError,
+    keyError: displayKeyError,
     isSampleMode,
+    canGenerate,
     copiedPrompt,
     waitlistJoined,
     selectProvider,

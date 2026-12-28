@@ -34,6 +34,7 @@ export function KeySetupView({
     showKey,
     keyError,
     isSampleMode,
+    canGenerate,
     copiedPrompt,
     waitlistJoined,
     selectProvider,
@@ -43,7 +44,7 @@ export function KeySetupView({
     handleGenerate,
     handleCopyPromptPack,
     handleJoinWaitlist,
-  } = useKeySetup({ repo, onGenerate, onJoinWaitlist });
+  } = useKeySetup({ repo, isDemoMode, onGenerate, onJoinWaitlist });
 
   const TourIcon = KEY_SETUP_CONSTANTS.ICONS.TOUR;
   const ShieldIcon = KEY_SETUP_CONSTANTS.ICONS.SHIELD;
@@ -106,6 +107,8 @@ export function KeySetupView({
             showKeyLabel={KEY_SETUP_CONSTANTS.KEY_CARD.SHOW_KEY_LABEL}
             hideKeyLabel={KEY_SETUP_CONSTANTS.KEY_CARD.HIDE_KEY_LABEL}
             keyError={keyError}
+            isSampleMode={isSampleMode}
+            canGenerate={canGenerate}
             generateButtonLabel={
               KEY_SETUP_CONSTANTS.KEY_CARD.GENERATE_BUTTON_LABEL
             }

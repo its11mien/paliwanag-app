@@ -16,6 +16,8 @@ export interface ApiKeyCardProps {
   showKeyLabel: string;
   hideKeyLabel: string;
   keyError: string | null;
+  isSampleMode: boolean;
+  canGenerate: boolean;
   generateButtonLabel: string;
   clearButtonLabel: string;
   ExternalLinkIcon: IconType;
@@ -38,6 +40,8 @@ export function ApiKeyCard({
   showKeyLabel,
   hideKeyLabel,
   keyError,
+  isSampleMode,
+  canGenerate,
   generateButtonLabel,
   clearButtonLabel,
   ExternalLinkIcon,
@@ -77,7 +81,8 @@ export function ApiKeyCard({
         type={showKey ? "text" : "password"}
         size="lg"
         isMonospace
-        value={apiKey}
+        disabled={isSampleMode}
+        value={isSampleMode ? "" : apiKey}
         onChange={(event) => onApiKeyChange(event.target.value)}
         placeholder={placeholder}
         error={keyError ?? undefined}
@@ -89,6 +94,7 @@ export function ApiKeyCard({
           <Button
             variant="ghost"
             size="icon"
+            disabled={isSampleMode}
             onClick={onToggleShowKey}
             aria-label={showKey ? hideKeyLabel : showKeyLabel}
             aria-pressed={showKey}
@@ -106,6 +112,7 @@ export function ApiKeyCard({
       <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
         <Button
           variant="primary"
+          disabled={!canGenerate}
           leftIcon={<GenerateIcon className="h-4 w-4" />}
           onClick={onGenerate}
           className="min-h-[44px] flex-1 rounded-xl px-5 font-semibold"
@@ -116,7 +123,7 @@ export function ApiKeyCard({
         <Button
           variant="outline"
           onClick={onClearStoredKey}
-          disabled={apiKey.length === 0}
+          disabled={isSampleMode || apiKey.length === 0}
           className="min-h-[44px] shrink-0 rounded-xl px-4"
         >
           {clearButtonLabel}
