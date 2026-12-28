@@ -31,19 +31,36 @@ export interface EvidencePanelProps {
   onClose: () => void;
 }
 
+const SAFE_REPO_NAME_PATTERN = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+
 const buildGitHubPermalink = (
   repoFullName: string,
   fileRef: string,
   refName: string,
   lineStart?: number,
   lineEnd?: number,
-): string => {
+): string | null => {
+  if (!SAFE_REPO_NAME_PATTERN.test(repoFullName)) {
+    return null;
+  }
+  const cleanPath = fileRef.replace(/^\/+/, "");
+  if (
+    !cleanPath ||
+    cleanPath.includes("..") ||
+    /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(cleanPath)
+  ) {
+    return null;
+  }
+  const encodedPath = cleanPath
+    .split("/")
+    .map((segment) => encodeURIComponent(segment))
+    .join("/");
   const lineHash = lineStart
     ? lineEnd && lineEnd > lineStart
       ? `#L${lineStart}-L${lineEnd}`
       : `#L${lineStart}`
     : "";
-  return `https://github.com/${repoFullName}/blob/${encodeURIComponent(refName)}/${fileRef}${lineHash}`;
+  return `https://github.com/${repoFullName}/blob/${encodeURIComponent(refName)}/${encodedPath}${lineHash}`;
 };
 
 export function EvidencePanel({

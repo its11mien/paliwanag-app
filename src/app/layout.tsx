@@ -4,6 +4,7 @@ import { Inter, JetBrains_Mono, Newsreader } from "next/font/google";
 import Script from "next/script";
 import { FooterView } from "@/features/Footer/view/FooterView";
 import { HeaderView } from "@/features/Header/view/HeaderView";
+import { ENV_CONSTANTS } from "@/shared/constants/env.constants";
 import { THEME_CONSTANTS } from "@/shared/constants/theme.constants";
 import { MainLayout } from "@/shared/layouts/MainLayout";
 import "./globals.css";
@@ -29,9 +30,7 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL(
-    process.env.NEXT_PUBLIC_SITE_URL ?? "https://paliwanag.dev",
-  ),
+  metadataBase: new URL(ENV_CONSTANTS.SITE_URL),
   title: "Paliwanag — Understand any repo well enough to explain it",
   description:
     "Static-first, BYOK open-source developer tool that scans high-signal GitHub repository files and generates structured What / How / Why interview notes.",

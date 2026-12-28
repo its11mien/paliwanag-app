@@ -14,7 +14,6 @@ import {
 } from "@/features/Notes/model/constants/notesView.constants";
 import type { NotesSectionId } from "@/features/Notes/model/types/notesView.types";
 import type { SelectedEvidenceItem } from "@/features/Notes/view/components/EvidencePanel";
-import { downloadNotesAsDocx } from "@/lib/export/docx.export";
 import { copyNotesForGoogleDocs } from "@/lib/export/googleDocs.export";
 import type { GeneratedNotes } from "@/lib/types/notes.types";
 import { getStorageItem, setStorageItem } from "@/shared/utils/storage.utils";
@@ -358,6 +357,7 @@ export const useNotes = (notes: GeneratedNotes): UseNotesResult => {
     setExportError(null);
     setIsDownloadingDocx(true);
     try {
+      const { downloadNotesAsDocx } = await import("@/lib/export/docx.export");
       await downloadNotesAsDocx(notes);
       return true;
     } catch (err) {

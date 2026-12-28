@@ -5,10 +5,10 @@ import { HeroView } from "@/features/LandingPage/Hero/view/HeroView";
 import { HowItWorksView } from "@/features/LandingPage/HowItWorks/view/HowItWorksView";
 import { PrivacyView } from "@/features/LandingPage/Privacy/view/PrivacyView";
 import { WhatYouGetView } from "@/features/LandingPage/WhatYouGet/view/WhatYouGetView";
+import { ENV_CONSTANTS } from "@/shared/constants/env.constants";
 
-const SITE_URL = (
-  process.env.NEXT_PUBLIC_SITE_URL ?? "https://paliwanag.dev"
-).replace(/\/+$/, "");
+const serializeJsonLd = (payload: unknown): string =>
+  JSON.stringify(payload).replace(/</g, "\\u003c");
 
 const SOFTWARE_APP_JSON_LD = {
   "@context": "https://schema.org",
@@ -16,7 +16,7 @@ const SOFTWARE_APP_JSON_LD = {
   name: "Paliwanag",
   applicationCategory: "DeveloperApplication",
   operatingSystem: "Web",
-  url: SITE_URL,
+  url: ENV_CONSTANTS.SITE_URL,
   description:
     "Static-first, BYOK open-source developer tool that scans high-signal GitHub repository files and generates verified What / How / Why interview notes.",
   offers: {
@@ -45,13 +45,13 @@ export default function Home() {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(SOFTWARE_APP_JSON_LD),
+          __html: serializeJsonLd(SOFTWARE_APP_JSON_LD),
         }}
       />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(FAQ_PAGE_JSON_LD),
+          __html: serializeJsonLd(FAQ_PAGE_JSON_LD),
         }}
       />
       <HeroView />

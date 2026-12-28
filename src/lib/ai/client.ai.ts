@@ -45,6 +45,23 @@ const ANTHROPIC_MODEL = "claude-3-5-sonnet-latest";
 const GEMINI_ENDPOINT =
   "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent";
 const GEMINI_MODEL = "gemini-3.5-flash-lite";
+const AI_FETCH_TIMEOUT_MS = 90_000;
+
+const combineTimeoutSignal = (
+  signal: AbortSignal | undefined,
+  timeoutMs: number,
+): AbortSignal | undefined => {
+  if (typeof AbortSignal === "undefined" || typeof AbortSignal.timeout !== "function") {
+    return signal;
+  }
+  const timeoutSignal = AbortSignal.timeout(timeoutMs);
+  if (!signal) {
+    return timeoutSignal;
+  }
+  return typeof AbortSignal.any === "function"
+    ? AbortSignal.any([signal, timeoutSignal])
+    : signal;
+};
 
 export const getProviderModelName = (provider: AiProvider): string => {
   if (provider === "openai") {
@@ -641,6 +658,7 @@ const requestProviderText = async (
   signal?: AbortSignal,
 ): Promise<string> => {
   let response: Response;
+  const requestSignal = combineTimeoutSignal(signal, AI_FETCH_TIMEOUT_MS);
 
   try {
     if (provider === "openai") {
@@ -659,7 +677,7 @@ const requestProviderText = async (
             { role: "user", content: userPrompt },
           ],
         }),
-        signal,
+        signal: requestSignal,
       });
     } else if (provider === "anthropic") {
       response = await fetch(ANTHROPIC_ENDPOINT, {
@@ -677,7 +695,7 @@ const requestProviderText = async (
           system: systemPrompt,
           messages: [{ role: "user", content: userPrompt }],
         }),
-        signal,
+        signal: requestSignal,
       });
     } else {
       response = await fetch(GEMINI_ENDPOINT, {
@@ -701,7 +719,7 @@ const requestProviderText = async (
             responseMimeType: "application/json",
           },
         }),
-        signal,
+        signal: requestSignal,
       });
     }
   } catch (error) {

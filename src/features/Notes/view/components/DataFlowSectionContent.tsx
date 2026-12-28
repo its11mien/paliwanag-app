@@ -1,9 +1,27 @@
+"use client";
+
+import dynamic from "next/dynamic";
 import { NOTES_CONSTANTS } from "@/features/Notes/model/constants/notesView.constants";
 import type { SelectedEvidenceItem } from "@/features/Notes/view/components/EvidencePanel";
 import type { DataFlowGraph, NoteItem } from "@/lib/types/notes.types";
-import { DataFlowDiagram } from "@/shared/components/DataFlowDiagram/DataFlowDiagram";
 import type { DataFlowDiagramLabels } from "@/shared/components/DataFlowDiagram/DataFlowDiagram";
 import { DataFlowFallbackFlow } from "@/shared/components/DataFlowDiagram/DataFlowFallbackFlow";
+
+const LazyDataFlowDiagram = dynamic(
+  () =>
+    import("@/shared/components/DataFlowDiagram/DataFlowDiagram").then(
+      (mod) => mod.DataFlowDiagram,
+    ),
+  {
+    ssr: false,
+    loading: () => (
+      <div
+        aria-label="Loading data flow diagram"
+        className="h-[380px] w-full animate-pulse rounded-lg border border-line bg-background lg:h-[480px]"
+      />
+    ),
+  },
+);
 
 export interface DataFlowSectionContentProps {
   items: readonly NoteItem[];
@@ -24,7 +42,7 @@ export function DataFlowSectionContent({
     <div className="space-y-6">
       {/* Desktop/tablet interactive React Flow diagram (no data-lenis-prevent so page scrolls normally) */}
       <div className="hidden md:block">
-        <DataFlowDiagram
+        <LazyDataFlowDiagram
           graph={dataFlow}
           nodes={dataFlow?.nodes}
           edges={dataFlow?.edges}

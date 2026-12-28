@@ -12,6 +12,23 @@ const ALLOWED_GITHUB_HOSTS = new Set(["github.com", "www.github.com"]);
 const OWNER_PATTERN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/;
 const REPO_PATTERN = /^[A-Za-z0-9_.-]+$/;
 const CONTENT_FETCH_CONCURRENCY = 6;
+const GITHUB_FETCH_TIMEOUT_MS = 20_000;
+
+const combineTimeoutSignal = (
+  signal: AbortSignal | undefined,
+  timeoutMs: number,
+): AbortSignal | undefined => {
+  if (typeof AbortSignal === "undefined" || typeof AbortSignal.timeout !== "function") {
+    return signal;
+  }
+  const timeoutSignal = AbortSignal.timeout(timeoutMs);
+  if (!signal) {
+    return timeoutSignal;
+  }
+  return typeof AbortSignal.any === "function"
+    ? AbortSignal.any([signal, timeoutSignal])
+    : signal;
+};
 
 export interface ParsedGitHubCoordinates {
   readonly owner: string;
@@ -237,7 +254,7 @@ const fetchGitHubJson = async <T>(
     response = await fetch(endpoint, {
       method: "GET",
       headers: buildHeaders(token),
-      signal,
+      signal: combineTimeoutSignal(signal, GITHUB_FETCH_TIMEOUT_MS),
     });
   } catch (error) {
     if (isAbortError(error)) {
