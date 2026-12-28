@@ -16,14 +16,14 @@ export const HERO_CONSTANTS = {
     GITHUB_PAT: STORAGE_KEYS.GITHUB_PAT,
   },
   TOP_ROW: {
-    PILL_LABEL: "For your next technical interview",
-    DEMO_BUTTON_LABEL: "Try the demo",
-    DEMO_REPO_URL: "https://github.com/sample-dev/task-queue",
+    DEMO_BUTTON_LABEL: "Try the sample",
+    DEMO_REPO_URL: "https://github.com/its11mien/paliwanag-app",
   },
   COPY: {
-    HEADLINE: "Explain your own repo with confidence",
+    HEADLINE: "Understand any repo well enough to explain it.",
     SUBHEADLINE:
       "Paste a GitHub URL and get What / How / Why talking points from your real code.",
+    TRUST_LINE: "No account · Your key stays in your browser · Open source",
   },
   FORM: {
     REPO_INPUT_LABEL: "GitHub repository URL",

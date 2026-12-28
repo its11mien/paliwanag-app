@@ -53,6 +53,7 @@ describe("client.github", () => {
         if (url.includes("/git/trees/main")) {
           return new Response(
             JSON.stringify({
+              sha: "abc1234567890",
               tree: [
                 { path: "node_modules/pkg/index.js", size: 5000, type: "blob" },
                 { path: "README.md", size: 120, type: "blob" },
@@ -94,6 +95,7 @@ describe("client.github", () => {
     });
     expect(scanned.source).toBe("live");
     expect(scanned.isPrivate).toBe(true);
+    expect(scanned.commitSha).toBe("abc1234567890");
     expect(scanned.highSignalFiles.map((f) => f.path)).toEqual([
       "README.md",
       "src/queue/worker.ts",
@@ -147,5 +149,52 @@ describe("client.github", () => {
       code: "ABORTED",
       retryable: true,
     });
+  });
+
+  it("maps 409 empty repository, 401 unauthorized, and rate-limit reset time cleanly", async () => {
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            name: "empty",
+            owner: { login: "owner" },
+            html_url: "https://github.com/owner/empty",
+            private: false,
+            default_branch: "main",
+          }),
+          { status: 200 },
+        ),
+      )
+      .mockResolvedValueOnce(new Response(null, { status: 409 }));
+
+    await expect(
+      scanGitHubRepo({ url: "https://github.com/owner/empty" }),
+    ).rejects.toMatchObject({
+      code: "EMPTY_REPO",
+      retryable: false,
+    });
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(null, { status: 401 }),
+    );
+    await expect(
+      scanGitHubRepo({ url: "https://github.com/owner/priv", token: "bad" }),
+    ).rejects.toMatchObject({
+      code: "PRIVATE_REPO_UNAUTHORIZED",
+      retryable: false,
+    });
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(null, {
+        status: 429,
+        headers: {
+          "x-ratelimit-remaining": "0",
+          "x-ratelimit-reset": "1767225600",
+        },
+      }),
+    );
+    await expect(
+      scanGitHubRepo({ url: "https://github.com/owner/rate" }),
+    ).rejects.toThrow(/Resets around/i);
   });
 });

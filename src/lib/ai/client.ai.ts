@@ -1,15 +1,23 @@
+import { validateNotesEvidence } from "@/lib/ai/evidence.validator";
 import { createLibError, PaliwanagLibError } from "@/lib/types/byok.types";
 import type { AiProvider, GenerationRequest } from "@/lib/types/byok.types";
 import type {
+  ArchitectureFolderEntry,
   ConfidenceTag,
   DataFlowEdgeItem,
   DataFlowGraph,
   DataFlowNodeItem,
   DataFlowNodeKind,
+  EvidenceRef,
   GeneratedNotes,
+  GlossaryEntry,
   InterviewQA,
   NoteItem,
   NoteSection,
+  NotesArchitecture,
+  NotesTldr,
+  QADifficulty,
+  ReadFirstEntry,
   StructuredNoteSectionKey,
 } from "@/lib/types/notes.types";
 import type { ScannedRepo } from "@/lib/types/repo.types";
@@ -36,17 +44,28 @@ const ANTHROPIC_MODEL = "claude-3-5-sonnet-latest";
 
 const GEMINI_ENDPOINT =
   "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent";
+const GEMINI_MODEL = "gemini-2.5-flash";
+
+export const getProviderModelName = (provider: AiProvider): string => {
+  if (provider === "openai") {
+    return OPENAI_MODEL;
+  }
+  if (provider === "anthropic") {
+    return ANTHROPIC_MODEL;
+  }
+  return GEMINI_MODEL;
+};
 
 export const buildSynthesisSystemPrompt = (): string =>
   [
     "You are Paliwanag, an expert technical interview coach.",
     "Analyze ONLY the repository files supplied in the user prompt and produce concise, accurate What / How / Why interview talking points.",
     "Strict rules:",
-    '1. Every claim and Q&A MUST carry a "tag" of either "found_in_code" (directly supported by a supplied file; include exact "fileRef") or "inferred" (reasonable engineering deduction not explicitly proven in the files).',
-    "2. Never fabricate files, metrics, or behavior that contradict the code.",
-    "3. Return ONLY valid JSON (no markdown commentary) with this exact shape:",
-    '{ "sections": [ { "key": "overview" | "stack" | "data_flow" | "trade_offs", "title": string, "summary": string, "items": [ { "title": string, "detail": string, "fileRef"?: string, "tag": "found_in_code" | "inferred" } ], "dataFlow"?: { "nodes": [ { "id": string, "title": string, "subtitle"?: string, "kind"?: "client" | "api" | "database" | "worker" | "queue" | "retry" | "service", "summary": string, "explanation": string, "codeSnippet"?: string, "codeLanguage"?: string, "interviewTakeaway": string, "fileRef"?: string, "tag"?: "found_in_code" | "inferred" } ], "edges": [ { "id": string, "source": string, "target": string, "label"?: string } ] } } ], "qas": [ { "id": string, "question": string, "answer": string, "fileRef"?: string, "tag": "found_in_code" | "inferred" } ] }',
-    '4. Include all 4 sections ("overview", "stack", "data_flow", "trade_offs") and exactly 10 high-signal interview Q&As in "qas". For "data_flow", also include a concise "dataFlow" graph of 3-5 nodes and labeled directional edges.',
+    '1. Every claim and Q&A MUST carry a "tag" of either "found_in_code" (directly supported by a supplied file; include exact "fileRef" and an exact verbatim snippet in "evidence.snippet" when possible) or "inferred" (reasonable engineering deduction not explicitly proven in the files).',
+    "2. Never fabricate files, snippets, metrics, or behavior that contradict the code.",
+    "3. Return ONLY valid JSON (no markdown commentary) with this shape:",
+    '{ "tldr": { "oneLiner": string, "pitch30s": string }, "architecture": { "folderTree": [ { "path": string, "purpose": string } ], "requestLifecycle": string }, "readFirst": [ { "path": string, "why": string, "readTime": string } ], "glossary": [ { "term": string, "definition": string } ], "gaps": [ string ], "sections": [ { "key": "overview" | "stack" | "data_flow" | "trade_offs", "title": string, "summary": string, "items": [ { "title": string, "detail": string, "fileRef"?: string, "tag": "found_in_code" | "inferred", "alternativeConsidered"?: string, "whatWouldChangeNext"?: string, "evidence"?: { "fileRef": string, "lineStart"?: number, "lineEnd"?: number, "snippet"?: string } } ], "dataFlow"?: { "nodes": [ { "id": string, "title": string, "subtitle"?: string, "kind"?: "client" | "api" | "database" | "worker" | "queue" | "retry" | "service", "summary": string, "explanation": string, "codeSnippet"?: string, "codeLanguage"?: string, "interviewTakeaway": string, "fileRef"?: string, "tag"?: "found_in_code" | "inferred" } ], "edges": [ { "id": string, "source": string, "target": string, "label"?: string } ] } } ], "qas": [ { "id": string, "question": string, "shortAnswer30s"?: string, "answer": string, "followUp"?: string, "difficulty"?: "Foundational" | "Intermediate" | "Deep-dive", "fileRef"?: string, "tag": "found_in_code" | "inferred", "evidence"?: { "fileRef": string, "lineStart"?: number, "lineEnd"?: number, "snippet"?: string } } ] }',
+    '4. Include all 4 sections ("overview", "stack", "data_flow", "trade_offs") and 10 high-signal interview Q&As in "qas". For "data_flow", also include a concise "dataFlow" graph of 3-5 nodes and labeled directional edges.',
   ].join("\n");
 
 export const buildRepoContextPrompt = (repo: ScannedRepo): string => {
@@ -60,6 +79,7 @@ export const buildRepoContextPrompt = (repo: ScannedRepo): string => {
   return [
     `Repository: ${repo.owner}/${repo.name} (${repo.url})`,
     `Default branch: ${repo.defaultBranch}`,
+    ...(repo.commitSha ? [`Commit SHA: ${repo.commitSha}`] : []),
     `High-signal files queued: ${repo.highSignalFiles.length} of ${repo.totalFilesScanned} total files`,
     `Token budget used: ${repo.queuedTokens} / ${repo.tokenBudgetCap}${repo.isTruncated ? " (truncated)" : ""}`,
     "",
@@ -72,6 +92,26 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 const isConfidenceTag = (value: unknown): value is ConfidenceTag =>
   value === "found_in_code" || value === "inferred";
+
+const VALID_DIFFICULTIES: readonly QADifficulty[] = [
+  "Foundational",
+  "Intermediate",
+  "Deep-dive",
+];
+
+const isQADifficulty = (value: unknown): value is QADifficulty =>
+  typeof value === "string" &&
+  VALID_DIFFICULTIES.includes(value as QADifficulty);
+
+const nonEmptyString = (value: unknown): string | undefined =>
+  typeof value === "string" && value.trim().length > 0
+    ? value.trim()
+    : undefined;
+
+const positiveInt = (value: unknown): number | undefined =>
+  typeof value === "number" && Number.isInteger(value) && value > 0
+    ? value
+    : undefined;
 
 const stripCodeFences = (raw: string): string => {
   const trimmed = raw.trim();
@@ -93,42 +133,128 @@ const isDataFlowNodeKind = (value: unknown): value is DataFlowNodeKind =>
   typeof value === "string" &&
   VALID_NODE_KINDS.includes(value as DataFlowNodeKind);
 
+const parseEvidenceRef = (raw: unknown): EvidenceRef | undefined => {
+  if (!isRecord(raw)) {
+    return undefined;
+  }
+  const fileRef = nonEmptyString(raw.fileRef);
+  if (!fileRef) {
+    return undefined;
+  }
+  const lineStart = positiveInt(raw.lineStart);
+  const lineEnd = positiveInt(raw.lineEnd);
+  const snippet = nonEmptyString(raw.snippet);
+  return {
+    fileRef,
+    ...(lineStart !== undefined ? { lineStart } : {}),
+    ...(lineEnd !== undefined ? { lineEnd } : {}),
+    ...(snippet ? { snippet } : {}),
+  };
+};
+
+const parseTldr = (raw: unknown): NotesTldr | undefined => {
+  if (!isRecord(raw)) {
+    return undefined;
+  }
+  const oneLiner = nonEmptyString(raw.oneLiner);
+  const pitch30s = nonEmptyString(raw.pitch30s);
+  if (!oneLiner && !pitch30s) {
+    return undefined;
+  }
+  return {
+    oneLiner: oneLiner ?? pitch30s ?? "",
+    pitch30s: pitch30s ?? oneLiner ?? "",
+  };
+};
+
+const parseArchitecture = (raw: unknown): NotesArchitecture | undefined => {
+  if (!isRecord(raw)) {
+    return undefined;
+  }
+  const folderTree: ArchitectureFolderEntry[] = Array.isArray(raw.folderTree)
+    ? raw.folderTree
+        .map((entry) => {
+          if (!isRecord(entry)) {
+            return null;
+          }
+          const path = nonEmptyString(entry.path);
+          const purpose = nonEmptyString(entry.purpose);
+          return path && purpose ? { path, purpose } : null;
+        })
+        .filter((entry): entry is ArchitectureFolderEntry => entry !== null)
+    : [];
+  const requestLifecycle = nonEmptyString(raw.requestLifecycle) ?? "";
+  if (folderTree.length === 0 && !requestLifecycle) {
+    return undefined;
+  }
+  return { folderTree, requestLifecycle };
+};
+
+const parseReadFirst = (raw: unknown): readonly ReadFirstEntry[] | undefined => {
+  if (!Array.isArray(raw)) {
+    return undefined;
+  }
+  const entries = raw
+    .map((entry) => {
+      if (!isRecord(entry)) {
+        return null;
+      }
+      const path = nonEmptyString(entry.path);
+      const why = nonEmptyString(entry.why);
+      const readTime = nonEmptyString(entry.readTime) ?? "3 min";
+      return path && why ? { path, why, readTime } : null;
+    })
+    .filter((entry): entry is ReadFirstEntry => entry !== null);
+  return entries.length > 0 ? entries : undefined;
+};
+
+const parseGlossary = (raw: unknown): readonly GlossaryEntry[] | undefined => {
+  if (!Array.isArray(raw)) {
+    return undefined;
+  }
+  const entries = raw
+    .map((entry) => {
+      if (!isRecord(entry)) {
+        return null;
+      }
+      const term = nonEmptyString(entry.term);
+      const definition = nonEmptyString(entry.definition);
+      return term && definition ? { term, definition } : null;
+    })
+    .filter((entry): entry is GlossaryEntry => entry !== null);
+  return entries.length > 0 ? entries : undefined;
+};
+
+const parseGaps = (raw: unknown): readonly string[] | undefined => {
+  if (!Array.isArray(raw)) {
+    return undefined;
+  }
+  const entries = raw
+    .map((entry) => nonEmptyString(entry))
+    .filter((entry): entry is string => entry !== undefined);
+  return entries.length > 0 ? entries : undefined;
+};
+
 const parseDataFlowNode = (raw: unknown): DataFlowNodeItem | null => {
   if (!isRecord(raw)) {
     return null;
   }
 
-  const id = typeof raw.id === "string" ? raw.id.trim() : "";
-  const title = typeof raw.title === "string" ? raw.title.trim() : "";
-  const summary = typeof raw.summary === "string" ? raw.summary.trim() : "";
-  const explanation =
-    typeof raw.explanation === "string" ? raw.explanation.trim() : summary;
-  const interviewTakeaway =
-    typeof raw.interviewTakeaway === "string"
-      ? raw.interviewTakeaway.trim()
-      : "";
+  const id = nonEmptyString(raw.id) ?? "";
+  const title = nonEmptyString(raw.title) ?? "";
+  const summary = nonEmptyString(raw.summary) ?? "";
+  const explanation = nonEmptyString(raw.explanation) ?? summary;
+  const interviewTakeaway = nonEmptyString(raw.interviewTakeaway) ?? "";
 
   if (!id || !title || !summary) {
     return null;
   }
 
-  const subtitle =
-    typeof raw.subtitle === "string" && raw.subtitle.trim().length > 0
-      ? raw.subtitle.trim()
-      : undefined;
+  const subtitle = nonEmptyString(raw.subtitle);
   const kind = isDataFlowNodeKind(raw.kind) ? raw.kind : undefined;
-  const codeSnippet =
-    typeof raw.codeSnippet === "string" && raw.codeSnippet.trim().length > 0
-      ? raw.codeSnippet.trim()
-      : undefined;
-  const codeLanguage =
-    typeof raw.codeLanguage === "string" && raw.codeLanguage.trim().length > 0
-      ? raw.codeLanguage.trim()
-      : undefined;
-  const fileRef =
-    typeof raw.fileRef === "string" && raw.fileRef.trim().length > 0
-      ? raw.fileRef.trim()
-      : undefined;
+  const codeSnippet = nonEmptyString(raw.codeSnippet);
+  const codeLanguage = nonEmptyString(raw.codeLanguage);
+  const fileRef = nonEmptyString(raw.fileRef);
   const tag = isConfidenceTag(raw.tag) ? raw.tag : undefined;
 
   return {
@@ -155,20 +281,14 @@ const parseDataFlowEdge = (
     return null;
   }
 
-  const source = typeof raw.source === "string" ? raw.source.trim() : "";
-  const target = typeof raw.target === "string" ? raw.target.trim() : "";
+  const source = nonEmptyString(raw.source) ?? "";
+  const target = nonEmptyString(raw.target) ?? "";
   if (!source || !target || !nodeIds.has(source) || !nodeIds.has(target)) {
     return null;
   }
 
-  const id =
-    typeof raw.id === "string" && raw.id.trim().length > 0
-      ? raw.id.trim()
-      : `edge-${index + 1}`;
-  const label =
-    typeof raw.label === "string" && raw.label.trim().length > 0
-      ? raw.label.trim()
-      : undefined;
+  const id = nonEmptyString(raw.id) ?? `edge-${index + 1}`;
+  const label = nonEmptyString(raw.label);
 
   return label ? { id, source, target, label } : { id, source, target };
 };
@@ -201,19 +321,27 @@ const parseNoteItem = (raw: unknown): NoteItem | null => {
     return null;
   }
 
-  const title = typeof raw.title === "string" ? raw.title.trim() : "";
-  const detail = typeof raw.detail === "string" ? raw.detail.trim() : "";
-  const fileRef =
-    typeof raw.fileRef === "string" && raw.fileRef.trim().length > 0
-      ? raw.fileRef.trim()
-      : undefined;
+  const title = nonEmptyString(raw.title) ?? "";
+  const detail = nonEmptyString(raw.detail) ?? "";
+  const evidence = parseEvidenceRef(raw.evidence);
+  const fileRef = nonEmptyString(raw.fileRef) ?? evidence?.fileRef;
   const tag: ConfidenceTag = isConfidenceTag(raw.tag) ? raw.tag : "inferred";
+  const alternativeConsidered = nonEmptyString(raw.alternativeConsidered);
+  const whatWouldChangeNext = nonEmptyString(raw.whatWouldChangeNext);
 
   if (!title || !detail) {
     return null;
   }
 
-  return fileRef ? { title, detail, fileRef, tag } : { title, detail, tag };
+  return {
+    title,
+    detail,
+    tag,
+    ...(fileRef ? { fileRef } : {}),
+    ...(evidence ? { evidence } : {}),
+    ...(alternativeConsidered ? { alternativeConsidered } : {}),
+    ...(whatWouldChangeNext ? { whatWouldChangeNext } : {}),
+  };
 };
 
 const parseInterviewQA = (raw: unknown, index: number): InterviewQA | null => {
@@ -221,25 +349,127 @@ const parseInterviewQA = (raw: unknown, index: number): InterviewQA | null => {
     return null;
   }
 
-  const question = typeof raw.question === "string" ? raw.question.trim() : "";
-  const answer = typeof raw.answer === "string" ? raw.answer.trim() : "";
-  const id =
-    typeof raw.id === "string" && raw.id.trim().length > 0
-      ? raw.id.trim()
-      : `qa-${index + 1}`;
-  const fileRef =
-    typeof raw.fileRef === "string" && raw.fileRef.trim().length > 0
-      ? raw.fileRef.trim()
-      : undefined;
+  const question = nonEmptyString(raw.question) ?? "";
+  const answer = nonEmptyString(raw.answer) ?? "";
+  const id = nonEmptyString(raw.id) ?? `qa-${index + 1}`;
+  const evidence = parseEvidenceRef(raw.evidence);
+  const fileRef = nonEmptyString(raw.fileRef) ?? evidence?.fileRef;
   const tag: ConfidenceTag = isConfidenceTag(raw.tag) ? raw.tag : "inferred";
+  const shortAnswer30s = nonEmptyString(raw.shortAnswer30s);
+  const followUp = nonEmptyString(raw.followUp);
+  const difficulty = isQADifficulty(raw.difficulty) ? raw.difficulty : undefined;
 
   if (!question || !answer) {
     return null;
   }
 
-  return fileRef
-    ? { id, question, answer, fileRef, tag }
-    : { id, question, answer, tag };
+  return {
+    id,
+    question,
+    answer,
+    tag,
+    ...(shortAnswer30s ? { shortAnswer30s } : {}),
+    ...(followUp ? { followUp } : {}),
+    ...(difficulty ? { difficulty } : {}),
+    ...(fileRef ? { fileRef } : {}),
+    ...(evidence ? { evidence } : {}),
+  };
+};
+
+const extractSectionsAndQAs = (
+  parsed: Record<string, unknown>,
+): {
+  readonly sections: readonly NoteSection[];
+  readonly qas: readonly InterviewQA[];
+} => {
+  const sectionMap = new Map<StructuredNoteSectionKey, NoteSection>();
+  if (Array.isArray(parsed.sections)) {
+    for (const rawSection of parsed.sections) {
+      if (!isRecord(rawSection)) {
+        continue;
+      }
+
+      const key = rawSection.key;
+      if (
+        typeof key !== "string" ||
+        !REQUIRED_SECTION_KEYS.includes(key as StructuredNoteSectionKey)
+      ) {
+        continue;
+      }
+
+      const typedKey = key as StructuredNoteSectionKey;
+      const title =
+        nonEmptyString(rawSection.title) ?? DEFAULT_SECTION_TITLES[typedKey];
+      const summary = nonEmptyString(rawSection.summary) ?? "";
+      const items = Array.isArray(rawSection.items)
+        ? rawSection.items
+            .map(parseNoteItem)
+            .filter((item): item is NoteItem => item !== null)
+        : [];
+
+      if (items.length > 0) {
+        const dataFlow =
+          typedKey === "data_flow"
+            ? parseDataFlowGraph(rawSection.dataFlow)
+            : undefined;
+
+        sectionMap.set(typedKey, {
+          key: typedKey,
+          title,
+          summary,
+          items,
+          ...(dataFlow ? { dataFlow } : {}),
+        });
+      }
+    }
+  }
+
+  const sections = REQUIRED_SECTION_KEYS.map((key) => sectionMap.get(key)).filter(
+    (section): section is NoteSection => section !== undefined,
+  );
+
+  const qas = Array.isArray(parsed.qas)
+    ? parsed.qas
+        .map((qa, index) => parseInterviewQA(qa, index))
+        .filter((qa): qa is InterviewQA => qa !== null)
+        .slice(0, 10)
+    : [];
+
+  return { sections, qas };
+};
+
+const assembleNotes = (
+  parsed: Record<string, unknown>,
+  sections: readonly NoteSection[],
+  qas: readonly InterviewQA[],
+  repo: ScannedRepo,
+  provider: AiProvider,
+  partialNote?: string,
+): GeneratedNotes => {
+  const tldr = parseTldr(parsed.tldr);
+  const architecture = parseArchitecture(parsed.architecture);
+  const readFirst = parseReadFirst(parsed.readFirst);
+  const glossary = parseGlossary(parsed.glossary);
+  const gaps = parseGaps(parsed.gaps);
+
+  return {
+    repoFullName: `${repo.owner}/${repo.name}`,
+    generatedAt: new Date().toISOString(),
+    provider,
+    model: getProviderModelName(provider),
+    branch: repo.defaultBranch,
+    ...(repo.commitSha ? { commitSha: repo.commitSha } : {}),
+    filesAnalyzed: repo.highSignalFiles.length,
+    source: repo.source,
+    ...(tldr ? { tldr } : {}),
+    ...(architecture ? { architecture } : {}),
+    ...(readFirst ? { readFirst } : {}),
+    ...(glossary ? { glossary } : {}),
+    ...(gaps ? { gaps } : {}),
+    ...(partialNote ? { partialNote } : {}),
+    sections,
+    qas,
+  };
 };
 
 export const parseAndValidateNotesJson = (
@@ -258,7 +488,11 @@ export const parseAndValidateNotesJson = (
     });
   }
 
-  if (!isRecord(parsed) || !Array.isArray(parsed.sections) || !Array.isArray(parsed.qas)) {
+  if (
+    !isRecord(parsed) ||
+    !Array.isArray(parsed.sections) ||
+    !Array.isArray(parsed.qas)
+  ) {
     throw createLibError({
       code: "INVALID_AI_RESPONSE",
       message: "The AI response was missing required sections or Q&As.",
@@ -266,52 +500,7 @@ export const parseAndValidateNotesJson = (
     });
   }
 
-  const sectionMap = new Map<StructuredNoteSectionKey, NoteSection>();
-  for (const rawSection of parsed.sections) {
-    if (!isRecord(rawSection)) {
-      continue;
-    }
-
-    const key = rawSection.key;
-    if (
-      typeof key !== "string" ||
-      !REQUIRED_SECTION_KEYS.includes(key as StructuredNoteSectionKey)
-    ) {
-      continue;
-    }
-
-    const typedKey = key as StructuredNoteSectionKey;
-    const title =
-      typeof rawSection.title === "string" && rawSection.title.trim().length > 0
-        ? rawSection.title.trim()
-        : DEFAULT_SECTION_TITLES[typedKey];
-    const summary =
-      typeof rawSection.summary === "string" ? rawSection.summary.trim() : "";
-    const items = Array.isArray(rawSection.items)
-      ? rawSection.items
-          .map(parseNoteItem)
-          .filter((item): item is NoteItem => item !== null)
-      : [];
-
-    if (items.length > 0) {
-      const dataFlow =
-        typedKey === "data_flow"
-          ? parseDataFlowGraph(rawSection.dataFlow)
-          : undefined;
-
-      sectionMap.set(typedKey, {
-        key: typedKey,
-        title,
-        summary,
-        items,
-        ...(dataFlow ? { dataFlow } : {}),
-      });
-    }
-  }
-
-  const sections = REQUIRED_SECTION_KEYS.map((key) => sectionMap.get(key)).filter(
-    (section): section is NoteSection => section !== undefined,
-  );
+  const { sections, qas } = extractSectionsAndQAs(parsed);
 
   if (sections.length !== REQUIRED_SECTION_KEYS.length) {
     throw createLibError({
@@ -322,11 +511,6 @@ export const parseAndValidateNotesJson = (
     });
   }
 
-  const qas = parsed.qas
-    .map((qa, index) => parseInterviewQA(qa, index))
-    .filter((qa): qa is InterviewQA => qa !== null)
-    .slice(0, 10);
-
   if (qas.length === 0) {
     throw createLibError({
       code: "INVALID_AI_RESPONSE",
@@ -335,14 +519,46 @@ export const parseAndValidateNotesJson = (
     });
   }
 
-  return {
-    repoFullName: `${repo.owner}/${repo.name}`,
-    generatedAt: new Date().toISOString(),
-    provider,
-    source: repo.source,
-    sections,
-    qas,
-  };
+  return assembleNotes(parsed, sections, qas, repo, provider);
+};
+
+export const trySalvagePartialNotes = (
+  rawText: string,
+  repo: ScannedRepo,
+  provider: AiProvider,
+): GeneratedNotes | null => {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(stripCodeFences(rawText));
+  } catch {
+    return null;
+  }
+
+  if (!isRecord(parsed)) {
+    return null;
+  }
+
+  const { sections, qas } = extractSectionsAndQAs(parsed);
+  if (sections.length === 0 && qas.length === 0) {
+    return null;
+  }
+
+  const missingParts: string[] = [];
+  if (sections.length < REQUIRED_SECTION_KEYS.length) {
+    missingParts.push(
+      `${REQUIRED_SECTION_KEYS.length - sections.length} note section(s)`,
+    );
+  }
+  if (qas.length === 0) {
+    missingParts.push("interview Q&As");
+  }
+
+  const partialNote =
+    missingParts.length > 0
+      ? `Partial generation: ${missingParts.join(" and ")} could not be parsed from the provider response. Review what was recovered or regenerate.`
+      : undefined;
+
+  return assembleNotes(parsed, sections, qas, repo, provider, partialNote);
 };
 
 const isAbortError = (error: unknown): boolean =>
@@ -355,22 +571,25 @@ const mapProviderHttpError = (
   if (status === 401 || status === 403) {
     return createLibError({
       code: "INVALID_API_KEY",
-      message: `Your ${provider} API key was rejected. Check the key and try again.`,
+      message: `Your ${provider} API key was rejected or expired. Double-check the key on /key and try again.`,
       retryable: false,
     });
   }
 
-  if (status === 429) {
+  if (status === 402 || status === 429) {
     return createLibError({
       code: "RATE_LIMITED",
-      message: `Rate limit reached on ${provider}. Wait a moment and retry.`,
+      message:
+        status === 402
+          ? `Your ${provider} account has no remaining quota or billing credit. Check your provider billing dashboard.`
+          : `Rate limit or quota reached on ${provider}. Wait a moment or switch providers and retry.`,
       retryable: true,
     });
   }
 
   return createLibError({
     code: "AI_PROVIDER_ERROR",
-    message: `${provider} API returned HTTP ${status}.`,
+    message: `${provider} API returned HTTP ${status}. Retry in a moment or copy the prompt pack instead.`,
     retryable: status >= 500,
   });
 };
@@ -455,9 +674,14 @@ const requestProviderText = async (
       });
     }
 
+    const isOffline =
+      typeof navigator !== "undefined" && navigator.onLine === false;
+
     throw createLibError({
       code: "NETWORK_ERROR",
-      message: `Unable to reach the ${provider} API. Check your connection.`,
+      message: isOffline
+        ? "You appear to be offline. Reconnect to the internet and try generating notes again."
+        : `Unable to reach the ${provider} API directly from your browser (network or CORS error). Check your connection, try another provider, or use "Copy prompt pack".`,
       retryable: true,
     });
   }
@@ -470,21 +694,36 @@ const requestProviderText = async (
 
   if (provider === "openai" && isRecord(data) && Array.isArray(data.choices)) {
     const first = data.choices[0];
-    if (isRecord(first) && isRecord(first.message) && typeof first.message.content === "string") {
+    if (
+      isRecord(first) &&
+      isRecord(first.message) &&
+      typeof first.message.content === "string"
+    ) {
       return first.message.content;
     }
   }
 
-  if (provider === "anthropic" && isRecord(data) && Array.isArray(data.content)) {
+  if (
+    provider === "anthropic" &&
+    isRecord(data) &&
+    Array.isArray(data.content)
+  ) {
     const textBlock = data.content.find(
-      (block) => isRecord(block) && block.type === "text" && typeof block.text === "string",
+      (block) =>
+        isRecord(block) &&
+        block.type === "text" &&
+        typeof block.text === "string",
     );
     if (isRecord(textBlock) && typeof textBlock.text === "string") {
       return textBlock.text;
     }
   }
 
-  if (provider === "gemini" && isRecord(data) && Array.isArray(data.candidates)) {
+  if (
+    provider === "gemini" &&
+    isRecord(data) &&
+    Array.isArray(data.candidates)
+  ) {
     const first = data.candidates[0];
     if (
       isRecord(first) &&
@@ -523,7 +762,12 @@ export const generateInterviewNotes = async ({
   const systemPrompt = buildSynthesisSystemPrompt();
   const userPrompt = buildRepoContextPrompt(repo);
 
-  const rawText = await requestProviderText(
+  const attemptParse = (rawText: string): GeneratedNotes => {
+    const parsed = parseAndValidateNotesJson(rawText, repo, provider);
+    return validateNotesEvidence(parsed, repo);
+  };
+
+  const firstRaw = await requestProviderText(
     provider,
     trimmedKey,
     systemPrompt,
@@ -531,5 +775,38 @@ export const generateInterviewNotes = async ({
     signal,
   );
 
-  return parseAndValidateNotesJson(rawText, repo, provider);
+  try {
+    return attemptParse(firstRaw);
+  } catch (firstError) {
+    if (
+      !(firstError instanceof PaliwanagLibError) ||
+      firstError.code !== "INVALID_AI_RESPONSE"
+    ) {
+      throw firstError;
+    }
+
+    // Retry once with a stricter JSON reminder on malformed/incomplete JSON.
+    const retryPrompt = `${userPrompt}\n\nIMPORTANT: Your previous response was not valid or complete JSON. Return ONLY a single valid JSON object with all 4 sections ("overview", "stack", "data_flow", "trade_offs") and "qas".`;
+    const retryRaw = await requestProviderText(
+      provider,
+      trimmedKey,
+      systemPrompt,
+      retryPrompt,
+      signal,
+    );
+
+    try {
+      return attemptParse(retryRaw);
+    } catch (retryError) {
+      const salvaged =
+        trySalvagePartialNotes(retryRaw, repo, provider) ??
+        trySalvagePartialNotes(firstRaw, repo, provider);
+
+      if (salvaged) {
+        return validateNotesEvidence(salvaged, repo);
+      }
+
+      throw retryError;
+    }
+  }
 };

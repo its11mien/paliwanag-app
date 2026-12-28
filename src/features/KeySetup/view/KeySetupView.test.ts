@@ -33,7 +33,7 @@ describe("KeySetupView", () => {
     vi.restoreAllMocks();
   });
 
-  it("disables API key input, eye toggle, and clear button in Sample mode while keeping Generate notes enabled", async () => {
+  it("shows calm Sample mode panel with Generate sample notes and Use my own key instead", async () => {
     const user = userEvent.setup();
     const onGenerate = vi.fn();
     render(createElement(KeySetupView, { isDemoMode: true, onGenerate }));
@@ -41,29 +41,20 @@ describe("KeySetupView", () => {
     expect(
       screen.getByRole("navigation", { name: "Workflow progress" }),
     ).toBeInTheDocument();
-    expect(screen.getByText("sample-dev/task-queue")).toBeInTheDocument();
-    expect(screen.getByText("Sample")).toBeInTheDocument();
-
-    const keyInput = screen.getByLabelText("Gemini API key");
-    expect(keyInput).toBeDisabled();
-    expect(keyInput).toHaveAttribute(
-      "placeholder",
-      KEY_SETUP_CONSTANTS.KEY_CARD.SAMPLE_PLACEHOLDER,
-    );
+    expect(
+      screen.getAllByText("sample-dev/task-queue").length,
+    ).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("Sample").length).toBeGreaterThanOrEqual(1);
 
     expect(
-      screen.getByRole("button", {
-        name: KEY_SETUP_CONSTANTS.KEY_CARD.SHOW_KEY_LABEL,
-      }),
-    ).toBeDisabled();
+      screen.getByText(KEY_SETUP_CONSTANTS.KEY_CARD.SAMPLE_NOTICE),
+    ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", {
-        name: KEY_SETUP_CONSTANTS.KEY_CARD.CLEAR_BUTTON_LABEL,
-      }),
-    ).toBeDisabled();
+      screen.queryByLabelText("Gemini API key"),
+    ).not.toBeInTheDocument();
 
     const generateButton = screen.getByRole("button", {
-      name: KEY_SETUP_CONSTANTS.KEY_CARD.GENERATE_BUTTON_LABEL,
+      name: KEY_SETUP_CONSTANTS.KEY_CARD.GENERATE_SAMPLE_LABEL,
     });
     expect(generateButton).toBeEnabled();
 
@@ -84,11 +75,9 @@ describe("KeySetupView", () => {
       name: KEY_SETUP_CONSTANTS.KEY_CARD.GENERATE_BUTTON_LABEL,
     });
 
-    // Empty untouched field: Generate disabled, no error alert
     expect(generateButton).toBeDisabled();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 
-    // Switch to Anthropic and enter invalid prefix
     await user.click(screen.getByRole("radio", { name: /Anthropic/i }));
     const anthropicInput = screen.getByLabelText("Anthropic API key");
     expect(anthropicInput).toBeEnabled();
@@ -100,7 +89,6 @@ describe("KeySetupView", () => {
     );
     expect(generateButton).toBeDisabled();
 
-    // Clear and enter a valid Anthropic key
     await user.click(
       screen.getByRole("button", {
         name: KEY_SETUP_CONSTANTS.KEY_CARD.CLEAR_BUTTON_LABEL,
@@ -122,7 +110,6 @@ describe("KeySetupView", () => {
     );
     expect(anthropicInput).toHaveAttribute("type", "text");
 
-    // Switch to OpenAI and confirm Generate disables until a valid sk- key is entered
     await user.click(screen.getByRole("radio", { name: /OpenAI/i }));
     expect(generateButton).toBeDisabled();
 

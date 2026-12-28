@@ -2,20 +2,25 @@ export const BUTTON_STYLES = {
   BASE: "inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 cursor-pointer",
   FULL_WIDTH: "w-full",
   VARIANTS: {
-    primary: "bg-primary text-primary-foreground hover:opacity-90 active:opacity-85",
-    secondary: "bg-secondary text-white hover:opacity-90 dark:bg-accent/15 dark:text-accent dark:hover:bg-accent/25",
-    accent: "bg-accent text-secondary hover:opacity-90",
-    outline: "border border-tertiary/35 bg-background text-foreground hover:border-primary hover:text-primary",
-    ghost: "bg-transparent text-foreground hover:bg-primary/10 hover:text-primary",
+    primary:
+      "bg-foreground text-surface hover:opacity-90 active:opacity-85 dark:bg-primary dark:text-primary-foreground",
+    secondary:
+      "border border-line bg-surface text-foreground hover:border-primary/50 hover:text-primary",
+    accent:
+      "bg-foreground text-surface hover:opacity-90 dark:bg-primary dark:text-primary-foreground",
+    outline:
+      "border border-line bg-surface text-foreground hover:border-primary/60 hover:text-primary",
+    ghost:
+      "bg-transparent text-foreground hover:bg-foreground/[0.05] dark:hover:bg-white/[0.06]",
     danger: "bg-danger text-white hover:opacity-90",
-    pill: "rounded-full border border-primary/25 bg-primary/8 text-primary hover:border-primary/50 hover:bg-primary/15 dark:border-[#5EE6B0]/30 dark:bg-[#5EE6B0]/10 dark:text-[#5EE6B0] dark:hover:border-[#5EE6B0]/55 dark:hover:bg-[#5EE6B0]/20",
+    pill: "rounded-md border border-line bg-surface text-tertiary hover:border-primary/50 hover:text-foreground",
   },
   SIZES: {
-    xs: "h-7 px-2.5 text-[11px]",
-    sm: "h-8 px-3 text-xs",
-    md: "h-10 px-4 text-sm",
-    lg: "h-12 px-5 text-base",
-    icon: "h-9 w-9 p-0",
+    xs: "min-h-[36px] px-3 text-xs",
+    sm: "min-h-[40px] px-3.5 text-sm",
+    md: "min-h-[44px] px-4 text-sm",
+    lg: "min-h-[48px] px-5 text-base",
+    icon: "h-11 w-11 p-0",
   },
   ICON_SLOT: "inline-flex shrink-0 items-center",
 } as const;

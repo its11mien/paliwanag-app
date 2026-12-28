@@ -4,7 +4,7 @@ import type {
   RepoFile,
 } from "@/lib/types/repo.types";
 
-export const DEFAULT_TOKEN_BUDGET_CAP = 40_000;
+export const DEFAULT_TOKEN_BUDGET_CAP = 48_000;
 const DEFAULT_MAX_SAMPLE_PATHS = 5;
 const CHARS_PER_TOKEN = 4;
 

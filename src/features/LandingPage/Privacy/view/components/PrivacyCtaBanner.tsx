@@ -17,21 +17,22 @@ export function PrivacyCtaBanner({
   onScanRepoClick,
 }: PrivacyCtaBannerProps) {
   return (
-    <div className="mt-10 flex flex-col items-start justify-between gap-6 rounded-2xl border border-[#5EE6B0]/15 bg-gradient-to-r from-[#0B1F18] via-[#0E281F] to-[#133A2B] p-8 shadow-sm sm:flex-row sm:items-center md:mt-12 md:p-10 dark:border-[#5EE6B0]/20 dark:shadow-none">
-      <div className="space-y-2">
-        <h3 className="text-xl font-bold tracking-tight text-white md:text-2xl">
+    <div className="mt-12 flex flex-col items-start justify-between gap-6 rounded-lg border border-line bg-surface p-6 sm:flex-row sm:items-center md:p-8">
+      <div className="space-y-1.5">
+        <h3 className="font-serif text-2xl font-normal tracking-tight text-foreground">
           {heading}
         </h3>
-        <p className="text-sm leading-relaxed text-white/75 sm:text-base">
+        <p className="text-sm leading-relaxed text-tertiary sm:text-base">
           {subtitle}
         </p>
       </div>
 
       <Button
-        variant="accent"
+        variant="primary"
+        size="lg"
         rightIcon={<ArrowIcon className="h-4 w-4" />}
         onClick={onScanRepoClick}
-        className="min-h-[44px] shrink-0 rounded-xl px-6 py-2.5 font-semibold focus-visible:ring-[#5EE6B0] focus-visible:ring-offset-[#0B1F18]"
+        className="shrink-0"
       >
         {buttonLabel}
       </Button>

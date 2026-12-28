@@ -120,4 +120,81 @@ describe("client.ai", () => {
       }),
     ).rejects.toMatchObject({ code: "RATE_LIMITED", retryable: true });
   });
+
+  it("retries once on malformed JSON and salvages partial sections if retry is still incomplete", async () => {
+    const partialPayload = JSON.stringify({
+      tldr: { oneLiner: "Short summary", pitch30s: "30s pitch" },
+      sections: [DEMO_NOTES.sections[0]],
+      qas: [DEMO_NOTES.qas[0]],
+    });
+
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            choices: [{ message: { content: "{not-valid-json" } }],
+          }),
+          { status: 200 },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            choices: [{ message: { content: partialPayload } }],
+          }),
+          { status: 200 },
+        ),
+      );
+
+    const notes = await generateInterviewNotes({
+      repo: DEMO_REPO,
+      provider: "openai",
+      apiKey: "sk-retry-test",
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(notes.sections).toHaveLength(1);
+    expect(notes.partialNote).toMatch(/Partial generation/i);
+    expect(notes.tldr?.oneLiner).toBe("Short summary");
+  });
+
+  it("downgrades fabricated found_in_code claims during generation via evidence validation", async () => {
+    const fabricatedPayload = JSON.stringify({
+      sections: DEMO_NOTES.sections.map((section, idx) =>
+        idx === 0
+          ? {
+              ...section,
+              items: [
+                {
+                  title: "Fake claim",
+                  detail: "Points to nonexistent file",
+                  fileRef: "src/nonexistent.ts",
+                  tag: "found_in_code",
+                },
+              ],
+            }
+          : section,
+      ),
+      qas: DEMO_NOTES.qas,
+    });
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          choices: [{ message: { content: fabricatedPayload } }],
+        }),
+        { status: 200 },
+      ),
+    );
+
+    const notes = await generateInterviewNotes({
+      repo: DEMO_REPO,
+      provider: "openai",
+      apiKey: "sk-evidence-test",
+    });
+
+    expect(notes.sections[0].items[0].tag).toBe("inferred");
+    expect(notes.sections[0].items[0].fileRef).toBeUndefined();
+  });
 });

@@ -1,18 +1,18 @@
 export const CARD_STYLES = {
-  BASE: "rounded-xl bg-background text-foreground transition-colors",
+  BASE: "rounded-lg bg-surface text-foreground transition-colors",
   VARIANTS: {
-    default: "border border-tertiary/20 shadow-xs",
-    elevated: "border border-tertiary/15 shadow-md",
-    outlined: "border border-tertiary/35",
-    subtle: "border border-tertiary/15 bg-primary/[0.03] dark:bg-accent/[0.04]",
+    default: "border border-line",
+    elevated: "border border-line",
+    outlined: "border border-foreground/20",
+    subtle: "border border-line bg-background",
   },
-  INTERACTIVE: "hover:border-primary/60 focus-within:border-primary",
+  INTERACTIVE: "hover:border-primary/50 focus-within:border-primary",
   PADDING: {
     none: "",
-    sm: "p-3",
+    sm: "p-4",
     md: "p-5",
     lg: "p-6",
   },
-  HEADER: "border-b border-tertiary/15 pb-3 mb-4",
-  FOOTER: "border-t border-tertiary/15 pt-3 mt-4",
+  HEADER: "border-b border-line pb-3 mb-4",
+  FOOTER: "border-t border-line pt-3 mt-4",
 } as const;

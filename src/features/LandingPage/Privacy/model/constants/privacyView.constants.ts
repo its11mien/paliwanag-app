@@ -1,52 +1,44 @@
-import type { IconType } from "react-icons";
 import { FiArrowRight } from "react-icons/fi";
-import { LuKeyRound, LuShieldCheck, LuUserX } from "react-icons/lu";
-import type {
-  PrivacyCardItem,
-  PrivacyIconKey,
-} from "@/features/LandingPage/Privacy/model/types/privacyView.types";
 
-const CARD_ICONS: Record<PrivacyIconKey, IconType> = {
-  no_account: LuUserX,
-  browser_key: LuKeyRound,
-  preview_files: LuShieldCheck,
-};
+export interface PrivacyHop {
+  readonly id: string;
+  readonly label: string;
+  readonly detail: string;
+}
 
-const CARDS: readonly PrivacyCardItem[] = [
+const HOPS: readonly PrivacyHop[] = [
   {
-    id: "no_account",
-    title: "No account",
-    description:
-      "Start immediately with no sign-up, login wall, or tracking profile.",
-    icon: "no_account",
+    id: "browser",
+    label: "Your browser",
+    detail: "Runs the static Next.js app, filters file trees, and holds keys in localStorage.",
   },
   {
-    id: "browser_key",
-    title: "Key stays in your browser",
-    description:
-      "Your AI key and GitHub token live in localStorage and go straight to their own API.",
-    icon: "browser_key",
+    id: "github",
+    label: "GitHub API",
+    detail: "Fetches public repo files directly, or private files using your optional PAT.",
   },
   {
-    id: "preview_files",
-    title: "You see files before AI does",
-    description:
-      "Inspect every selected file and token count before sending anything to a model.",
-    icon: "preview_files",
+    id: "provider",
+    label: "Your AI provider",
+    detail: "Receives only the selected files directly from your browser using your API key.",
   },
 ] as const;
 
 export const PRIVACY_CONSTANTS = {
   SECTION_ID: "privacy",
-  HEADING: "Privacy",
-  CARDS,
+  EYEBROW: "Privacy",
+  HEADING: "No Paliwanag server sits in the middle.",
+  SUBTITLE:
+    "Paliwanag ships as a static export with zero backend routes or databases. Your browser talks straight to api.github.com and your chosen AI provider.",
+  HOPS,
+  STORAGE_NOTE:
+    "Stored in localStorage only: your theme preference, optional GitHub PAT, optional provider API keys, and per-repo Q&A practice progress. Clear them anytime from the UI or browser settings.",
   CTA: {
-    HEADING: "Ready before your interview",
-    SUBTITLE: "Turn your repository into clear talking points in minutes.",
+    HEADING: "Ready before your next interview?",
+    SUBTITLE: "Scan a public repository or explore the real sample notes first.",
     BUTTON_LABEL: "Scan a repo",
     REPO_INPUT_SELECTOR: 'input[type="url"]',
   },
-  CARD_ICONS,
   ICONS: {
     CTA_ARROW: FiArrowRight,
   },

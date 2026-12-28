@@ -1,5 +1,4 @@
 import type { StackEntry } from "@/features/Notes/model/types/notesView.types";
-import { Badge } from "@/shared/components/Badge/Badge";
 
 export interface StackSectionContentProps {
   entries: readonly StackEntry[];
@@ -7,19 +6,22 @@ export interface StackSectionContentProps {
 
 export function StackSectionContent({ entries }: StackSectionContentProps) {
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+    <div className="@container divide-y divide-line border-t border-b border-line">
+      <div className="hidden py-2.5 text-xs font-medium uppercase tracking-wider text-tertiary @md:grid @md:grid-cols-[200px_140px_minmax(0,1fr)] @md:gap-5">
+        <span>Technology</span>
+        <span>Role</span>
+        <span>Why chosen</span>
+      </div>
       {entries.map((entry) => (
         <div
           key={entry.name}
-          className="flex flex-col gap-2 rounded-xl border border-black/10 bg-[#F7F9F8] p-4 dark:border-white/10 dark:bg-secondary/50"
+          className="grid grid-cols-1 gap-1.5 py-3.5 @md:grid-cols-[200px_140px_minmax(0,1fr)] @md:items-baseline @md:gap-5"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-sm font-bold text-foreground">{entry.name}</h3>
-            <Badge tone="neutral" size="sm">
-              {entry.role}
-            </Badge>
-          </div>
-          <p className="text-xs leading-relaxed text-tertiary sm:text-sm dark:text-foreground/70">
+          <p className="text-base font-semibold text-foreground [overflow-wrap:anywhere]">
+            {entry.name}
+          </p>
+          <p className="font-mono text-xs text-primary">{entry.role}</p>
+          <p className="max-w-[72ch] text-sm leading-[1.65] text-foreground/85 sm:text-base">
             {entry.detail}
           </p>
         </div>

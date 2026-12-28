@@ -20,11 +20,11 @@ describe("HeroView", () => {
     mockPush.mockClear();
   });
 
-  it("renders the top row, headline, form controls, token accordion, and sample preview card", () => {
+  it("renders the headline, trust line, form controls, token accordion, and sample preview card", () => {
     render(createElement(HeroView));
 
     expect(
-      screen.getByText(HERO_CONSTANTS.TOP_ROW.PILL_LABEL),
+      screen.getByText(HERO_CONSTANTS.COPY.TRUST_LINE),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("button", {

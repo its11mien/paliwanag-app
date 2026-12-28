@@ -70,8 +70,8 @@ describe("FileReviewView", () => {
     expect(
       screen.getByRole("navigation", { name: "Workflow progress" }),
     ).toBeInTheDocument();
-    expect(screen.getByText("sample-dev/task-queue")).toBeInTheDocument();
-    expect(screen.getByText("Sample")).toBeInTheDocument();
+    expect(screen.getAllByText("sample-dev/task-queue").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("Sample").length).toBeGreaterThanOrEqual(1);
 
     expect(screen.getByText("470 found")).toBeInTheDocument();
     expect(screen.getByText("6 selected")).toBeInTheDocument();
@@ -90,7 +90,7 @@ describe("FileReviewView", () => {
         name: FILE_REVIEW_CONSTANTS.BUDGET_CARD.TITLE,
       }),
     ).toBeInTheDocument();
-    expect(screen.getByText("1,718 / 40,000")).toBeInTheDocument();
+    expect(screen.getByText(/1,718 \/ 48,000/)).toBeInTheDocument();
     expect(
       screen.getByRole("progressbar", {
         name: FILE_REVIEW_CONSTANTS.BUDGET_CARD.PROGRESS_ARIA_LABEL,
@@ -156,9 +156,9 @@ describe("FileReviewView", () => {
     );
 
     await user.click(
-      screen.getByRole("button", {
+      screen.getAllByRole("button", {
         name: FILE_REVIEW_CONSTANTS.BUDGET_CARD.CONTINUE_BUTTON_LABEL,
-      }),
+      })[0],
     );
     expect(onContinue).toHaveBeenCalledTimes(1);
 

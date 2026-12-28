@@ -14,7 +14,7 @@ describe("useFileReview", () => {
     expect(result.current.selectedCount).toBe(DEMO_REPO.highSignalFiles.length);
     expect(result.current.excludedCount).toBe(464);
     expect(result.current.budgetPercent).toBe(4);
-    expect(result.current.formattedTokenBudget).toBe("1,718 / 40,000");
+    expect(result.current.formattedTokenBudget).toBe("1,718 / 48,000");
     expect(result.current.expandedFilePath).toBeNull();
     expect(result.current.isExcludedOpen).toBe(false);
   });

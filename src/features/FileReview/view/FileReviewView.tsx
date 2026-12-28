@@ -112,10 +112,10 @@ export function FileReviewView({
   }
 
   const isSample = resolvedRepo.source === "demo" || resolvedIsDemoMode;
-  const TourIcon = FILE_REVIEW_CONSTANTS.ICONS.TOUR;
+  const ContinueIcon = FILE_REVIEW_CONSTANTS.ICONS.CONTINUE;
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] w-full bg-[#F7F9F8] dark:bg-background">
+    <div className="min-h-[calc(100svh-4rem)] w-full bg-background pb-24 lg:pb-16">
       <WorkflowStepper
         currentStep="files"
         repoLabel={`${resolvedRepo.owner}/${resolvedRepo.name}`}
@@ -124,21 +124,21 @@ export function FileReviewView({
       />
 
       {isSample && (
-        <div className="mx-auto flex max-w-[1400px] justify-end px-4 pt-4 md:px-6 lg:px-8">
+        <div className="mx-auto flex max-w-[1400px] justify-end px-5 pt-4 md:px-8 xl:px-10">
           <Button
-            variant="pill"
-            size="xs"
-            leftIcon={<TourIcon className="h-3.5 w-3.5" />}
+            variant="ghost"
+            size="sm"
             onClick={() => setIsTourOpen(true)}
+            className="min-h-[44px] text-xs font-medium text-tertiary hover:text-primary"
           >
-            Start Tour
+            Take the tour
           </Button>
         </div>
       )}
 
       <div
         data-tour="file-filtering"
-        className="mx-auto grid max-w-[1400px] grid-cols-1 items-start gap-6 px-4 py-8 md:px-6 lg:grid-cols-[1fr_340px] lg:px-8"
+        className="mx-auto grid max-w-[1400px] grid-cols-1 items-start gap-6 px-5 py-6 md:px-8 xl:px-10 lg:grid-cols-[1fr_340px]"
       >
         <div className="space-y-6">
           <StatsCards
@@ -208,11 +208,25 @@ export function FileReviewView({
         />
       </div>
 
+      {/* Mobile sticky bottom action bar */}
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:hidden">
+        <Button
+          variant="primary"
+          size="lg"
+          fullWidth
+          isLoading={isContinuing}
+          rightIcon={<ContinueIcon className="h-4 w-4" />}
+          onClick={handleContinueClick}
+        >
+          {FILE_REVIEW_CONSTANTS.BUDGET_CARD.CONTINUE_BUTTON_LABEL}
+        </Button>
+      </div>
+
       {isSample && (
         <DemoTour
           route="/files"
           isOpen={isTourOpen}
-          autoStart={resolvedIsDemoMode}
+          autoStart={false}
           onOpenChange={setIsTourOpen}
         />
       )}

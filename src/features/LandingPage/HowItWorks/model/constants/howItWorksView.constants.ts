@@ -1,43 +1,39 @@
-import type { IconType } from "react-icons";
-import { LuFolderSearch, LuGraduationCap, LuSparkle } from "react-icons/lu";
-import type {
-  HowItWorksIconKey,
-  HowItWorksStep,
-} from "@/features/LandingPage/HowItWorks/model/types/howItWorksView.types";
-
-const STEP_ICONS: Record<HowItWorksIconKey, IconType> = {
-  scan: LuFolderSearch,
-  generate: LuSparkle,
-  practice: LuGraduationCap,
-};
+import type { HowItWorksStep } from "@/features/LandingPage/HowItWorks/model/types/howItWorksView.types";
 
 const STEPS: readonly HowItWorksStep[] = [
   {
     number: "01",
-    title: "Scan",
+    title: "Paste URL",
     description:
-      "Noise is filtered out first — lockfiles, node_modules, images, and build artifacts stay out of your prompt.",
-    icon: "scan",
+      "Enter any public GitHub repository URL—or add a read-only personal access token for private repos.",
+    uiSnippet: "https://github.com/owner/repo",
   },
   {
     number: "02",
-    title: "Generate",
+    title: "Pick files",
     description:
-      "Use your own AI key directly from your browser to turn selected source files into structured talking points.",
-    icon: "generate",
+      "Lockfiles, node_modules, images, and build artifacts are stripped first so you inspect only high-signal source files.",
+    uiSnippet: "470 found · 6 selected · 464 excluded",
   },
   {
     number: "03",
-    title: "Practice",
+    title: "Add your key",
     description:
-      "Hide answers and test yourself on the top 10 questions before exporting to Google Docs or Word.",
-    icon: "practice",
+      "Choose OpenAI, Anthropic, or Gemini directly from your browser—or copy the prompt pack for free.",
+    uiSnippet: "Browser localStorage → Provider API",
+  },
+  {
+    number: "04",
+    title: "Read and practice",
+    description:
+      "Study What / How / Why notes with verified file links, trace the data flow, quiz yourself, and export to .docx.",
+    uiSnippet: "Found in code · 30s pitch · Download .docx",
   },
 ] as const;
 
 export const HOW_IT_WORKS_CONSTANTS = {
   SECTION_ID: "how-it-works",
-  HEADING: "How it works",
+  EYEBROW: "How it works",
+  HEADING: "Four steps from repository URL to interview-ready notes.",
   STEPS,
-  STEP_ICONS,
 } as const;

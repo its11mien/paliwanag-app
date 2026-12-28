@@ -108,7 +108,11 @@ export const KEY_SETUP_CONSTANTS = {
   KEY_CARD: {
     LABEL_SUFFIX: "API key",
     DOCS_LINK_LABEL: "How to get a key",
-    SAMPLE_PLACEHOLDER: "Disabled in Sample mode — no API key needed",
+    SAMPLE_NOTICE: "You are in Sample mode: no key needed",
+    GENERATE_SAMPLE_LABEL: "Generate sample notes",
+    USE_OWN_KEY_LABEL: "Use my own key instead",
+    BACK_TO_SAMPLE_LABEL: "Back to Sample mode",
+    STORED_LOCALLY_HINT: "Stored only in this browser",
     SHOW_KEY_LABEL: "Show API key",
     HIDE_KEY_LABEL: "Hide API key",
     GENERATE_BUTTON_LABEL: "Generate notes",

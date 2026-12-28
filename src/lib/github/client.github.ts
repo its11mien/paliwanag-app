@@ -35,6 +35,7 @@ interface GitHubRepoMetadataResponse {
 }
 
 interface GitHubTreeResponse {
+  readonly sha?: string;
   readonly tree: readonly GitHubTreeEntry[];
   readonly truncated?: boolean;
 }
@@ -142,11 +143,31 @@ const decodeBase64Utf8 = (encoded: string): string => {
   return new TextDecoder("utf-8", { fatal: false }).decode(bytes);
 };
 
+const formatResetTime = (resetHeader: string | null): string | null => {
+  if (!resetHeader) {
+    return null;
+  }
+  const epochSeconds = Number(resetHeader);
+  if (!Number.isFinite(epochSeconds) || epochSeconds <= 0) {
+    return null;
+  }
+  try {
+    return new Date(epochSeconds * 1000).toLocaleTimeString("en-US", {
+      hour: "numeric",
+      minute: "2-digit",
+    });
+  } catch {
+    return null;
+  }
+};
+
 const mapGitHubHttpError = (
   response: Response,
   hasToken: boolean,
 ): PaliwanagLibError => {
   const rateLimitRemaining = response.headers.get("x-ratelimit-remaining");
+  const resetTime = formatResetTime(response.headers.get("x-ratelimit-reset"));
+  const resetSuffix = resetTime ? ` Resets around ${resetTime}.` : "";
 
   if (
     response.status === 429 ||
@@ -155,16 +176,26 @@ const mapGitHubHttpError = (
     return createLibError({
       code: "RATE_LIMITED",
       message: hasToken
-        ? "GitHub API rate limit reached for this token. Try again shortly."
-        : "GitHub API unauthenticated rate limit reached. Add a personal access token or retry later.",
+        ? `GitHub API rate limit reached for this token.${resetSuffix} Try again after reset.`
+        : `GitHub API unauthenticated rate limit reached.${resetSuffix} Expand "Private repo? Add a token" to raise the limit to 5,000 req/hr.`,
       retryable: true,
+    });
+  }
+
+  if (response.status === 409) {
+    return createLibError({
+      code: "EMPTY_REPO",
+      message:
+        "This repository is empty and has no committed files to analyze yet.",
+      retryable: false,
     });
   }
 
   if (response.status === 401) {
     return createLibError({
       code: "PRIVATE_REPO_UNAUTHORIZED",
-      message: "GitHub rejected the provided token. Check that it is valid and not expired.",
+      message:
+        "GitHub rejected the provided token. Check that it is valid, has read access, and has not expired.",
       retryable: false,
     });
   }
@@ -173,8 +204,8 @@ const mapGitHubHttpError = (
     return createLibError({
       code: "PRIVATE_REPO_UNAUTHORIZED",
       message: hasToken
-        ? "This token does not have read access to the repository."
-        : "Access denied by GitHub. If this is a private repository, add a token.",
+        ? "This token does not have read access to the repository. Grant Contents: Read permission and retry."
+        : 'Access denied by GitHub. If this is a private repository, expand "Private repo? Add a token" and retry.',
       retryable: false,
     });
   }
@@ -183,15 +214,15 @@ const mapGitHubHttpError = (
     return createLibError({
       code: "REPO_NOT_FOUND",
       message: hasToken
-        ? "Repository not found or your token lacks access."
-        : "Repository not found. If it is private, expand 'Private repo? Add a token' and retry.",
+        ? "Repository not found or your token lacks access. Double-check the URL and token permissions."
+        : 'Repository not found. Check the URL spelling, or if it is private, expand "Private repo? Add a token" and retry.',
       retryable: false,
     });
   }
 
   return createLibError({
     code: "NETWORK_ERROR",
-    message: `GitHub API request failed with status ${response.status}.`,
+    message: `GitHub API request failed with status ${response.status}. Try again in a moment.`,
     retryable: response.status >= 500,
   });
 };
@@ -217,9 +248,14 @@ const fetchGitHubJson = async <T>(
       });
     }
 
+    const isOffline =
+      typeof navigator !== "undefined" && navigator.onLine === false;
+
     throw createLibError({
       code: "NETWORK_ERROR",
-      message: "Unable to reach api.github.com. Check your network connection.",
+      message: isOffline
+        ? "You appear to be offline. Reconnect to the internet and try scanning again."
+        : "Unable to reach api.github.com. Check your network connection and retry.",
       retryable: true,
     });
   }
@@ -290,6 +326,15 @@ export const scanGitHubRepo = async ({
     tokenBudgetCap,
   });
 
+  if (filtered.totalFilesScanned === 0) {
+    throw createLibError({
+      code: "EMPTY_REPO",
+      message:
+        "This repository has no readable files on its default branch yet.",
+      retryable: false,
+    });
+  }
+
   const hydratedFiles: RepoFile[] = [];
   for (
     let index = 0;
@@ -326,6 +371,7 @@ export const scanGitHubRepo = async ({
     url: metadata.html_url || coords.url,
     isPrivate: Boolean(metadata.private),
     defaultBranch,
+    ...(treeResponse.sha ? { commitSha: treeResponse.sha } : {}),
     highSignalFiles: hydratedFiles,
     excludedNoise: filtered.excludedNoise,
     totalFilesScanned: filtered.totalFilesScanned,

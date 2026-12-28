@@ -5,7 +5,7 @@ import { BEFORE_AND_AFTER_CONSTANTS } from "@/features/LandingPage/BeforeAndAfte
 import { BeforeAndAfterView } from "./BeforeAndAfterView";
 
 describe("BeforeAndAfterView", () => {
-  it("renders the #before-after section, both comparison cards, and all 6 bullet points", () => {
+  it("renders the evidence explanation and comparison table", () => {
     render(createElement(BeforeAndAfterView));
 
     const region = screen.getByRole("region", {
@@ -16,14 +16,17 @@ describe("BeforeAndAfterView", () => {
       BEFORE_AND_AFTER_CONSTANTS.SECTION_ID,
     );
 
-    BEFORE_AND_AFTER_CONSTANTS.CARDS.forEach((card) => {
-      expect(
-        screen.getByRole("heading", { level: 3, name: card.title }),
-      ).toBeInTheDocument();
+    expect(
+      screen.getByText(BEFORE_AND_AFTER_CONSTANTS.FOUND_DESCRIPTION),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(BEFORE_AND_AFTER_CONSTANTS.INFERRED_DESCRIPTION),
+    ).toBeInTheDocument();
 
-      card.points.forEach((point) => {
-        expect(screen.getByText(point)).toBeInTheDocument();
-      });
+    BEFORE_AND_AFTER_CONSTANTS.ROWS.forEach((row) => {
+      expect(screen.getByText(row.aspect)).toBeInTheDocument();
+      expect(screen.getByText(row.chatPaste)).toBeInTheDocument();
+      expect(screen.getByText(row.paliwanag)).toBeInTheDocument();
     });
   });
 });

@@ -4,7 +4,87 @@ export const DEMO_NOTES: GeneratedNotes = {
   repoFullName: "sample-dev/task-queue",
   generatedAt: "2026-12-26T00:00:00.000Z",
   provider: "demo",
+  model: "sample-fixture",
+  branch: "main",
+  commitSha: "sample",
+  filesAnalyzed: 6,
   source: "demo",
+  tldr: {
+    oneLiner:
+      "A PostgreSQL-backed TypeScript job queue using FOR UPDATE SKIP LOCKED to avoid running a separate Redis or RabbitMQ broker.",
+    pitch30s:
+      "This service implements a durable background job queue directly on PostgreSQL. Producers submit jobs to an idempotent Fastify endpoint validated with Zod, workers claim one row per transaction using FOR UPDATE SKIP LOCKED so concurrent replicas never double-process, and transient failures retry with capped jittered exponential backoff before moving to a dead-letter state.",
+  },
+  architecture: {
+    folderTree: [
+      {
+        path: "db/schema.sql",
+        purpose: "Defines the jobs table, idempotency constraint, and partial pending index.",
+      },
+      {
+        path: "src/api/enqueue.ts",
+        purpose: "Fastify HTTP edge validating job payloads with Zod and upserting rows.",
+      },
+      {
+        path: "src/queue/worker.ts",
+        purpose: "Transactional job claiming (SKIP LOCKED) and failure state transitions.",
+      },
+      {
+        path: "src/queue/retryPolicy.ts",
+        purpose: "Capped exponential backoff with random jitter to prevent retry storms.",
+      },
+    ],
+    requestLifecycle:
+      "HTTP POST /jobs → Zod schema validation → Postgres upsert on idempotency_key → Worker transaction claims oldest due pending row with SKIP LOCKED → Execution succeeds or reschedules via retryPolicy / dead-letters.",
+  },
+  readFirst: [
+    {
+      path: "db/schema.sql",
+      why: "Shows the entire queue state machine and partial index in 20 lines.",
+      readTime: "2 min",
+    },
+    {
+      path: "src/api/enqueue.ts",
+      why: "Explains request validation and idempotent conflict handling.",
+      readTime: "3 min",
+    },
+    {
+      path: "src/queue/worker.ts",
+      why: "Contains the FOR UPDATE SKIP LOCKED transaction and failure handling.",
+      readTime: "4 min",
+    },
+    {
+      path: "src/queue/retryPolicy.ts",
+      why: "Shows how backoff and jitter prevent thundering-herd retries.",
+      readTime: "1 min",
+    },
+  ],
+  glossary: [
+    {
+      term: "FOR UPDATE SKIP LOCKED",
+      definition:
+        "A PostgreSQL row-locking clause that locks matching rows while skipping rows already locked by concurrent transactions.",
+    },
+    {
+      term: "Partial index",
+      definition:
+        "A B-tree index scoped by a WHERE predicate (status = 'pending') so completed historical rows never bloat queue lookups.",
+    },
+    {
+      term: "Idempotency key",
+      definition:
+        "A client-supplied unique token allowing safe request retries without creating duplicate jobs.",
+    },
+    {
+      term: "Dead-letter state (DLQ)",
+      definition:
+        "Terminal status ('dead') for jobs that exceed max_attempts so poison pills do not block healthy queue traffic.",
+    },
+  ],
+  gaps: [
+    "No visibility-timeout sweeper query was found in the fetched files to recover jobs stuck in 'processing' if a worker crashes mid-flight.",
+    "Runtime throughput benchmarks and production connection-pool limits are not present in the repository.",
+  ],
   sections: [
     {
       key: "overview",

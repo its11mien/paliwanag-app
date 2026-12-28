@@ -303,10 +303,12 @@ export function DemoTour({
       aria-modal="true"
       aria-labelledby="demo-tour-title"
       aria-describedby="demo-tour-description"
+      data-lenis-prevent
       className={DEMO_TOUR_STYLES.PORTAL_ROOT}
     >
       <div
         aria-hidden="true"
+        data-lenis-prevent
         onClick={handleClose}
         className={
           spotlightRect
@@ -332,6 +334,7 @@ export function DemoTour({
       <div
         ref={cardRef}
         data-testid="demo-tour-card"
+        data-lenis-prevent
         className={cn(
           DEMO_TOUR_STYLES.CARD,
           !tooltipPos && DEMO_TOUR_STYLES.CARD_CENTERED,
@@ -351,7 +354,7 @@ export function DemoTour({
             size="icon"
             onClick={handleClose}
             aria-label="Close tour"
-            className="h-7 w-7 border border-white/10 bg-white/5 text-[#F4F7F5]/70 hover:border-[#5EE6B0]/40 hover:bg-white/10 hover:text-white focus-visible:ring-[#5EE6B0]"
+            className="h-9 w-9 text-tertiary hover:text-foreground"
           >
             <FiX aria-hidden="true" className="h-4 w-4" />
           </Button>
@@ -365,12 +368,7 @@ export function DemoTour({
         </p>
 
         <div className={DEMO_TOUR_STYLES.FOOTER}>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={handleClose}
-            className="px-2.5 text-[#D9F3E7]/70 hover:bg-white/5 hover:text-white focus-visible:ring-[#5EE6B0]"
-          >
+          <Button variant="ghost" size="sm" onClick={handleClose}>
             Skip
           </Button>
 
@@ -380,16 +378,10 @@ export function DemoTour({
               size="sm"
               onClick={handleBack}
               disabled={isFirstStep}
-              className="border-white/15 bg-white/5 text-[#F4F7F5] hover:border-[#5EE6B0]/40 hover:bg-white/10 hover:text-white focus-visible:ring-[#5EE6B0]"
             >
               Back
             </Button>
-            <Button
-              variant="accent"
-              size="sm"
-              onClick={handleNext}
-              className="px-3.5 font-semibold focus-visible:ring-white"
-            >
+            <Button variant="primary" size="sm" onClick={handleNext}>
               {isLastStep ? "Done" : "Next"}
             </Button>
           </div>

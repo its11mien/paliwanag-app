@@ -24,7 +24,7 @@ export function ProviderCardGrid({
     <div
       role="radiogroup"
       aria-label={groupAriaLabel}
-      className="grid grid-cols-1 gap-4 sm:grid-cols-3"
+      className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface"
     >
       {providers.map((provider) => {
         const isSelected = provider.id === selectedProvider;
@@ -37,32 +37,32 @@ export function ProviderCardGrid({
             aria-checked={isSelected}
             onClick={() => onSelectProvider(provider.id)}
             className={cn(
-              "flex min-h-[88px] flex-col justify-between rounded-2xl border p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background cursor-pointer",
+              "flex min-h-[56px] w-full items-center justify-between gap-4 px-5 py-3.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary cursor-pointer",
               isSelected
-                ? "border-primary bg-primary/[0.07] dark:border-[#5EE6B0] dark:bg-[#5EE6B0]/10"
-                : "border-black/10 bg-white hover:border-primary/45 dark:border-white/10 dark:bg-[#0F2820] dark:hover:border-[#5EE6B0]/45",
+                ? "bg-primary/[0.06]"
+                : "hover:bg-background/70",
             )}
           >
-            <div className="flex w-full items-center justify-between gap-2">
-              <span className="text-sm font-semibold text-foreground sm:text-base">
-                {provider.name}
-              </span>
+            <div className="flex items-center gap-3">
               <span
                 aria-hidden="true"
                 className={cn(
                   "inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors",
                   isSelected
                     ? "border-primary bg-primary text-primary-foreground"
-                    : "border-tertiary/40 bg-transparent dark:border-white/25",
+                    : "border-tertiary/50 bg-transparent",
                 )}
               >
                 {isSelected && <CheckIcon className="h-3 w-3" />}
               </span>
+              <span className="text-sm font-semibold text-foreground sm:text-base">
+                {provider.name}
+              </span>
             </div>
 
-            <p className="mt-2 font-mono text-xs text-tertiary dark:text-foreground/65">
+            <span className="font-mono text-xs text-tertiary">
               {provider.models}
-            </p>
+            </span>
           </button>
         );
       })}

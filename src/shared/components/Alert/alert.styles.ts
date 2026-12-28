@@ -1,10 +1,10 @@
 export const ALERT_STYLES = {
-  BASE: "flex items-start gap-3 rounded-xl border px-4 py-3 text-sm",
+  BASE: "flex items-start gap-3 rounded-lg border px-4 py-3 text-sm",
   TONES: {
-    info: "border-primary/25 bg-primary/10 text-foreground",
-    success: "border-success/25 bg-success-soft text-success",
-    warning: "border-warning/25 bg-warning-soft text-warning",
-    danger: "border-danger/25 bg-danger-soft text-danger",
+    info: "border-primary/25 bg-surface text-foreground",
+    success: "border-success/30 bg-success-soft text-success",
+    warning: "border-warning/30 bg-warning-soft text-warning",
+    danger: "border-danger/30 bg-danger-soft text-danger",
   },
   ICON: "mt-0.5 inline-flex shrink-0 items-center text-base",
   BODY: "min-w-0 flex-1 space-y-1",

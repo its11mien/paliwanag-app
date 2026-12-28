@@ -3,6 +3,15 @@ import type { RepoSource } from "@/lib/types/repo.types";
 
 export type ConfidenceTag = "found_in_code" | "inferred";
 
+export type QADifficulty = "Foundational" | "Intermediate" | "Deep-dive";
+
+export interface EvidenceRef {
+  readonly fileRef: string;
+  readonly lineStart?: number;
+  readonly lineEnd?: number;
+  readonly snippet?: string;
+}
+
 export type DataFlowNodeKind =
   | "client"
   | "api"
@@ -50,14 +59,47 @@ export interface NoteItem {
   readonly detail: string;
   readonly fileRef?: string;
   readonly tag: ConfidenceTag;
+  readonly evidence?: EvidenceRef;
+  readonly alternativeConsidered?: string;
+  readonly whatWouldChangeNext?: string;
 }
 
 export interface InterviewQA {
   readonly id: string;
   readonly question: string;
   readonly answer: string;
+  readonly shortAnswer30s?: string;
+  readonly followUp?: string;
+  readonly difficulty?: QADifficulty;
   readonly fileRef?: string;
   readonly tag: ConfidenceTag;
+  readonly evidence?: EvidenceRef;
+}
+
+export interface NotesTldr {
+  readonly oneLiner: string;
+  readonly pitch30s: string;
+}
+
+export interface ArchitectureFolderEntry {
+  readonly path: string;
+  readonly purpose: string;
+}
+
+export interface NotesArchitecture {
+  readonly folderTree: readonly ArchitectureFolderEntry[];
+  readonly requestLifecycle: string;
+}
+
+export interface ReadFirstEntry {
+  readonly path: string;
+  readonly why: string;
+  readonly readTime: string;
+}
+
+export interface GlossaryEntry {
+  readonly term: string;
+  readonly definition: string;
 }
 
 export type NoteSectionKey =
@@ -81,7 +123,17 @@ export interface GeneratedNotes {
   readonly repoFullName: string;
   readonly generatedAt: string;
   readonly provider: AiProvider | "demo";
+  readonly model?: string;
+  readonly branch?: string;
+  readonly commitSha?: string;
+  readonly filesAnalyzed?: number;
   readonly source: RepoSource;
+  readonly tldr?: NotesTldr;
+  readonly architecture?: NotesArchitecture;
+  readonly readFirst?: readonly ReadFirstEntry[];
+  readonly glossary?: readonly GlossaryEntry[];
+  readonly gaps?: readonly string[];
+  readonly partialNote?: string;
   readonly sections: readonly NoteSection[];
   readonly qas: readonly InterviewQA[];
 }

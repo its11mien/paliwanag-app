@@ -116,9 +116,9 @@ describe("HeaderView", () => {
     });
 
     expect(
-      screen.getByRole("button", {
-        name: UI_CONSTANTS.THEME_SWITCH_TO_LIGHT_LABEL,
-      }),
+      screen.getAllByRole("button", {
+        name: UI_CONSTANTS.THEME_SWITCH_TO_DARK_LABEL,
+      })[0],
     ).toBeInTheDocument();
   });
 
@@ -145,39 +145,39 @@ describe("HeaderView", () => {
   it("updates the active nav link when scroll spy reports an intersecting section", () => {
     render(createElement(HeaderView));
 
-    const sampleSection = document.getElementById("sample")!;
+    const faqSection = document.getElementById("faq")!;
 
     act(() => {
-      triggerObserver?.([createIntersectionEntry(sampleSection, true, 0.9)]);
+      triggerObserver?.([createIntersectionEntry(faqSection, true, 0.9)]);
     });
 
-    expect(screen.getByRole("link", { name: "Sample" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "FAQ" })).toHaveAttribute(
       "aria-current",
       "location",
     );
   });
 
-  it("toggles dark and light mode via the header theme button", async () => {
+  it("toggles light and dark mode via the header theme button", async () => {
     const user = userEvent.setup();
     render(createElement(HeaderView));
 
-    const darkModeToggle = screen.getByRole("button", {
-      name: UI_CONSTANTS.THEME_SWITCH_TO_LIGHT_LABEL,
-    });
-    expect(
-      document.documentElement.classList.contains(THEME_CONSTANTS.DARK_CLASS_NAME),
-    ).toBe(true);
-
-    await user.click(darkModeToggle);
-
-    expect(
-      screen.getByRole("button", {
-        name: UI_CONSTANTS.THEME_SWITCH_TO_DARK_LABEL,
-      }),
-    ).toBeInTheDocument();
+    const lightModeToggle = screen.getAllByRole("button", {
+      name: UI_CONSTANTS.THEME_SWITCH_TO_DARK_LABEL,
+    })[0];
     expect(
       document.documentElement.classList.contains(THEME_CONSTANTS.DARK_CLASS_NAME),
     ).toBe(false);
-    expect(window.localStorage.getItem(THEME_CONSTANTS.STORAGE_KEY)).toBe("light");
+
+    await user.click(lightModeToggle);
+
+    expect(
+      screen.getAllByRole("button", {
+        name: UI_CONSTANTS.THEME_SWITCH_TO_LIGHT_LABEL,
+      })[0],
+    ).toBeInTheDocument();
+    expect(
+      document.documentElement.classList.contains(THEME_CONSTANTS.DARK_CLASS_NAME),
+    ).toBe(true);
+    expect(window.localStorage.getItem(THEME_CONSTANTS.STORAGE_KEY)).toBe("dark");
   });
 });

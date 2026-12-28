@@ -2,43 +2,67 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* Annotated Field Notebook — Light (default) */
+  --background: #f7f5ef;
+  --surface: #fbfaf6;
+  --foreground: #14201a;
+  --border-line: rgba(20, 32, 26, 0.12);
 
   /* Brand */
-  --color-primary: #0f6b4f;
-  --color-primary-foreground: #ffffff;
-  --color-secondary: #0b1f18;
-  --color-tertiary: #5c6660;
-  --color-accent: #5ee6b0;
+  --color-primary: #1f5c45;
+  --color-primary-foreground: #fbfaf6;
+  --color-secondary: #14201a;
+  --color-tertiary: #5a655e;
+  --color-accent: #f2c94c;
+  --color-highlight: #f2c94c;
+  --color-highlight-soft: rgba(242, 201, 76, 0.28);
 
   /* Semantic Status */
-  --color-success: #1e7a46;
-  --color-success-soft: #e6f4ea;
+  --color-success: #1f5c45;
+  --color-success-soft: rgba(31, 92, 69, 0.1);
   --color-warning: #9a5b00;
-  --color-warning-soft: #fff4dc;
+  --color-warning-soft: rgba(154, 91, 0, 0.1);
   --color-danger: #b3261e;
-  --color-danger-soft: #fdecea;
+  --color-danger-soft: rgba(179, 38, 30, 0.08);
 }
 
 .dark {
-  --background: #0b1f18;
-  --foreground: #f4f7f5;
+  /* Annotated Field Notebook — Dark */
+  --background: #0e1512;
+  --surface: #141d19;
+  --foreground: #e8eeea;
+  --border-line: rgba(244, 247, 245, 0.1);
 
-  --color-primary: #5ee6b0;
-  --color-primary-foreground: #0b1f18;
+  --color-primary: #7fd6b0;
+  --color-primary-foreground: #0e1512;
+  --color-secondary: #141d19;
+  --color-tertiary: #98a59e;
+  --color-accent: #e8c45a;
+  --color-highlight: #e8c45a;
+  --color-highlight-soft: rgba(232, 196, 90, 0.2);
+
+  --color-success: #7fd6b0;
+  --color-success-soft: rgba(127, 214, 176, 0.12);
+  --color-warning: #e5a94c;
+  --color-warning-soft: rgba(229, 169, 76, 0.14);
+  --color-danger: #e87d75;
+  --color-danger-soft: rgba(232, 125, 117, 0.14);
 }
 
 @theme inline {
   --color-background: var(--background);
+  --color-surface: var(--surface);
   --color-foreground: var(--foreground);
+  --color-line: var(--border-line);
 
-  /* Brand & Status tokens for Tailwind utilities (bg-primary, text-success, etc.) */
+  /* Brand & Status tokens */
   --color-primary: var(--color-primary);
   --color-primary-foreground: var(--color-primary-foreground);
   --color-secondary: var(--color-secondary);
   --color-tertiary: var(--color-tertiary);
   --color-accent: var(--color-accent);
+  --color-highlight: var(--color-highlight);
+  --color-highlight-soft: var(--color-highlight-soft);
   --color-success: var(--color-success);
   --color-success-soft: var(--color-success-soft);
   --color-warning: var(--color-warning);
@@ -46,7 +70,26 @@
   --color-danger: var(--color-danger);
   --color-danger-soft: var(--color-danger-soft);
 
-  /* Fonts */
+  /* Typography */
+  --font-serif: var(--font-newsreader), Georgia, "Times New Roman", serif;
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+}
+
+/* Field notebook highlighter marker utility */
+.nb-mark {
+  background: linear-gradient(
+    to top,
+    var(--color-highlight-soft) 0%,
+    var(--color-highlight-soft) 45%,
+    transparent 45%
+  );
+  padding-inline: 0.15em;
+  border-radius: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
 }

@@ -1,8 +1,9 @@
 "use client";
 
-import { useId } from "react";
+import { useId, useState } from "react";
 import type { IconType } from "react-icons";
 import { getEvidenceBadgeMeta } from "@/features/Notes/model/utils/notesView.utils";
+import type { SelectedEvidenceItem } from "@/features/Notes/view/components/EvidencePanel";
 import type { InterviewQA } from "@/lib/types/notes.types";
 import { Badge } from "@/shared/components/Badge/Badge";
 import { Button } from "@/shared/components/Button/Button";
@@ -11,8 +12,10 @@ import { cn } from "@/shared/utils/cn.utils";
 export interface InterviewQAsSectionContentProps {
   qas: readonly InterviewQA[];
   practiceMode: boolean;
+  filterMissedOnly?: boolean;
   revealedQAs: ReadonlySet<number>;
   masteredQAs: ReadonlySet<number>;
+  reviewAgainQAs?: ReadonlySet<number>;
   masteredCount: number;
   practicePercent: number;
   practiceProgressLabel: string;
@@ -28,13 +31,18 @@ export interface InterviewQAsSectionContentProps {
   CodeIcon: IconType;
   onToggleRevealQA: (index: number) => void;
   onToggleMasteredQA: (index: number) => void;
+  onToggleReviewAgainQA?: (index: number) => void;
+  onToggleFilterMissedOnly?: () => void;
+  onSelectEvidence?: (item: SelectedEvidenceItem) => void;
 }
 
 export function InterviewQAsSectionContent({
   qas,
   practiceMode,
+  filterMissedOnly = false,
   revealedQAs,
   masteredQAs,
+  reviewAgainQAs = new Set<number>(),
   masteredCount,
   practicePercent,
   practiceProgressLabel,
@@ -50,20 +58,48 @@ export function InterviewQAsSectionContent({
   CodeIcon,
   onToggleRevealQA,
   onToggleMasteredQA,
+  onToggleReviewAgainQA,
+  onToggleFilterMissedOnly,
+  onSelectEvidence,
 }: InterviewQAsSectionContentProps) {
   const baseId = useId();
+  const [mobileCardIndex, setMobileCardIndex] = useState(0);
+
+  const visibleEntries = qas
+    .map((qa, index) => ({ qa, index }))
+    .filter(({ index }) =>
+      filterMissedOnly ? reviewAgainQAs.has(index) || !masteredQAs.has(index) : true,
+    );
+
+  const safeMobileIndex =
+    visibleEntries.length > 0
+      ? Math.min(mobileCardIndex, visibleEntries.length - 1)
+      : 0;
+  const activeMobileEntry = visibleEntries[safeMobileIndex];
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       {practiceMode && (
-        <div className="rounded-xl border border-primary/25 bg-primary/[0.06] p-4 dark:border-[#5EE6B0]/25 dark:bg-[#5EE6B0]/10">
-          <div className="flex items-center justify-between gap-2 text-xs sm:text-sm">
+        <div className="space-y-3 rounded-lg border border-line bg-background p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
             <span className="font-semibold text-foreground">
               {practiceProgressLabel}
             </span>
-            <span className="font-mono font-semibold text-primary">
-              {masteredCount} / {qas.length} {gotItSuffix}
-            </span>
+            <div className="flex items-center gap-3">
+              <span className="font-mono text-xs font-semibold text-primary">
+                {masteredCount} / {qas.length} {gotItSuffix}
+              </span>
+              {onToggleFilterMissedOnly && (
+                <Button
+                  variant={filterMissedOnly ? "primary" : "outline"}
+                  size="xs"
+                  aria-pressed={filterMissedOnly}
+                  onClick={onToggleFilterMissedOnly}
+                >
+                  Review the ones I missed
+                </Button>
+              )}
+            </div>
           </div>
 
           <div
@@ -72,7 +108,7 @@ export function InterviewQAsSectionContent({
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={practicePercent}
-            className="mt-2.5 h-2.5 w-full overflow-hidden rounded-full bg-primary/15 dark:bg-white/15"
+            className="h-2 w-full overflow-hidden rounded-full bg-line"
           >
             <div
               className="h-full rounded-full bg-primary transition-all duration-300"
@@ -82,47 +118,161 @@ export function InterviewQAsSectionContent({
         </div>
       )}
 
-      <ol className="space-y-3">
-        {qas.map((qa, index) => {
+      {/* Mobile one-question-at-a-time flashcard in Practice mode */}
+      {practiceMode && activeMobileEntry && (
+        <div className="space-y-4 rounded-lg border border-line bg-background p-4 sm:hidden">
+          <div className="flex items-center justify-between gap-2 text-xs text-tertiary">
+            <span className="font-mono font-semibold text-foreground">
+              Question {safeMobileIndex + 1} of {visibleEntries.length}
+            </span>
+            {activeMobileEntry.qa.difficulty && (
+              <span className="font-mono">{activeMobileEntry.qa.difficulty}</span>
+            )}
+          </div>
+
+          <p className="font-serif text-xl leading-snug text-foreground">
+            {activeMobileEntry.qa.question}
+          </p>
+
+          <Button
+            variant="outline"
+            size="md"
+            fullWidth
+            aria-expanded={revealedQAs.has(activeMobileEntry.index)}
+            onClick={() => onToggleRevealQA(activeMobileEntry.index)}
+          >
+            {revealedQAs.has(activeMobileEntry.index) ? hideLabel : revealLabel}
+          </Button>
+
+          {revealedQAs.has(activeMobileEntry.index) && (
+            <div className="space-y-3 border-t border-line pt-3 text-sm leading-relaxed">
+              {activeMobileEntry.qa.shortAnswer30s && (
+                <div className="border-l-2 border-highlight bg-highlight-soft/35 px-3 py-2">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-foreground">
+                    Say it in 30 seconds
+                  </p>
+                  <p className="mt-1 text-sm text-foreground">
+                    {activeMobileEntry.qa.shortAnswer30s}
+                  </p>
+                </div>
+              )}
+              <p className="text-foreground/90">{activeMobileEntry.qa.answer}</p>
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 gap-2.5 pt-1">
+            {onToggleReviewAgainQA && (
+              <Button
+                variant="outline"
+                size="md"
+                aria-pressed={reviewAgainQAs.has(activeMobileEntry.index)}
+                onClick={() => onToggleReviewAgainQA(activeMobileEntry.index)}
+                className={cn(
+                  "min-h-[44px]",
+                  reviewAgainQAs.has(activeMobileEntry.index) &&
+                    "border-warning bg-warning-soft text-warning",
+                )}
+              >
+                Review again
+              </Button>
+            )}
+            <Button
+              variant="outline"
+              size="md"
+              aria-pressed={masteredQAs.has(activeMobileEntry.index)}
+              leftIcon={<CheckIcon className="h-4 w-4" />}
+              onClick={() => onToggleMasteredQA(activeMobileEntry.index)}
+              className={cn(
+                "min-h-[44px]",
+                masteredQAs.has(activeMobileEntry.index) &&
+                  "border-primary bg-primary/10 text-primary",
+              )}
+            >
+              {masteredQAs.has(activeMobileEntry.index)
+                ? masteredLabel
+                : markMasteredLabel}
+            </Button>
+          </div>
+
+          <div className="flex items-center justify-between gap-2 border-t border-line pt-3">
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={safeMobileIndex === 0}
+              onClick={() =>
+                setMobileCardIndex((prev) => Math.max(0, prev - 1))
+              }
+            >
+              Previous
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={safeMobileIndex >= visibleEntries.length - 1}
+              onClick={() =>
+                setMobileCardIndex((prev) =>
+                  Math.min(visibleEntries.length - 1, prev + 1),
+                )
+              }
+            >
+              Next
+            </Button>
+          </div>
+        </div>
+      )}
+
+      <ol className={cn("divide-y divide-line", practiceMode && "hidden sm:block")}>
+        {visibleEntries.map(({ qa, index }) => {
           const isRevealed = revealedQAs.has(index);
           const isMastered = masteredQAs.has(index);
+          const isReviewAgain = reviewAgainQAs.has(index);
           const answerId = `${baseId}-qa-${index}`;
           const badge = getEvidenceBadgeMeta(qa.tag);
+          const fileRef = qa.evidence?.fileRef ?? qa.fileRef;
 
           return (
-            <li
-              key={qa.id}
-              className="overflow-hidden rounded-xl border border-black/10 bg-[#F7F9F8] transition-colors dark:border-white/10 dark:bg-secondary/50"
-            >
+            <li key={qa.id} className="py-4 first:pt-0 last:pb-0">
               <button
                 type="button"
                 aria-expanded={isRevealed}
                 aria-controls={answerId}
+                aria-label={`${qa.question} — ${isRevealed ? hideLabel : revealLabel}`}
                 onClick={() => onToggleRevealQA(index)}
-                className="flex min-h-[52px] w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-primary/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary cursor-pointer dark:hover:bg-white/[0.03]"
+                className="flex min-h-[48px] w-full items-start justify-between gap-3 text-left transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer"
               >
-                <div className="flex min-w-0 flex-1 items-center gap-3">
+                <div className="flex min-w-0 flex-1 items-start gap-3">
                   <span
                     className={cn(
-                      "inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full font-mono text-xs font-bold",
+                      "mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border font-mono text-xs font-semibold",
                       isMastered
-                        ? "bg-success text-white dark:bg-[#5EE6B0] dark:text-[#0B1F18]"
-                        : "bg-primary/15 text-primary dark:bg-[#5EE6B0]/15 dark:text-[#5EE6B0]",
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : isReviewAgain
+                          ? "border-warning bg-warning-soft text-warning"
+                          : "border-line bg-background text-tertiary",
                     )}
                   >
                     {index + 1}
                   </span>
-                  <span className="text-sm font-semibold text-foreground">
-                    {qa.question}
-                  </span>
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <span className="block text-base font-semibold leading-snug text-foreground [overflow-wrap:anywhere]">
+                      {qa.question}
+                    </span>
+                    {qa.difficulty && (
+                      <span className="inline-block font-mono text-xs text-tertiary">
+                        {qa.difficulty}
+                      </span>
+                    )}
+                  </div>
                 </div>
 
-                <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-semibold text-primary">
-                  <span>{isRevealed ? hideLabel : revealLabel}</span>
+                <span
+                  aria-hidden="true"
+                  className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-primary"
+                >
                   {isRevealed ? (
-                    <ChevronUpIcon aria-hidden="true" className="h-4 w-4" />
+                    <ChevronUpIcon className="h-4 w-4" />
                   ) : (
-                    <ChevronDownIcon aria-hidden="true" className="h-4 w-4" />
+                    <ChevronDownIcon className="h-4 w-4" />
                   )}
                 </span>
               </button>
@@ -130,40 +280,86 @@ export function InterviewQAsSectionContent({
               {isRevealed && (
                 <div
                   id={answerId}
-                  className="space-y-3 border-t border-black/10 bg-white px-4 py-4 dark:border-white/10 dark:bg-[#0F2820]"
+                  className="mt-3 space-y-3.5 pl-9 text-sm leading-relaxed sm:text-base"
                 >
-                  <p className="text-sm leading-relaxed text-foreground">
-                    {qa.answer}
-                  </p>
+                  {qa.shortAnswer30s && (
+                    <div className="border-l-2 border-highlight bg-highlight-soft/35 px-3.5 py-2.5">
+                      <p className="text-xs font-semibold uppercase tracking-wider text-foreground">
+                        Say it in 30 seconds
+                      </p>
+                      <p className="mt-1 text-sm text-foreground">
+                        {qa.shortAnswer30s}
+                      </p>
+                    </div>
+                  )}
+
+                  <p className="text-foreground/90">{qa.answer}</p>
+
+                  {qa.followUp && (
+                    <p className="text-sm text-tertiary">
+                      <span className="font-semibold text-foreground">
+                        Likely follow-up:{" "}
+                      </span>
+                      {qa.followUp}
+                    </p>
+                  )}
 
                   <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                     <div className="flex flex-wrap items-center gap-2.5">
                       <Badge tone={badge.tone} size="sm" withDot>
                         {badge.label}
                       </Badge>
-                      {qa.fileRef && (
-                        <span className="inline-flex items-center gap-1 font-mono text-xs text-primary">
+                      {fileRef && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onSelectEvidence?.({
+                              title: qa.question,
+                              tag: qa.tag,
+                              fileRef,
+                              lineStart: qa.evidence?.lineStart,
+                              lineEnd: qa.evidence?.lineEnd,
+                              snippet: qa.evidence?.snippet,
+                              summary: qa.answer,
+                            })
+                          }
+                          className="inline-flex items-center gap-1 font-mono text-xs text-primary underline-offset-4 hover:underline cursor-pointer"
+                        >
                           <CodeIcon aria-hidden="true" className="h-3.5 w-3.5" />
-                          <span>{qa.fileRef}</span>
-                        </span>
+                          <span>{fileRef}</span>
+                        </button>
                       )}
                     </div>
 
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      aria-pressed={isMastered}
-                      leftIcon={<CheckIcon className="h-3.5 w-3.5" />}
-                      onClick={() => onToggleMasteredQA(index)}
-                      className={cn(
-                        "min-h-[44px] rounded-xl px-3.5 py-2 font-semibold",
-                        isMastered
-                          ? "border-success bg-success-soft text-success hover:border-success hover:text-success dark:border-[#5EE6B0] dark:bg-[#5EE6B0]/15 dark:text-[#5EE6B0]"
-                          : "border-black/15 bg-background text-foreground dark:border-white/15 dark:bg-secondary/70",
+                    <div className="flex flex-wrap items-center gap-2">
+                      {onToggleReviewAgainQA && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          aria-pressed={isReviewAgain}
+                          onClick={() => onToggleReviewAgainQA(index)}
+                          className={cn(
+                            isReviewAgain &&
+                              "border-warning bg-warning-soft text-warning",
+                          )}
+                        >
+                          Review again
+                        </Button>
                       )}
-                    >
-                      {isMastered ? masteredLabel : markMasteredLabel}
-                    </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        aria-pressed={isMastered}
+                        leftIcon={<CheckIcon className="h-3.5 w-3.5" />}
+                        onClick={() => onToggleMasteredQA(index)}
+                        className={cn(
+                          isMastered &&
+                            "border-primary bg-primary/10 text-primary",
+                        )}
+                      >
+                        {isMastered ? masteredLabel : markMasteredLabel}
+                      </Button>
+                    </div>
                   </div>
                 </div>
               )}

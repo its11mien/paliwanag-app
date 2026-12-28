@@ -35,14 +35,14 @@ describe("useTheme", () => {
     vi.restoreAllMocks();
   });
 
-  it("defaults to dark mode when no storage or system preference is set without writing to storage", () => {
+  it("defaults to light mode when no storage or system preference is set without writing to storage", () => {
     const { result } = renderHook(() => useTheme());
 
-    expect(result.current.theme).toBe("dark");
-    expect(result.current.isDark).toBe(true);
+    expect(result.current.theme).toBe("light");
+    expect(result.current.isDark).toBe(false);
     expect(
       document.documentElement.classList.contains(THEME_CONSTANTS.DARK_CLASS_NAME),
-    ).toBe(true);
+    ).toBe(false);
     expect(window.localStorage.getItem(THEME_CONSTANTS.STORAGE_KEY)).toBeNull();
   });
 
@@ -86,20 +86,20 @@ describe("useTheme", () => {
     act(() => {
       result.current.toggleTheme();
     });
-    expect(result.current.theme).toBe("light");
-    expect(window.localStorage.getItem(THEME_CONSTANTS.STORAGE_KEY)).toBe("light");
-    expect(
-      document.documentElement.classList.contains(THEME_CONSTANTS.DARK_CLASS_NAME),
-    ).toBe(false);
-
-    act(() => {
-      result.current.setTheme("dark");
-    });
     expect(result.current.theme).toBe("dark");
     expect(window.localStorage.getItem(THEME_CONSTANTS.STORAGE_KEY)).toBe("dark");
     expect(
       document.documentElement.classList.contains(THEME_CONSTANTS.DARK_CLASS_NAME),
     ).toBe(true);
+
+    act(() => {
+      result.current.setTheme("light");
+    });
+    expect(result.current.theme).toBe("light");
+    expect(window.localStorage.getItem(THEME_CONSTANTS.STORAGE_KEY)).toBe("light");
+    expect(
+      document.documentElement.classList.contains(THEME_CONSTANTS.DARK_CLASS_NAME),
+    ).toBe(false);
   });
 
   it("handles restricted localStorage gracefully while still allowing toggles", () => {
@@ -111,14 +111,14 @@ describe("useTheme", () => {
     });
 
     const { result } = renderHook(() => useTheme());
-    expect(result.current.theme).toBe("dark");
+    expect(result.current.theme).toBe("light");
 
     act(() => {
       result.current.toggleTheme();
     });
-    expect(result.current.theme).toBe("light");
+    expect(result.current.theme).toBe("dark");
     expect(
       document.documentElement.classList.contains(THEME_CONSTANTS.DARK_CLASS_NAME),
-    ).toBe(false);
+    ).toBe(true);
   });
 });

@@ -1,9 +1,13 @@
+"use client";
+
+import { useState } from "react";
 import type { IconType } from "react-icons";
 import type {
   NotesNavEntry,
   NotesSectionIconKey,
   NotesSectionId,
 } from "@/features/Notes/model/types/notesView.types";
+import { Button } from "@/shared/components/Button/Button";
 import { cn } from "@/shared/utils/cn.utils";
 
 export interface NotesSidebarNavProps {
@@ -21,36 +25,136 @@ export function NotesSidebarNav({
   activeSection,
   onSelectSection,
 }: NotesSidebarNavProps) {
-  return (
-    <nav
-      aria-label={ariaLabel}
-      className="rounded-2xl border border-black/10 bg-white p-3 transition-colors lg:sticky lg:top-20 dark:border-white/10 dark:bg-[#0F2820]"
-    >
-      <ul className="flex flex-row gap-1.5 overflow-x-auto lg:flex-col">
-        {entries.map((entry) => {
-          const isActive = activeSection === entry.id;
-          const Icon = sectionIcons[entry.icon];
+  const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
 
-          return (
-            <li key={entry.id} className="shrink-0 lg:shrink">
-              <button
-                type="button"
-                aria-current={isActive ? "true" : undefined}
-                onClick={() => onSelectSection(entry.id)}
-                className={cn(
-                  "flex min-h-[44px] w-full items-center gap-2.5 whitespace-nowrap rounded-xl px-3.5 py-2.5 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer",
-                  isActive
-                    ? "bg-primary/12 font-semibold text-primary dark:bg-[#5EE6B0]/15 dark:text-[#5EE6B0]"
-                    : "text-tertiary hover:bg-primary/[0.04] hover:text-foreground dark:text-foreground/70 dark:hover:bg-white/5 dark:hover:text-foreground",
-                )}
+  const activeIndex = Math.max(
+    0,
+    entries.findIndex((entry) => entry.id === activeSection),
+  );
+  const progressPercent =
+    entries.length > 1
+      ? Math.round(((activeIndex + 1) / entries.length) * 100)
+      : 100;
+
+  return (
+    <>
+      <nav
+        aria-label={ariaLabel}
+        data-tour="chapters-nav"
+        className="sticky top-16 z-20 -mx-5 border-b border-line bg-background px-5 py-2 [@media(max-height:460px)]:top-12 lg:sticky lg:top-20 lg:mx-0 lg:rounded-lg lg:border lg:bg-surface lg:p-3"
+      >
+        {/* Reading progress line (desktop) */}
+        <div className="mb-3 hidden space-y-1.5 px-2 pt-1 lg:block">
+          <div className="flex items-center justify-between text-xs text-tertiary">
+            <span className="font-mono uppercase tracking-wider">Chapters</span>
+            <span className="font-mono">
+              {activeIndex + 1} / {entries.length}
+            </span>
+          </div>
+          <div className="h-0.5 w-full overflow-hidden rounded-full bg-line">
+            <div
+              className="h-full bg-primary transition-all duration-300"
+              style={{ width: `${progressPercent}%` }}
+            />
+          </div>
+        </div>
+
+        {/* Mobile row: horizontal chips + Chapters bottom-sheet button */}
+        <div className="flex items-center gap-2 lg:block">
+          <ul className="flex flex-1 flex-row gap-1.5 overflow-x-auto lg:flex-col">
+            {entries.map((entry, idx) => {
+              const isActive = activeSection === entry.id;
+              const Icon = sectionIcons[entry.icon];
+
+              return (
+                <li key={entry.id} className="shrink-0 lg:shrink">
+                  <button
+                    type="button"
+                    aria-current={isActive ? "true" : undefined}
+                    onClick={() => onSelectSection(entry.id)}
+                    className={cn(
+                      "flex min-h-[40px] w-full items-center gap-2 whitespace-nowrap rounded-md px-3 py-2 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer",
+                      isActive
+                        ? "bg-primary/10 font-medium text-primary"
+                        : "text-tertiary hover:bg-foreground/[0.04] hover:text-foreground",
+                    )}
+                  >
+                    <span className="hidden font-mono text-xs text-tertiary lg:inline">
+                      0{idx + 1}
+                    </span>
+                    <Icon aria-hidden="true" className="h-4 w-4 shrink-0 lg:hidden" />
+                    <span>{entry.label}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setMobileSheetOpen(true)}
+            className="min-h-[40px] shrink-0 lg:hidden"
+          >
+            Chapters
+          </Button>
+        </div>
+      </nav>
+
+      {/* Mobile Chapters bottom sheet */}
+      {mobileSheetOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Chapters"
+          data-lenis-prevent
+          className="fixed inset-0 z-[90] flex items-end bg-foreground/40 lg:hidden dark:bg-black/65"
+          onClick={() => setMobileSheetOpen(false)}
+        >
+          <div
+            data-lenis-prevent
+            onClick={(event) => event.stopPropagation()}
+            className="w-full rounded-t-xl border-t border-line bg-surface p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]"
+          >
+            <div className="mb-3 flex items-center justify-between border-b border-line pb-2.5">
+              <p className="font-mono text-xs font-semibold uppercase tracking-wider text-tertiary">
+                Jump to chapter
+              </p>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setMobileSheetOpen(false)}
               >
-                <Icon aria-hidden="true" className="h-4 w-4 shrink-0" />
-                <span>{entry.label}</span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-    </nav>
+                Close
+              </Button>
+            </div>
+            <ol className="divide-y divide-line">
+              {entries.map((entry, idx) => (
+                <li key={entry.id}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onSelectSection(entry.id);
+                      setMobileSheetOpen(false);
+                    }}
+                    className={cn(
+                      "flex min-h-[48px] w-full items-center gap-3 text-left text-base cursor-pointer",
+                      activeSection === entry.id
+                        ? "font-semibold text-primary"
+                        : "text-foreground",
+                    )}
+                  >
+                    <span className="font-mono text-xs text-tertiary">
+                      0{idx + 1}
+                    </span>
+                    <span>{entry.label}</span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </div>
+      )}
+    </>
   );
 }

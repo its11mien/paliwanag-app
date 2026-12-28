@@ -11,11 +11,13 @@ import {
   FiCompass,
   FiCopy,
   FiDownload,
+  FiExternalLink,
   FiGitBranch,
   FiGithub,
   FiHelpCircle,
   FiLayers,
   FiSliders,
+  FiX,
 } from "react-icons/fi";
 import { LuGraduationCap } from "react-icons/lu";
 import type {
@@ -57,7 +59,7 @@ export const NOTES_CONSTANTS = {
   NAV_ENTRIES,
   HEADER: {
     SAMPLE_BADGE: "Sample",
-    START_TOUR_LABEL: "Start Tour",
+    START_TOUR_LABEL: "Take the tour",
     BASED_ON_PREFIX: "Based on",
     FILES_UNIT: "files",
     FILE_UNIT: "file",
@@ -117,7 +119,9 @@ export const NOTES_CONSTANTS = {
     COMPASS: FiCompass,
     COPY: FiCopy,
     DOWNLOAD: FiDownload,
+    EXTERNAL_LINK: FiExternalLink,
     GITHUB: FiGithub,
     PRACTICE: LuGraduationCap,
+    CLOSE: FiX,
   },
 } as const;

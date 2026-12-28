@@ -6,7 +6,6 @@ import { HERO_CONSTANTS } from "@/features/LandingPage/Hero/model/constants/hero
 import type { HeroSubmitPayload } from "@/features/LandingPage/Hero/model/types/heroView.types";
 import { useHeroRepoForm } from "@/features/LandingPage/Hero/viewmodel/useHeroRepoForm";
 import { useSamplePreview } from "@/features/LandingPage/Hero/viewmodel/useSamplePreview";
-import { Badge } from "@/shared/components/Badge/Badge";
 import { Button } from "@/shared/components/Button/Button";
 import { Input } from "@/shared/components/Input/Input";
 import { ROUTE_PATHS } from "@/shared/constants/routes.constants";
@@ -61,47 +60,25 @@ export function HeroView({ onScan, onTryDemo }: HeroViewProps) {
   });
 
   const { isAnswerRevealed, toggleAnswer } = useSamplePreview();
-  const DemoIcon = HERO_CONSTANTS.ICONS.DEMO;
   const GithubIcon = HERO_CONSTANTS.ICONS.GITHUB;
   const ArrowRightIcon = HERO_CONSTANTS.ICONS.ARROW_RIGHT;
 
   return (
     <section
       aria-labelledby={headlineId}
-      className="flex min-h-[calc(100vh-4rem)] w-full items-center py-8 md:py-12"
+      className="flex min-h-svh w-full items-center py-14 md:py-20 lg:py-24"
     >
-      <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-8 px-4 md:px-6 lg:gap-10 lg:px-8">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <Badge
-            tone="primary"
-            withDot
-            className="border border-primary/25 px-3 py-1.5 text-xs sm:text-sm"
-          >
-            {HERO_CONSTANTS.TOP_ROW.PILL_LABEL}
-          </Badge>
-
-          <Button
-            variant="outline"
-            isLoading={pendingAction === "demo"}
-            disabled={pendingAction !== null}
-            leftIcon={<DemoIcon className="h-4 w-4 text-primary" />}
-            onClick={handleTryDemo}
-            className="min-h-[44px] rounded-xl px-4"
-          >
-            {HERO_CONSTANTS.TOP_ROW.DEMO_BUTTON_LABEL}
-          </Button>
-        </div>
-
-        <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-12">
+      <div className="mx-auto w-full max-w-[1400px] px-5 md:px-8 xl:px-10">
+        <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12 lg:gap-14">
           <div className="flex flex-col gap-6 lg:col-span-7">
             <div className="space-y-4">
               <h1
                 id={headlineId}
-                className="max-w-2xl text-4xl font-bold tracking-tight text-foreground sm:text-5xl lg:text-[56px] lg:leading-[1.08]"
+                className="max-w-3xl font-serif text-[clamp(44px,5.2vw,80px)] font-normal leading-[1.05] tracking-tight text-foreground"
               >
                 {HERO_CONSTANTS.COPY.HEADLINE}
               </h1>
-              <p className="max-w-xl text-base leading-relaxed text-tertiary sm:text-lg dark:text-foreground/75">
+              <p className="max-w-xl text-base leading-relaxed text-tertiary sm:text-lg lg:text-xl">
                 {HERO_CONSTANTS.COPY.SUBHEADLINE}
               </p>
             </div>
@@ -126,23 +103,39 @@ export function HeroView({ onScan, onTryDemo }: HeroViewProps) {
                   leftAddon={
                     <GithubIcon
                       aria-hidden="true"
-                      className="h-5 w-5 text-tertiary dark:text-foreground/60"
+                      className="h-5 w-5 text-tertiary"
                     />
                   }
                   containerClassName="flex-1"
-                  className="text-sm placeholder:text-tertiary dark:placeholder:text-foreground/50"
                 />
 
                 <Button
                   type="submit"
                   variant="primary"
+                  size="lg"
                   isLoading={pendingAction === "scan"}
                   disabled={pendingAction !== null}
                   rightIcon={<ArrowRightIcon className="h-4 w-4" />}
-                  className="min-h-[44px] h-12 shrink-0 rounded-xl px-6 text-sm font-semibold"
+                  className="shrink-0"
                 >
                   {HERO_CONSTANTS.FORM.SCAN_BUTTON_LABEL}
                 </Button>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3 pt-1">
+                <Button
+                  variant="outline"
+                  size="md"
+                  isLoading={pendingAction === "demo"}
+                  disabled={pendingAction !== null}
+                  onClick={handleTryDemo}
+                >
+                  {HERO_CONSTANTS.TOP_ROW.DEMO_BUTTON_LABEL}
+                </Button>
+
+                <p className="text-sm text-tertiary">
+                  {HERO_CONSTANTS.COPY.TRUST_LINE}
+                </p>
               </div>
             </form>
 

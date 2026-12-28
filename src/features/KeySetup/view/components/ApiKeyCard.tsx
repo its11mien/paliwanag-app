@@ -20,15 +20,23 @@ export interface ApiKeyCardProps {
   canGenerate: boolean;
   isGenerating?: boolean;
   generateButtonLabel: string;
+  generateSampleButtonLabel: string;
+  useOwnKeyLabel: string;
+  backToSampleLabel?: string;
+  sampleNoticeText: string;
+  storedLocallyHint: string;
   clearButtonLabel: string;
   ExternalLinkIcon: IconType;
   EyeIcon: IconType;
   EyeOffIcon: IconType;
   GenerateIcon: IconType;
+  CheckIcon: IconType;
   onApiKeyChange: (nextKey: string) => void;
   onToggleShowKey: () => void;
   onGenerate: () => void;
   onClearStoredKey: () => void;
+  onSwitchToOwnKey?: () => void;
+  onBackToSampleMode?: () => void;
 }
 
 export function ApiKeyCard({
@@ -45,20 +53,68 @@ export function ApiKeyCard({
   canGenerate,
   isGenerating = false,
   generateButtonLabel,
+  generateSampleButtonLabel,
+  useOwnKeyLabel,
+  backToSampleLabel = "Back to Sample mode",
+  sampleNoticeText,
+  storedLocallyHint,
   clearButtonLabel,
   ExternalLinkIcon,
   EyeIcon,
   EyeOffIcon,
   GenerateIcon,
+  CheckIcon,
   onApiKeyChange,
   onToggleShowKey,
   onGenerate,
   onClearStoredKey,
+  onSwitchToOwnKey,
+  onBackToSampleMode,
 }: ApiKeyCardProps) {
   const inputId = useId();
+  const isValidated = !isSampleMode && canGenerate && !keyError;
+
+  if (isSampleMode) {
+    return (
+      <div className="space-y-4 rounded-lg border border-line bg-surface p-6">
+        <div className="space-y-1.5">
+          <p className="text-base font-semibold text-foreground">
+            {sampleNoticeText}
+          </p>
+          <p className="text-sm text-tertiary">
+            Explore the real sample notes immediately without adding an API key.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-4">
+          <Button
+            variant="primary"
+            size="lg"
+            isLoading={isGenerating}
+            disabled={isGenerating}
+            leftIcon={<GenerateIcon className="h-4 w-4" />}
+            onClick={onGenerate}
+          >
+            {generateSampleButtonLabel}
+          </Button>
+
+          {onSwitchToOwnKey && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={onSwitchToOwnKey}
+              className="min-h-[44px] text-sm font-medium text-tertiary hover:text-primary"
+            >
+              {useOwnKeyLabel}
+            </Button>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="rounded-2xl border border-black/10 bg-white p-5 transition-colors sm:p-6 dark:border-white/10 dark:bg-[#0F2820]">
+    <div className="rounded-lg border border-line bg-surface p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <label
           htmlFor={inputId}
@@ -71,7 +127,7 @@ export function ApiKeyCard({
           href={provider.docsUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-primary transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-sm"
+          className="inline-flex items-center gap-1.5 rounded-sm text-xs font-medium text-primary transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           <span>{docsLinkLabel}</span>
           <ExternalLinkIcon aria-hidden="true" className="h-3.5 w-3.5" />
@@ -83,24 +139,22 @@ export function ApiKeyCard({
         type={showKey ? "text" : "password"}
         size="lg"
         isMonospace
-        disabled={isSampleMode}
-        value={isSampleMode ? "" : apiKey}
+        value={apiKey}
         onChange={(event) => onApiKeyChange(event.target.value)}
         placeholder={placeholder}
+        hint={isValidated ? undefined : storedLocallyHint}
         error={keyError ?? undefined}
         autoComplete="off"
         spellCheck={false}
         containerClassName="mt-3"
-        className="text-sm placeholder:font-sans placeholder:text-tertiary dark:placeholder:text-foreground/50"
         rightAddon={
           <Button
             variant="ghost"
             size="icon"
-            disabled={isSampleMode}
             onClick={onToggleShowKey}
             aria-label={showKey ? hideKeyLabel : showKeyLabel}
             aria-pressed={showKey}
-            className="text-tertiary hover:bg-primary/10 hover:text-primary dark:text-foreground/70"
+            className="h-9 w-9 text-tertiary hover:text-primary"
           >
             {showKey ? (
               <EyeOffIcon aria-hidden="true" className="h-4 w-4" />
@@ -111,27 +165,49 @@ export function ApiKeyCard({
         }
       />
 
+      {isValidated && (
+        <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-primary">
+          <CheckIcon aria-hidden="true" className="h-3.5 w-3.5" />
+          <span>Key format looks valid · {storedLocallyHint}</span>
+        </p>
+      )}
+
       <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
         <Button
           variant="primary"
+          size="lg"
           isLoading={isGenerating}
           disabled={!canGenerate || isGenerating}
           leftIcon={<GenerateIcon className="h-4 w-4" />}
           onClick={onGenerate}
-          className="min-h-[44px] flex-1 rounded-xl px-5 font-semibold"
+          className="flex-1"
         >
           {generateButtonLabel}
         </Button>
 
         <Button
           variant="outline"
+          size="lg"
           onClick={onClearStoredKey}
-          disabled={isSampleMode || apiKey.length === 0}
-          className="min-h-[44px] shrink-0 rounded-xl px-4"
+          disabled={apiKey.length === 0}
+          className="shrink-0"
         >
           {clearButtonLabel}
         </Button>
       </div>
+
+      {onBackToSampleMode && (
+        <div className="mt-3 border-t border-line pt-3">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={onBackToSampleMode}
+            className="min-h-[44px] text-sm font-medium text-tertiary hover:text-primary"
+          >
+            {backToSampleLabel}
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

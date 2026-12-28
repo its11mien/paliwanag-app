@@ -41,13 +41,46 @@ export function WorkflowStepper({
   onStepClick,
   className,
 }: WorkflowStepperProps) {
-  const currentIndex = WORKFLOW_STEPS.findIndex(
-    (step) => step.id === currentStep,
+  const currentIndex = Math.max(
+    0,
+    WORKFLOW_STEPS.findIndex((step) => step.id === currentStep),
+  );
+  const activeStepMeta = WORKFLOW_STEPS[currentIndex];
+  const progressPercent = Math.round(
+    ((currentIndex + 1) / WORKFLOW_STEPS.length) * 100,
   );
 
   return (
     <div className={cn(WORKFLOW_STEPPER_STYLES.BAR, className)}>
       <div className={WORKFLOW_STEPPER_STYLES.CONTAINER}>
+        {/* Mobile compact bar */}
+        <div className={WORKFLOW_STEPPER_STYLES.MOBILE_ROW}>
+          <span className={WORKFLOW_STEPPER_STYLES.MOBILE_TEXT}>
+            Step {currentIndex + 1} of {WORKFLOW_STEPS.length} ·{" "}
+            {activeStepMeta.label}
+          </span>
+          <div className={WORKFLOW_STEPPER_STYLES.RIGHT_GROUP}>
+            <span className={WORKFLOW_STEPPER_STYLES.REPO_LABEL}>
+              {repoLabel}
+            </span>
+            {isSample && (
+              <Badge tone="accent" size="sm">
+                Sample
+              </Badge>
+            )}
+          </div>
+        </div>
+        <div
+          aria-hidden="true"
+          className={WORKFLOW_STEPPER_STYLES.MOBILE_PROGRESS_TRACK}
+        >
+          <div
+            className={WORKFLOW_STEPPER_STYLES.MOBILE_PROGRESS_FILL}
+            style={{ width: `${progressPercent}%` }}
+          />
+        </div>
+
+        {/* Desktop hairline stepper */}
         <nav
           aria-label="Workflow progress"
           className={WORKFLOW_STEPPER_STYLES.NAV}
@@ -126,10 +159,10 @@ export function WorkflowStepper({
           </ol>
         </nav>
 
-        <div className={WORKFLOW_STEPPER_STYLES.RIGHT_GROUP}>
+        <div className="hidden shrink-0 items-center gap-2.5 md:flex">
           <span className={WORKFLOW_STEPPER_STYLES.REPO_LABEL}>{repoLabel}</span>
           {isSample && (
-            <Badge tone="warning" size="sm">
+            <Badge tone="accent" size="sm">
               Sample
             </Badge>
           )}

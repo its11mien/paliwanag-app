@@ -3,6 +3,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { FiCheck } from "react-icons/fi";
+import { Button } from "@/shared/components/Button/Button";
 import { Spinner } from "@/shared/components/Spinner/Spinner";
 import { cn } from "@/shared/utils/cn.utils";
 import { LOADING_OVERLAY_STYLES } from "./LoadingOverlay.styles";
@@ -13,6 +14,8 @@ export interface LoadingOverlayProps {
   steps?: readonly string[];
   currentStepIndex?: number;
   subtitle?: string;
+  cancelLabel?: string;
+  onCancel?: () => void;
 }
 
 const emptySubscribe = () => () => {};
@@ -25,6 +28,8 @@ export function LoadingOverlay({
   steps = [],
   currentStepIndex = 0,
   subtitle,
+  cancelLabel = "Cancel",
+  onCancel,
 }: LoadingOverlayProps) {
   const isClient = useSyncExternalStore(
     emptySubscribe,
@@ -60,6 +65,7 @@ export function LoadingOverlay({
       role="status"
       aria-live="polite"
       aria-busy="true"
+      data-lenis-prevent
       className={LOADING_OVERLAY_STYLES.BACKDROP}
     >
       <div className={LOADING_OVERLAY_STYLES.CARD}>
@@ -128,6 +134,14 @@ export function LoadingOverlay({
               );
             })}
           </ol>
+        )}
+
+        {onCancel && (
+          <div className={LOADING_OVERLAY_STYLES.FOOTER}>
+            <Button variant="outline" size="sm" onClick={onCancel}>
+              {cancelLabel}
+            </Button>
+          </div>
         )}
       </div>
     </div>,
