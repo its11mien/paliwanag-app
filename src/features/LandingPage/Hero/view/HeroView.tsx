@@ -76,7 +76,7 @@ export function HeroView({ onScan, onTryDemo }: HeroViewProps) {
             <div className="space-y-4">
               <h1
                 id={headlineId}
-                className="max-w-3xl font-serif text-[clamp(44px,5.2vw,80px)] font-normal leading-[1.05] tracking-tight text-foreground"
+                className="max-w-3xl text-balance font-serif text-[clamp(36px,4.1vw,62px)] font-normal leading-[1.08] tracking-tight text-foreground"
               >
                 {HERO_CONSTANTS.COPY.HEADLINE}
               </h1>
