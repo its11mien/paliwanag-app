@@ -196,5 +196,35 @@ describe("client.github", () => {
     await expect(
       scanGitHubRepo({ url: "https://github.com/owner/rate" }),
     ).rejects.toThrow(/Resets around/i);
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(null, { status: 403 }),
+    );
+    await expect(
+      scanGitHubRepo({ url: "https://github.com/owner/forbidden" }),
+    ).rejects.toMatchObject({
+      code: "PRIVATE_REPO_UNAUTHORIZED",
+      retryable: false,
+    });
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(null, { status: 500 }),
+    );
+    await expect(
+      scanGitHubRepo({ url: "https://github.com/owner/server-err" }),
+    ).rejects.toMatchObject({
+      code: "NETWORK_ERROR",
+      retryable: true,
+    });
+
+    vi.spyOn(globalThis, "fetch").mockRejectedValueOnce(
+      new TypeError("Failed to fetch"),
+    );
+    await expect(
+      scanGitHubRepo({ url: "https://github.com/owner/offline" }),
+    ).rejects.toMatchObject({
+      code: "NETWORK_ERROR",
+      retryable: true,
+    });
   });
 });

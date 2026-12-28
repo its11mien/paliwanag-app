@@ -122,12 +122,12 @@ describe("client.ai", () => {
   });
 
   it("surfaces provider HTTP 404 error.message safely while redacting the API key", async () => {
-    const secretKey = "AQ.secret-test-key-123";
+    const mockKey = "dummy-test-key";
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
       new Response(
         JSON.stringify({
           error: {
-            message: `models/gemini-3.5-flash-lite is not found for key ${secretKey}`,
+            message: `models/gemini-3.5-flash-lite is not found for key ${mockKey}`,
           },
         }),
         { status: 404 },
@@ -138,11 +138,55 @@ describe("client.ai", () => {
       generateInterviewNotes({
         repo: DEMO_REPO,
         provider: "gemini",
-        apiKey: secretKey,
+        apiKey: mockKey,
       }),
     ).rejects.toThrow(
       /gemini API returned HTTP 404: models\/gemini-3\.5-flash-lite is not found for key \[redacted\]/,
     );
+  });
+
+  it("handles 402 billing quota, 500 plain-text errors, AbortError, and network failures", async () => {
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response("Billing exhausted", { status: 402 }))
+      .mockResolvedValueOnce(new Response("Internal upstream error", { status: 500 }));
+
+    await expect(
+      generateInterviewNotes({
+        repo: DEMO_REPO,
+        provider: "openai",
+        apiKey: "dummy-openai-key",
+      }),
+    ).rejects.toMatchObject({ code: "RATE_LIMITED", retryable: true });
+
+    await expect(
+      generateInterviewNotes({
+        repo: DEMO_REPO,
+        provider: "anthropic",
+        apiKey: "dummy-anthropic-key",
+      }),
+    ).rejects.toMatchObject({ code: "AI_PROVIDER_ERROR", retryable: true });
+
+    const abortErr = new Error("Aborted");
+    abortErr.name = "AbortError";
+    vi.spyOn(globalThis, "fetch").mockRejectedValueOnce(abortErr);
+
+    await expect(
+      generateInterviewNotes({
+        repo: DEMO_REPO,
+        provider: "gemini",
+        apiKey: "dummy-gemini-key",
+      }),
+    ).rejects.toMatchObject({ code: "ABORTED", retryable: true });
+
+    vi.spyOn(globalThis, "fetch").mockRejectedValueOnce(new TypeError("Failed to fetch"));
+
+    await expect(
+      generateInterviewNotes({
+        repo: DEMO_REPO,
+        provider: "openai",
+        apiKey: "dummy-openai-key",
+      }),
+    ).rejects.toMatchObject({ code: "NETWORK_ERROR", retryable: true });
   });
 
   it("retries once on malformed JSON and salvages partial sections if retry is still incomplete", async () => {

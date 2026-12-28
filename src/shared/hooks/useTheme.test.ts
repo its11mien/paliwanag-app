@@ -121,4 +121,45 @@ describe("useTheme", () => {
       document.documentElement.classList.contains(THEME_CONSTANTS.DARK_CLASS_NAME),
     ).toBe(true);
   });
+
+  it("reacts to cross-tab storage events and system color-scheme media changes", () => {
+    let mediaChangeListener: (() => void) | null = null;
+    let isSystemDark = false;
+
+    Object.defineProperty(window, "matchMedia", {
+      writable: true,
+      configurable: true,
+      value: vi.fn().mockImplementation((query: string) => ({
+        matches: isSystemDark && query === THEME_CONSTANTS.MEDIA_QUERY_DARK,
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn((_ev: string, cb: () => void) => {
+          if (query === THEME_CONSTANTS.MEDIA_QUERY_DARK) {
+            mediaChangeListener = cb;
+          }
+        }),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    });
+
+    const { result } = renderHook(() => useTheme());
+    expect(result.current.theme).toBe("light");
+
+    act(() => {
+      isSystemDark = true;
+      mediaChangeListener?.();
+    });
+    expect(result.current.theme).toBe("dark");
+
+    act(() => {
+      window.localStorage.setItem(THEME_CONSTANTS.STORAGE_KEY, "light");
+      window.dispatchEvent(
+        new StorageEvent("storage", { key: THEME_CONSTANTS.STORAGE_KEY }),
+      );
+    });
+    expect(result.current.theme).toBe("light");
+  });
 });

@@ -11,10 +11,44 @@ describe("docx.export", () => {
     vi.restoreAllMocks();
   });
 
-  it("formats a clean .docx filename slug", () => {
+  it("formats a clean .docx filename slug and handles empty names", () => {
     expect(buildDocxFilename("sample-dev/task-queue")).toBe(
       "paliwanag-sample-dev-task-queue.docx",
     );
+    expect(buildDocxFilename("///")).toBe("paliwanag-interview-notes.docx");
+  });
+
+  it("creates a valid .docx Blob for minimal notes without optional sections", async () => {
+    const blob = await createNotesDocxBlob({
+      repoFullName: "minimal/repo",
+      generatedAt: "2026-12-28T00:00:00.000Z",
+      provider: "openai",
+      source: "live",
+      sections: [
+        {
+          key: "overview",
+          title: "Overview",
+          summary: "",
+          items: [
+            {
+              title: "Core Idea",
+              detail: "Simple service.",
+              tag: "inferred",
+            },
+          ],
+        },
+      ],
+      qas: [
+        {
+          id: "q1",
+          question: "Why?",
+          answer: "Because.",
+          tag: "inferred",
+        },
+      ],
+    });
+    expect(blob).toBeInstanceOf(Blob);
+    expect(blob.size).toBeGreaterThan(0);
   });
 
   it("creates a non-empty .docx Blob and triggers a browser download", async () => {
