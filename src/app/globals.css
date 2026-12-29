@@ -3,57 +3,136 @@
 
 :root {
   /* Annotated Field Notebook — Light (default) */
-  --background: #f7f5ef;
-  --surface: #fbfaf6;
-  --foreground: #14201a;
-  --border-line: rgba(20, 32, 26, 0.12);
+  --surface-page: #f7f5ef;
+  --surface-1: #fbfaf6;
+  --surface-2: #f0ede4;
+  --line-subtle: rgba(20, 32, 26, 0.08);
+  --line: rgba(20, 32, 26, 0.12);
+  --text-1: #14201a;
+  --text-2: #435049;
+  --text-3: #5a655e;
+
+  --background: var(--surface-page);
+  --surface: var(--surface-1);
+  --foreground: var(--text-1);
+  --border-line: var(--line);
 
   /* Brand */
   --color-primary: #1f5c45;
   --color-primary-foreground: #fbfaf6;
   --color-secondary: #14201a;
-  --color-tertiary: #5a655e;
+  --color-tertiary: var(--text-3);
   --color-accent: #f2c94c;
   --color-highlight: #f2c94c;
   --color-highlight-soft: rgba(242, 201, 76, 0.28);
 
-  /* Semantic Status */
-  --color-success: #1f5c45;
-  --color-success-soft: rgba(31, 92, 69, 0.1);
-  --color-warning: #9a5b00;
-  --color-warning-soft: rgba(154, 91, 0, 0.1);
-  --color-danger: #b3261e;
-  --color-danger-soft: rgba(179, 38, 30, 0.08);
+  /* Semantic roles — Light */
+  --sem-blue-rule: #1d4ed8;
+  --sem-blue-text: #1d4ed8;
+  --sem-blue-bg: rgba(37, 99, 235, 0.08);
+  --sem-blue-border: rgba(37, 99, 235, 0.25);
+
+  --sem-emerald-rule: #065f46;
+  --sem-emerald-text: #065f46;
+  --sem-emerald-bg: rgba(4, 120, 87, 0.08);
+  --sem-emerald-border: rgba(4, 120, 87, 0.25);
+
+  --sem-amber-rule: #92400e;
+  --sem-amber-text: #92400e;
+  --sem-amber-bg: rgba(180, 83, 9, 0.1);
+  --sem-amber-border: rgba(180, 83, 9, 0.3);
+
+  --sem-red-rule: #b91c1c;
+  --sem-red-text: #b91c1c;
+  --sem-red-bg: rgba(185, 28, 28, 0.08);
+  --sem-red-border: rgba(185, 28, 28, 0.3);
+
+  --sem-violet-rule: #6d28d9;
+  --sem-violet-text: #6d28d9;
+  --sem-violet-bg: rgba(109, 40, 217, 0.08);
+  --sem-violet-border: rgba(109, 40, 217, 0.25);
+
+  /* Semantic Status (compat aliases) */
+  --color-success: var(--sem-emerald-text);
+  --color-success-soft: var(--sem-emerald-bg);
+  --color-warning: var(--sem-amber-text);
+  --color-warning-soft: var(--sem-amber-bg);
+  --color-danger: var(--sem-red-text);
+  --color-danger-soft: var(--sem-red-bg);
 }
 
 .dark {
-  /* Annotated Field Notebook — Dark */
-  --background: #0e1512;
-  --surface: #141d19;
-  --foreground: #e8eeea;
-  --border-line: rgba(244, 247, 245, 0.1);
+  /* Neutral dark surfaces (reduced green cast) */
+  --surface-page: #0b0f0e;
+  --surface-1: #131918;
+  --surface-2: #1a2220;
+  --line-subtle: rgba(255, 255, 255, 0.08);
+  --line: rgba(255, 255, 255, 0.12);
+  --text-1: #e7ecea;
+  --text-2: #a8b3af;
+  --text-3: #8a9692;
 
-  --color-primary: #7fd6b0;
-  --color-primary-foreground: #0e1512;
-  --color-secondary: #141d19;
-  --color-tertiary: #98a59e;
-  --color-accent: #e8c45a;
-  --color-highlight: #e8c45a;
-  --color-highlight-soft: rgba(232, 196, 90, 0.2);
+  --background: var(--surface-page);
+  --surface: var(--surface-1);
+  --foreground: var(--text-1);
+  --border-line: var(--line);
 
-  --color-success: #7fd6b0;
-  --color-success-soft: rgba(127, 214, 176, 0.12);
-  --color-warning: #e5a94c;
-  --color-warning-soft: rgba(229, 169, 76, 0.14);
-  --color-danger: #e87d75;
-  --color-danger-soft: rgba(232, 125, 117, 0.14);
+  --color-primary: #34d399;
+  --color-primary-foreground: #0b0f0e;
+  --color-secondary: var(--surface-2);
+  --color-tertiary: var(--text-2);
+  --color-accent: #fbbf24;
+  --color-highlight: #fbbf24;
+  --color-highlight-soft: rgba(251, 191, 36, 0.16);
+
+  /* Semantic roles — Dark */
+  --sem-blue-rule: #60a5fa;
+  --sem-blue-text: #93c5fd;
+  --sem-blue-bg: rgba(96, 165, 250, 0.08);
+  --sem-blue-border: rgba(96, 165, 250, 0.25);
+
+  --sem-emerald-rule: #34d399;
+  --sem-emerald-text: #6ee7b7;
+  --sem-emerald-bg: rgba(52, 211, 153, 0.08);
+  --sem-emerald-border: rgba(52, 211, 153, 0.25);
+
+  --sem-amber-rule: #fbbf24;
+  --sem-amber-text: #fcd34d;
+  --sem-amber-bg: rgba(251, 191, 36, 0.08);
+  --sem-amber-border: rgba(251, 191, 36, 0.25);
+
+  --sem-red-rule: #f87171;
+  --sem-red-text: #fca5a5;
+  --sem-red-bg: rgba(248, 113, 113, 0.1);
+  --sem-red-border: rgba(248, 113, 113, 0.3);
+
+  --sem-violet-rule: #a78bfa;
+  --sem-violet-text: #c4b5fd;
+  --sem-violet-bg: rgba(167, 139, 250, 0.08);
+  --sem-violet-border: rgba(167, 139, 250, 0.25);
+
+  /* Semantic Status (compat aliases) */
+  --color-success: var(--sem-emerald-text);
+  --color-success-soft: var(--sem-emerald-bg);
+  --color-warning: var(--sem-amber-text);
+  --color-warning-soft: var(--sem-amber-bg);
+  --color-danger: var(--sem-red-text);
+  --color-danger-soft: var(--sem-red-bg);
 }
 
 @theme inline {
+  --color-surface-page: var(--surface-page);
+  --color-surface-1: var(--surface-1);
+  --color-surface-2: var(--surface-2);
+  --color-line-subtle: var(--line-subtle);
+  --color-line: var(--line);
+  --color-text-1: var(--text-1);
+  --color-text-2: var(--text-2);
+  --color-text-3: var(--text-3);
+
   --color-background: var(--background);
   --color-surface: var(--surface);
   --color-foreground: var(--foreground);
-  --color-line: var(--border-line);
 
   /* Brand & Status tokens */
   --color-primary: var(--color-primary);
@@ -69,6 +148,32 @@
   --color-warning-soft: var(--color-warning-soft);
   --color-danger: var(--color-danger);
   --color-danger-soft: var(--color-danger-soft);
+
+  /* Semantic roles */
+  --color-sem-blue-rule: var(--sem-blue-rule);
+  --color-sem-blue-text: var(--sem-blue-text);
+  --color-sem-blue-bg: var(--sem-blue-bg);
+  --color-sem-blue-border: var(--sem-blue-border);
+
+  --color-sem-emerald-rule: var(--sem-emerald-rule);
+  --color-sem-emerald-text: var(--sem-emerald-text);
+  --color-sem-emerald-bg: var(--sem-emerald-bg);
+  --color-sem-emerald-border: var(--sem-emerald-border);
+
+  --color-sem-amber-rule: var(--sem-amber-rule);
+  --color-sem-amber-text: var(--sem-amber-text);
+  --color-sem-amber-bg: var(--sem-amber-bg);
+  --color-sem-amber-border: var(--sem-amber-border);
+
+  --color-sem-red-rule: var(--sem-red-rule);
+  --color-sem-red-text: var(--sem-red-text);
+  --color-sem-red-bg: var(--sem-red-bg);
+  --color-sem-red-border: var(--sem-red-border);
+
+  --color-sem-violet-rule: var(--sem-violet-rule);
+  --color-sem-violet-text: var(--sem-violet-text);
+  --color-sem-violet-bg: var(--sem-violet-bg);
+  --color-sem-violet-border: var(--sem-violet-border);
 
   /* Typography */
   --font-serif: var(--font-newsreader), Georgia, "Times New Roman", serif;
