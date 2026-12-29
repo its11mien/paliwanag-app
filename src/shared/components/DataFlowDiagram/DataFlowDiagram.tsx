@@ -19,7 +19,12 @@ import {
   ReactFlowProvider,
   useReactFlow,
 } from "@xyflow/react";
-import type { Edge, NodeTypes, ReactFlowInstance } from "@xyflow/react";
+import type {
+  Edge,
+  EdgeTypes,
+  NodeTypes,
+  ReactFlowInstance,
+} from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import {
   FiChevronLeft,
@@ -41,6 +46,7 @@ import { Button } from "@/shared/components/Button/Button";
 import { useSmoothScroll } from "@/shared/components/SmoothScrollProvider/SmoothScrollProvider";
 import { cn } from "@/shared/utils/cn.utils";
 import { DataFlowDetailPanel } from "./DataFlowDetailPanel";
+import { SWIMLANE_VISUALS } from "./dataFlowDiagram.constants";
 import { DATA_FLOW_DIAGRAM_STYLES } from "./dataFlowDiagram.styles";
 import {
   buildFlowEdges,
@@ -49,12 +55,14 @@ import {
 import type { DataFlowFlowNode } from "./dataFlowDiagram.utils";
 import { DataFlowFallbackFlow } from "./DataFlowFallbackFlow";
 import {
+  computeEdgePillPlacements,
   exportGraphAsMermaid,
   normalizeDataFlowStories,
   validateAndLayoutDataFlow,
 } from "./dataFlowLayout.utils";
-import type { NormalizedDataFlowStep } from "./dataFlowLayout.utils";
+import type { DataFlowLane, NormalizedDataFlowStep } from "./dataFlowLayout.utils";
 import { DataFlowNodeCard } from "./DataFlowNodeCard";
+import { DataFlowNumberedEdge } from "./DataFlowNumberedEdge";
 import {
   createDataFlowInteractionStore,
   useDataFlowStoreState,
@@ -64,6 +72,10 @@ import type { DataFlowInteractionStore } from "./dataFlowStore";
 // Module-scoped React Flow constants to prevent re-creating references on render.
 const NODE_TYPES: NodeTypes = {
   dataFlowNode: DataFlowNodeCard,
+};
+
+const EDGE_TYPES: EdgeTypes = {
+  numbered: DataFlowNumberedEdge,
 };
 
 const PRO_OPTIONS = { hideAttribution: true } as const;
@@ -451,9 +463,14 @@ function InteractiveDiagramCanvas({
     [nodes, store, handleSelectNode, handleHoverNode],
   );
 
+  const edgePills = useMemo(
+    () => computeEdgePillPlacements(nodes, visibleEdges),
+    [nodes, visibleEdges],
+  );
+
   const flowEdges = useMemo(
-    () => buildFlowEdges(visibleEdges, activeStepEdgeIds),
-    [visibleEdges, activeStepEdgeIds],
+    () => buildFlowEdges(visibleEdges, activeStepEdgeIds, edgePills),
+    [visibleEdges, activeStepEdgeIds, edgePills],
   );
 
   const currentStep = steps[activeStepIndex] ?? steps[0];
@@ -479,11 +496,6 @@ function InteractiveDiagramCanvas({
             <span className={DATA_FLOW_DIAGRAM_STYLES.HINT_PILL}>
               {labels.hintText}
             </span>
-            {lanes.length > 0 && (
-              <span className="hidden rounded-md border border-line bg-surface px-2.5 py-1 font-mono text-xs text-tertiary sm:inline-flex">
-                Lanes: {lanes.join(" → ")}
-              </span>
-            )}
           </div>
 
           <div className="pointer-events-auto flex items-center gap-1.5">
@@ -523,10 +535,38 @@ function InteractiveDiagramCanvas({
           </div>
         </div>
 
+        {/* Quiet 3-swimlane header strip (3px top rule, 5% tint, icon + text label) */}
+        {lanes.length > 0 && (
+          <div
+            aria-label="Architecture swimlanes"
+            className="pointer-events-none absolute inset-x-3 top-12 z-10 hidden grid-cols-3 gap-2 sm:grid"
+          >
+            {(lanes as readonly DataFlowLane[]).map((lane) => {
+              const visual = SWIMLANE_VISUALS[lane];
+              const LaneIcon = visual.Icon;
+              return (
+                <div
+                  key={lane}
+                  className={cn(
+                    "flex items-center gap-1.5 rounded-md border-t-[3px] px-2.5 py-1.5 text-xs font-semibold",
+                    visual.topRuleClass,
+                    visual.tintClass,
+                    visual.headerTextClass,
+                  )}
+                >
+                  <LaneIcon aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+                  <span>{visual.label}</span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
         <ReactFlow
           nodes={flowNodes}
           edges={flowEdges}
           nodeTypes={NODE_TYPES}
+          edgeTypes={EDGE_TYPES}
           onInit={handleInit}
           onMoveStart={(event) => {
             if (event) {
@@ -550,7 +590,7 @@ function InteractiveDiagramCanvas({
             variant={BackgroundVariant.Dots}
             gap={20}
             size={1}
-            color="rgba(20, 32, 26, 0.16)"
+            color="var(--line, rgba(20, 32, 26, 0.14))"
           />
           {isFullView && <Controls />}
           {isFullView && nodes.length > 8 && (
