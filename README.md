@@ -43,7 +43,7 @@ Paliwanag guides users through a four-step client-side workflow: entering a GitH
 - **Bring-your-own-key AI synthesis and keyless fallback:** Supports direct browser calls to Gemini, OpenAI, and Anthropic with local key storage, plus a copyable prompt pack and MCP configuration snippet for keyless workflows.
 - **Interview Q&A practice mode:** Generates top interview questions with 30-second answers, deeper explanations, and local mastery tracking per repository and commit.
 - **Document exports:** Copies formatted notes directly for Google Docs and generates downloadable `.docx` documents in the browser.
-- **Private repository support:** Accepts an optional fine-grained GitHub personal access token in browser memory to scan private repositories or raise GitHub API rate limits.
+- **Private repository and shared-PC support:** Accepts an optional fine-grained GitHub personal access token (stored in browser `localStorage` by default, or in `sessionStorage` when "This session only (shared PC)" is enabled, with a one-click "End session / Clear all" reset) to scan private repositories or raise GitHub's rate limit from 60 to 5,000 requests/hour. Public scan results are cached in `sessionStorage` to prevent duplicate API calls, while private repository contents remain in memory only.
 
 ## Tech Stack
 

@@ -170,4 +170,31 @@ describe("filterGitHubTree", () => {
     expect(estimateTokens(0)).toBe(1);
     expect(estimateTokens(100)).toBe(25);
   });
+
+  it("skips secret files (.env, .pem, .key, id_rsa, credentials.json) while allowing .env.example", () => {
+    const entries: GitHubTreeEntry[] = [
+      { path: ".env", size: 200, type: "blob" },
+      { path: ".env.local", size: 200, type: "blob" },
+      { path: ".env.production", size: 200, type: "blob" },
+      { path: "certs/server.pem", size: 200, type: "blob" },
+      { path: "certs/private.key", size: 200, type: "blob" },
+      { path: ".ssh/id_rsa", size: 200, type: "blob" },
+      { path: "credentials.json", size: 200, type: "blob" },
+      { path: ".env.example", size: 200, type: "blob" },
+      { path: "README.md", size: 400, type: "blob" },
+    ];
+
+    const result = filterGitHubTree(entries);
+    const selectedPaths = result.highSignalFiles.map((file) => file.path);
+
+    expect(selectedPaths).toContain(".env.example");
+    expect(selectedPaths).toContain("README.md");
+    expect(selectedPaths).not.toContain(".env");
+    expect(selectedPaths).not.toContain(".env.local");
+    expect(selectedPaths).not.toContain(".env.production");
+    expect(selectedPaths).not.toContain("certs/server.pem");
+    expect(selectedPaths).not.toContain("certs/private.key");
+    expect(selectedPaths).not.toContain(".ssh/id_rsa");
+    expect(selectedPaths).not.toContain("credentials.json");
+  });
 });

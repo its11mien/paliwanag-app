@@ -13,6 +13,7 @@ describe("FileReviewView", () => {
   const baseHandlers = {
     handleContinue: vi.fn(),
     handleChangeRepo: vi.fn(),
+    handleRetryWithToken: vi.fn(),
     handleStepClick: vi.fn(),
   };
 
@@ -23,6 +24,7 @@ describe("FileReviewView", () => {
       isDemoMode: false,
       isLoading: false,
       error: null,
+      errorCode: null,
       requestedRepoUrl: null,
       ...baseHandlers,
     });
@@ -34,6 +36,7 @@ describe("FileReviewView", () => {
       isDemoMode: false,
       isLoading: true,
       error: null,
+      errorCode: null,
       requestedRepoUrl: "https://github.com/vercel/next.js",
       ...baseHandlers,
     });
@@ -46,22 +49,32 @@ describe("FileReviewView", () => {
     expect(screen.getByText(/Scanning repository files/i)).toBeInTheDocument();
   });
 
-  it("renders an error alert when scanning fails", () => {
+  it("renders an error alert when scanning fails and shows inline token recovery on RATE_LIMITED", async () => {
+    const user = userEvent.setup();
     vi.mocked(pageHook.useFileReviewPage).mockReturnValue({
       repo: null,
       isDemoMode: false,
       isLoading: false,
-      error: "Repository not found",
-      requestedRepoUrl: "https://github.com/missing/repo",
+      error: "GitHub rate limit reached",
+      errorCode: "RATE_LIMITED",
+      requestedRepoUrl: "https://github.com/owner/repo",
       ...baseHandlers,
     });
 
     render(createElement(FileReviewView));
 
-    expect(screen.getByRole("alert")).toHaveTextContent("Repository not found");
-    expect(
-      screen.getByRole("button", { name: "Change repo" }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "GitHub rate limit reached",
+    );
+    const tokenInput = screen.getByLabelText("GitHub personal access token");
+    await user.type(tokenInput, "dummy-token-value");
+    await user.click(
+      screen.getByRole("button", { name: /Retry scan with token/i }),
+    );
+    expect(baseHandlers.handleRetryWithToken).toHaveBeenCalledWith(
+      "dummy-token-value",
+      true,
+    );
   });
 
   it("renders DEMO_REPO by default with WorkflowStepper, stats, selected files, and context budget", () => {

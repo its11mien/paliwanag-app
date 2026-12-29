@@ -5,14 +5,20 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { generateInterviewNotes } from "@/lib/ai/client.ai";
 import { DEMO_NOTES } from "@/lib/demo/note.demo";
 import { DEMO_REPO } from "@/lib/demo/repo.demo";
+import {
+  getCachedScannedRepo,
+  setCachedScannedRepo,
+} from "@/lib/github/cache.github";
 import { scanGitHubRepo } from "@/lib/github/client.github";
 import type { AiProvider } from "@/lib/types/byok.types";
 import type { GeneratedNotes } from "@/lib/types/notes.types";
 import type { ScannedRepo } from "@/lib/types/repo.types";
 import type { WorkflowStep } from "@/shared/components/WorkflowStepper/WorkflowStepper";
 import { ROUTE_PATHS } from "@/shared/constants/routes.constants";
-import { STORAGE_KEYS } from "@/shared/constants/storage.constants";
-import { getStorageItem } from "@/shared/utils/storage.utils";
+import {
+  getStorageItem,
+  readGitHubToken,
+} from "@/shared/utils/storage.utils";
 
 const PROVIDER_STORAGE_KEYS: Record<AiProvider, string> = {
   openai: "paliwanag_ai_key_openai",
@@ -69,16 +75,22 @@ export const useNotesPage = (): UseNotesPageResult => {
     }
 
     const controller = new AbortController();
-    const githubToken = getStorageItem(STORAGE_KEYS.GITHUB_PAT);
+    const githubToken = readGitHubToken();
     const apiKey = getStorageItem(PROVIDER_STORAGE_KEYS[provider]) ?? "";
 
     const run = async () => {
       setGenerationStepIndex(0);
-      const scannedRepo = await scanGitHubRepo({
-        url: repoParam,
-        token: githubToken,
-        signal: controller.signal,
-      });
+      let scannedRepo = getCachedScannedRepo(repoParam);
+      if (!scannedRepo) {
+        scannedRepo = await scanGitHubRepo({
+          url: repoParam,
+          token: githubToken,
+          signal: controller.signal,
+        });
+        if (!controller.signal.aborted) {
+          setCachedScannedRepo(repoParam, scannedRepo);
+        }
+      }
 
       if (controller.signal.aborted) {
         return;

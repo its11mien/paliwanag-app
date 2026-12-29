@@ -197,6 +197,33 @@ describe("client.github", () => {
       scanGitHubRepo({ url: "https://github.com/owner/rate" }),
     ).rejects.toThrow(/Resets around/i);
 
+    // Secondary rate limit: 403 with retry-after header and remaining > 0
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(null, {
+        status: 403,
+        headers: {
+          "x-ratelimit-remaining": "42",
+          "retry-after": "120",
+        },
+      }),
+    );
+    await expect(
+      scanGitHubRepo({ url: "https://github.com/owner/secondary-rate" }),
+    ).rejects.toMatchObject({
+      code: "RATE_LIMITED",
+      retryable: true,
+    });
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(null, {
+        status: 429,
+        headers: { "retry-after": "30" },
+      }),
+    );
+    await expect(
+      scanGitHubRepo({ url: "https://github.com/owner/short-retry" }),
+    ).rejects.toThrow(/Wait about 30 seconds/i);
+
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
       new Response(null, { status: 403 }),
     );

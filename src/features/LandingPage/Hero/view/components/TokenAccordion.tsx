@@ -12,8 +12,11 @@ export interface TokenAccordionProps {
   showTokenLabel: string;
   hideTokenLabel: string;
   clearButtonLabel: string;
+  sessionOnlyLabel?: string;
+  endSessionLabel?: string;
   helperNote: string;
   token: string;
+  isSessionOnly?: boolean;
   isOpen: boolean;
   isVisible: boolean;
   LockIcon: IconType;
@@ -25,6 +28,8 @@ export interface TokenAccordionProps {
   onToggleVisibility: () => void;
   onTokenChange: (nextToken: string) => void;
   onClearToken: () => void;
+  onToggleSessionOnly?: () => void;
+  onEndSession?: () => void;
 }
 
 export function TokenAccordion({
@@ -34,8 +39,11 @@ export function TokenAccordion({
   showTokenLabel,
   hideTokenLabel,
   clearButtonLabel,
+  sessionOnlyLabel,
+  endSessionLabel,
   helperNote,
   token,
+  isSessionOnly = false,
   isOpen,
   isVisible,
   LockIcon,
@@ -47,6 +55,8 @@ export function TokenAccordion({
   onToggleVisibility,
   onTokenChange,
   onClearToken,
+  onToggleSessionOnly,
+  onEndSession,
 }: TokenAccordionProps) {
   const panelId = useId();
   const inputId = useId();
@@ -125,6 +135,33 @@ export function TokenAccordion({
               {clearButtonLabel}
             </Button>
           </div>
+
+          {(sessionOnlyLabel || endSessionLabel) && (
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+              {sessionOnlyLabel && onToggleSessionOnly && (
+                <label className="flex cursor-pointer items-center gap-2 text-xs text-tertiary dark:text-foreground/75">
+                  <input
+                    type="checkbox"
+                    checked={isSessionOnly}
+                    onChange={onToggleSessionOnly}
+                    className="h-4 w-4 rounded border-line accent-primary"
+                  />
+                  <span>{sessionOnlyLabel}</span>
+                </label>
+              )}
+
+              {endSessionLabel && onEndSession && (
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  onClick={onEndSession}
+                  className="text-danger hover:bg-danger/10 hover:text-danger"
+                >
+                  {endSessionLabel}
+                </Button>
+              )}
+            </div>
+          )}
 
           <p
             id={helperId}

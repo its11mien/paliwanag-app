@@ -9,6 +9,7 @@ import type { ScannedRepo } from "@/lib/types/repo.types";
 import { Alert } from "@/shared/components/Alert/Alert";
 import { Button } from "@/shared/components/Button/Button";
 import { DemoTour } from "@/shared/components/DemoTour/DemoTour";
+import { Input } from "@/shared/components/Input/Input";
 import { ROUTE_PATHS } from "@/shared/constants/routes.constants";
 import { Spinner } from "@/shared/components/Spinner/Spinner";
 import { WorkflowStepper } from "@/shared/components/WorkflowStepper/WorkflowStepper";
@@ -36,6 +37,8 @@ export function FileReviewView({
   const page = useFileReviewPage();
   const [isTourOpen, setIsTourOpen] = useState(false);
   const [isContinuing, setIsContinuing] = useState(false);
+  const [recoveryToken, setRecoveryToken] = useState("");
+  const [recoverySessionOnly, setRecoverySessionOnly] = useState(true);
 
   const hasExplicitRepo = repoProp !== undefined;
   const resolvedRepo = repoProp ?? page.repo ?? DEMO_REPO;
@@ -110,15 +113,87 @@ export function FileReviewView({
           >
             {page.error ?? FILE_REVIEW_CONSTANTS.STATES.ERROR_EMPTY_MESSAGE}
           </Alert>
-          <div>
-            <Button
-              variant="outline"
-              onClick={resolvedOnChangeRepo}
-              className="min-h-[44px]"
-            >
-              {FILE_REVIEW_CONSTANTS.BUDGET_CARD.CHANGE_REPO_LABEL}
-            </Button>
-          </div>
+
+          {page.errorCode === "RATE_LIMITED" && (
+            <div className="space-y-3 rounded-lg border border-line bg-surface p-5">
+              <div className="space-y-1">
+                <h2 className="text-sm font-semibold text-foreground">
+                  {FILE_REVIEW_CONSTANTS.RATE_LIMIT_RECOVERY.HEADING}
+                </h2>
+                <p className="text-xs leading-relaxed text-tertiary">
+                  {FILE_REVIEW_CONSTANTS.RATE_LIMIT_RECOVERY.DESCRIPTION}
+                </p>
+              </div>
+              <Input
+                type="password"
+                size="md"
+                isMonospace
+                value={recoveryToken}
+                onChange={(event) => setRecoveryToken(event.target.value)}
+                placeholder={
+                  FILE_REVIEW_CONSTANTS.RATE_LIMIT_RECOVERY.INPUT_PLACEHOLDER
+                }
+                aria-label={
+                  FILE_REVIEW_CONSTANTS.RATE_LIMIT_RECOVERY.INPUT_LABEL
+                }
+                autoComplete="off"
+                spellCheck={false}
+              />
+              <label className="flex cursor-pointer items-center gap-2 text-xs text-tertiary">
+                <input
+                  type="checkbox"
+                  checked={recoverySessionOnly}
+                  onChange={(event) =>
+                    setRecoverySessionOnly(event.target.checked)
+                  }
+                  className="h-4 w-4 rounded border-line accent-primary"
+                />
+                <span>
+                  {
+                    FILE_REVIEW_CONSTANTS.RATE_LIMIT_RECOVERY
+                      .SESSION_ONLY_LABEL
+                  }
+                </span>
+              </label>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <Button
+                  variant="primary"
+                  disabled={recoveryToken.trim().length === 0}
+                  onClick={() =>
+                    page.handleRetryWithToken(
+                      recoveryToken,
+                      recoverySessionOnly,
+                    )
+                  }
+                  className="min-h-[44px]"
+                >
+                  {
+                    FILE_REVIEW_CONSTANTS.RATE_LIMIT_RECOVERY
+                      .RETRY_BUTTON_LABEL
+                  }
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={resolvedOnChangeRepo}
+                  className="min-h-[44px]"
+                >
+                  {FILE_REVIEW_CONSTANTS.BUDGET_CARD.CHANGE_REPO_LABEL}
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {page.errorCode !== "RATE_LIMITED" && (
+            <div>
+              <Button
+                variant="outline"
+                onClick={resolvedOnChangeRepo}
+                className="min-h-[44px]"
+              >
+                {FILE_REVIEW_CONSTANTS.BUDGET_CARD.CHANGE_REPO_LABEL}
+              </Button>
+            </div>
+          )}
         </div>
       </div>
     );
