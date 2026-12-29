@@ -6,9 +6,10 @@ import { NOTES_CONSTANTS } from "@/features/Notes/model/constants/notesView.cons
 import { getEvidenceBadgeMeta } from "@/features/Notes/model/utils/notesView.utils";
 import type { SelectedEvidenceItem } from "@/features/Notes/view/components/EvidencePanel";
 import type { InterviewQA } from "@/lib/types/notes.types";
-import { Badge } from "@/shared/components/Badge/Badge";
 import { Button } from "@/shared/components/Button/Button";
 import { InlineCodeText } from "@/shared/components/InlineCodeText/InlineCodeText";
+import { SemanticCallout } from "@/shared/components/SemanticCallout/SemanticCallout";
+import { SemanticMarker } from "@/shared/components/SemanticMarker/SemanticMarker";
 import { cn } from "@/shared/utils/cn.utils";
 
 const EMPTY_NUMBER_SET: ReadonlySet<number> = new Set<number>();
@@ -30,6 +31,8 @@ export interface InterviewQAsSectionContentProps {
   masteredLabel: string;
   progressAriaLabel: string;
   CheckIcon: IconType;
+  AlertIcon?: IconType;
+  HelpIcon?: IconType;
   ChevronDownIcon: IconType;
   ChevronUpIcon: IconType;
   CodeIcon: IconType;
@@ -57,6 +60,8 @@ export function InterviewQAsSectionContent({
   masteredLabel,
   progressAriaLabel,
   CheckIcon,
+  AlertIcon = NOTES_CONSTANTS.ICONS.ALERT,
+  HelpIcon = NOTES_CONSTANTS.ICONS.HELP,
   ChevronDownIcon,
   ChevronUpIcon,
   CodeIcon,
@@ -68,6 +73,21 @@ export function InterviewQAsSectionContent({
 }: InterviewQAsSectionContentProps) {
   const baseId = useId();
   const [mobileCardIndex, setMobileCardIndex] = useState(0);
+  const [expandedDeepQAs, setExpandedDeepQAs] = useState<Set<number>>(
+    () => new Set(),
+  );
+
+  const toggleDeepAnswer = (index: number) => {
+    setExpandedDeepQAs((prev) => {
+      const next = new Set(prev);
+      if (next.has(index)) {
+        next.delete(index);
+      } else {
+        next.add(index);
+      }
+      return next;
+    });
+  };
 
   const visibleEntries = qas
     .map((qa, index) => ({ qa, index }))
@@ -84,13 +104,13 @@ export function InterviewQAsSectionContent({
   return (
     <div className="space-y-5">
       {practiceMode && (
-        <div className="space-y-3 rounded-lg border border-line bg-background p-4">
+        <div className="space-y-3 rounded-lg border border-line bg-surface-1 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-            <span className="font-semibold text-foreground">
+            <span className="font-semibold text-text-1">
               {practiceProgressLabel}
             </span>
             <div className="flex items-center gap-3">
-              <span className="font-mono text-xs font-semibold text-primary">
+              <span className="font-mono text-xs font-semibold text-text-2">
                 {masteredCount} / {qas.length} {gotItSuffix}
               </span>
               {onToggleFilterMissedOnly && (
@@ -115,7 +135,7 @@ export function InterviewQAsSectionContent({
             className="h-2 w-full overflow-hidden rounded-full bg-line"
           >
             <div
-              className="h-full rounded-full bg-primary transition-all duration-300"
+              className="h-full rounded-full bg-sem-emerald-rule transition-all duration-300"
               style={{ width: `${practicePercent}%` }}
             />
           </div>
@@ -124,20 +144,27 @@ export function InterviewQAsSectionContent({
 
       {/* Mobile one-question-at-a-time flashcard in Practice mode */}
       {practiceMode && activeMobileEntry && (
-        <div className="space-y-4 rounded-lg border border-line bg-background p-4 sm:hidden">
-          <div className="flex items-center justify-between gap-2 text-xs text-tertiary">
-            <span className="font-mono font-semibold text-foreground">
-              {NOTES_CONSTANTS.QA.formatQuestionCounter(
-                safeMobileIndex + 1,
-                visibleEntries.length,
-              )}
+        <div className="space-y-4 rounded-lg border border-line bg-surface-1 p-4 sm:hidden">
+          <div className="flex items-center justify-between gap-2 text-xs text-text-3">
+            <span className="inline-flex items-center gap-1.5 font-mono font-semibold text-text-1">
+              <span className="inline-flex h-5 items-center rounded border border-sem-blue-border bg-sem-blue-bg px-1.5 font-mono text-[11px] font-semibold text-sem-blue-text">
+                Q{activeMobileEntry.index + 1}
+              </span>
+              <span>
+                {NOTES_CONSTANTS.QA.formatQuestionCounter(
+                  safeMobileIndex + 1,
+                  visibleEntries.length,
+                )}
+              </span>
             </span>
             {activeMobileEntry.qa.difficulty && (
-              <span className="font-mono">{activeMobileEntry.qa.difficulty}</span>
+              <span className="font-mono text-text-3">
+                {activeMobileEntry.qa.difficulty}
+              </span>
             )}
           </div>
 
-          <p className="font-serif text-xl leading-snug text-foreground">
+          <p className="font-serif text-xl leading-snug text-text-1">
             <InlineCodeText text={activeMobileEntry.qa.question} />
           </p>
 
@@ -154,25 +181,34 @@ export function InterviewQAsSectionContent({
           {revealedQAs.has(activeMobileEntry.index) && (
             <div className="space-y-3 border-t border-line pt-3 text-sm leading-relaxed">
               {activeMobileEntry.qa.shortAnswer30s && (
-                <div className="border-l-2 border-highlight bg-highlight-soft/35 px-3 py-2">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-foreground">
-                    {NOTES_CONSTANTS.QA.SAY_IN_30S_LABEL}
-                  </p>
-                  <p className="mt-1 text-sm text-foreground">
-                    <InlineCodeText text={activeMobileEntry.qa.shortAnswer30s} />
-                  </p>
-                </div>
+                <SemanticCallout
+                  tone="say"
+                  label={NOTES_CONSTANTS.QA.SAY_IN_30S_LABEL}
+                  Icon={CheckIcon}
+                >
+                  <InlineCodeText text={activeMobileEntry.qa.shortAnswer30s} />
+                </SemanticCallout>
               )}
-              <p className="text-foreground/90">
+              <p className="text-text-2">
                 <InlineCodeText text={activeMobileEntry.qa.answer} />
               </p>
               {activeMobileEntry.qa.followUp && (
-                <p className="text-sm text-tertiary">
-                  <span className="font-semibold text-foreground">
-                    {NOTES_CONSTANTS.QA.FOLLOW_UP_PREFIX}
-                  </span>
+                <SemanticCallout
+                  tone="context"
+                  label={NOTES_CONSTANTS.QA.FOLLOW_UP_PREFIX}
+                  Icon={HelpIcon}
+                >
                   <InlineCodeText text={activeMobileEntry.qa.followUp} />
-                </p>
+                </SemanticCallout>
+              )}
+              {activeMobileEntry.qa.pitfall && (
+                <SemanticCallout
+                  tone="caution"
+                  label={NOTES_CONSTANTS.QA.PITFALL_LABEL}
+                  Icon={AlertIcon}
+                >
+                  <InlineCodeText text={activeMobileEntry.qa.pitfall} />
+                </SemanticCallout>
               )}
             </div>
           )}
@@ -187,7 +223,7 @@ export function InterviewQAsSectionContent({
                 className={cn(
                   "min-h-[44px]",
                   reviewAgainQAs.has(activeMobileEntry.index) &&
-                    "border-warning bg-warning-soft text-warning",
+                    "border-text-2 bg-surface-2 text-text-1",
                 )}
               >
                 {NOTES_CONSTANTS.QA.REVIEW_AGAIN_LABEL}
@@ -200,9 +236,9 @@ export function InterviewQAsSectionContent({
               leftIcon={<CheckIcon className="h-4 w-4" />}
               onClick={() => onToggleMasteredQA(activeMobileEntry.index)}
               className={cn(
-                "min-h-[44px]",
+                "min-h-[44px] border-sem-emerald-border text-sem-emerald-text hover:bg-sem-emerald-bg",
                 masteredQAs.has(activeMobileEntry.index) &&
-                  "border-primary bg-primary/10 text-primary",
+                  "bg-sem-emerald-bg font-semibold",
               )}
             >
               {masteredQAs.has(activeMobileEntry.index)
@@ -243,9 +279,13 @@ export function InterviewQAsSectionContent({
           const isRevealed = revealedQAs.has(index);
           const isMastered = masteredQAs.has(index);
           const isReviewAgain = reviewAgainQAs.has(index);
+          const isDeepExpanded =
+            !qa.shortAnswer30s || expandedDeepQAs.has(index);
           const answerId = `${baseId}-qa-${index}`;
           const badge = getEvidenceBadgeMeta(qa.tag);
           const fileRef = qa.evidence?.fileRef ?? qa.fileRef;
+          const MarkerIcon =
+            qa.tag === "found_in_code" ? CheckIcon : AlertIcon;
 
           return (
             <li key={qa.id} className="py-4 first:pt-0 last:pb-0">
@@ -255,27 +295,25 @@ export function InterviewQAsSectionContent({
                 aria-controls={answerId}
                 aria-label={`${qa.question} — ${isRevealed ? hideLabel : revealLabel}`}
                 onClick={() => onToggleRevealQA(index)}
-                className="flex min-h-[48px] w-full items-start justify-between gap-3 text-left transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer"
+                className="flex min-h-[48px] w-full items-start justify-between gap-3 text-left transition-colors hover:text-text-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-2 cursor-pointer"
               >
                 <div className="flex min-w-0 flex-1 items-start gap-3">
                   <span
                     className={cn(
-                      "mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border font-mono text-xs font-semibold",
+                      "mt-0.5 inline-flex h-6 min-w-[28px] shrink-0 items-center justify-center rounded-md border px-1.5 font-mono text-xs font-semibold",
                       isMastered
-                        ? "border-primary bg-primary text-primary-foreground"
-                        : isReviewAgain
-                          ? "border-warning bg-warning-soft text-warning"
-                          : "border-line bg-background text-tertiary",
+                        ? "border-sem-emerald-border bg-sem-emerald-bg text-sem-emerald-text"
+                        : "border-sem-blue-border bg-sem-blue-bg text-sem-blue-text",
                     )}
                   >
-                    {index + 1}
+                    Q{index + 1}
                   </span>
                   <div className="min-w-0 flex-1 space-y-1">
-                    <span className="block text-base font-semibold leading-snug text-foreground [overflow-wrap:anywhere]">
+                    <span className="block text-base font-semibold leading-snug text-text-1 [overflow-wrap:anywhere]">
                       <InlineCodeText text={qa.question} />
                     </span>
                     {qa.difficulty && (
-                      <span className="inline-block font-mono text-xs text-tertiary">
+                      <span className="inline-block font-mono text-xs text-text-3">
                         {qa.difficulty}
                       </span>
                     )}
@@ -284,7 +322,7 @@ export function InterviewQAsSectionContent({
 
                 <span
                   aria-hidden="true"
-                  className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-primary"
+                  className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-text-2"
                 >
                   {isRevealed ? (
                     <ChevronUpIcon className="h-4 w-4" />
@@ -297,37 +335,73 @@ export function InterviewQAsSectionContent({
               {isRevealed && (
                 <div
                   id={answerId}
-                  className="mt-3 space-y-3.5 pl-9 text-sm leading-relaxed sm:text-base"
+                  className="mt-3 space-y-3.5 pl-10 text-sm leading-relaxed sm:text-base"
                 >
                   {qa.shortAnswer30s && (
-                    <div className="border-l-2 border-highlight bg-highlight-soft/35 px-3.5 py-2.5">
-                      <p className="text-xs font-semibold uppercase tracking-wider text-foreground">
-                        {NOTES_CONSTANTS.QA.SAY_IN_30S_LABEL}
-                      </p>
-                      <p className="mt-1 text-sm text-foreground">
-                        <InlineCodeText text={qa.shortAnswer30s} />
-                      </p>
+                    <SemanticCallout
+                      tone="say"
+                      label={NOTES_CONSTANTS.QA.SAY_IN_30S_LABEL}
+                      Icon={CheckIcon}
+                    >
+                      <InlineCodeText text={qa.shortAnswer30s} />
+                    </SemanticCallout>
+                  )}
+
+                  {qa.shortAnswer30s && (
+                    <div>
+                      <Button
+                        variant="ghost"
+                        size="xs"
+                        aria-expanded={isDeepExpanded}
+                        onClick={() => toggleDeepAnswer(index)}
+                        rightIcon={
+                          isDeepExpanded ? (
+                            <ChevronUpIcon className="h-3.5 w-3.5" />
+                          ) : (
+                            <ChevronDownIcon className="h-3.5 w-3.5" />
+                          )
+                        }
+                      >
+                        {isDeepExpanded
+                          ? NOTES_CONSTANTS.QA.HIDE_DEEPER_LABEL
+                          : NOTES_CONSTANTS.QA.GO_DEEPER_LABEL}
+                      </Button>
                     </div>
                   )}
 
-                  <p className="text-foreground/90">
-                    <InlineCodeText text={qa.answer} />
-                  </p>
+                  {isDeepExpanded && (
+                    <p className="text-text-2">
+                      <InlineCodeText text={qa.answer} />
+                    </p>
+                  )}
 
                   {qa.followUp && (
-                    <p className="text-sm text-tertiary">
-                      <span className="font-semibold text-foreground">
-                        {NOTES_CONSTANTS.QA.FOLLOW_UP_PREFIX}
-                      </span>
+                    <SemanticCallout
+                      tone="context"
+                      label={NOTES_CONSTANTS.QA.FOLLOW_UP_PREFIX}
+                      Icon={HelpIcon}
+                    >
                       <InlineCodeText text={qa.followUp} />
-                    </p>
+                    </SemanticCallout>
+                  )}
+
+                  {qa.pitfall && (
+                    <SemanticCallout
+                      tone="caution"
+                      label={NOTES_CONSTANTS.QA.PITFALL_LABEL}
+                      Icon={AlertIcon}
+                    >
+                      <InlineCodeText text={qa.pitfall} />
+                    </SemanticCallout>
                   )}
 
                   <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                     <div className="flex flex-wrap items-center gap-2.5">
-                      <Badge tone={badge.tone} size="sm" withDot>
-                        {badge.label}
-                      </Badge>
+                      <SemanticMarker
+                        kind={qa.tag}
+                        label={badge.label}
+                        Icon={MarkerIcon}
+                      />
                       {fileRef && (
                         <button
                           type="button"
@@ -342,7 +416,7 @@ export function InterviewQAsSectionContent({
                               summary: qa.answer,
                             })
                           }
-                          className="inline-flex items-center gap-1 font-mono text-xs text-primary underline-offset-4 hover:underline cursor-pointer"
+                          className="inline-flex items-center gap-1 font-mono text-xs text-text-2 underline-offset-4 hover:text-text-1 hover:underline cursor-pointer"
                         >
                           <CodeIcon aria-hidden="true" className="h-3.5 w-3.5" />
                           <span>{fileRef}</span>
@@ -359,7 +433,7 @@ export function InterviewQAsSectionContent({
                           onClick={() => onToggleReviewAgainQA(index)}
                           className={cn(
                             isReviewAgain &&
-                              "border-warning bg-warning-soft text-warning",
+                              "border-text-2 bg-surface-2 text-text-1",
                           )}
                         >
                           {NOTES_CONSTANTS.QA.REVIEW_AGAIN_LABEL}
@@ -372,8 +446,8 @@ export function InterviewQAsSectionContent({
                         leftIcon={<CheckIcon className="h-3.5 w-3.5" />}
                         onClick={() => onToggleMasteredQA(index)}
                         className={cn(
-                          isMastered &&
-                            "border-primary bg-primary/10 text-primary",
+                          "border-sem-emerald-border text-sem-emerald-text hover:bg-sem-emerald-bg",
+                          isMastered && "bg-sem-emerald-bg font-semibold",
                         )}
                       >
                         {isMastered ? masteredLabel : markMasteredLabel}

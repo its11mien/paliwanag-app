@@ -161,6 +161,10 @@ describe("NotesView", () => {
     expect(revealButtons.length).toBeGreaterThanOrEqual(10);
 
     fireEvent.click(revealButtons[0]);
+    const goDeeperBtn = screen.queryByRole("button", { name: /Go deeper/i });
+    if (goDeeperBtn) {
+      fireEvent.click(goDeeperBtn);
+    }
     const expectedAnswerText = DEMO_NOTES.qas[0].answer.replace(/`/g, "");
     expect(
       screen.getAllByText(

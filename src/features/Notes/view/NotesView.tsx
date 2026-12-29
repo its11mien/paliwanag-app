@@ -543,6 +543,8 @@ export function NotesView({
                 masteredLabel={NOTES_CONSTANTS.QA.MASTERED_LABEL}
                 progressAriaLabel={NOTES_CONSTANTS.QA.PROGRESS_ARIA_LABEL}
                 CheckIcon={NOTES_CONSTANTS.ICONS.CHECK}
+                AlertIcon={NOTES_CONSTANTS.ICONS.ALERT}
+                HelpIcon={NOTES_CONSTANTS.ICONS.HELP}
                 ChevronDownIcon={NOTES_CONSTANTS.ICONS.CHEVRON_DOWN}
                 ChevronUpIcon={NOTES_CONSTANTS.ICONS.CHEVRON_UP}
                 CodeIcon={NOTES_CONSTANTS.ICONS.CODE}
