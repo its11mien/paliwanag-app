@@ -1,6 +1,8 @@
 import type { IconType } from "react-icons";
 import {
+  FiAlertOctagon,
   FiAlertTriangle,
+  FiArrowRight,
   FiBookOpen,
   FiCheck,
   FiChevronDown,
@@ -96,7 +98,7 @@ export const NOTES_CONSTANTS = {
   },
   SECTIONS: {
     TLDR_ARIA_LABEL: "TL;DR 30-second pitch",
-    TLDR_EYEBROW: "TL;DR · 30-second pitch",
+    TLDR_EYEBROW: "Say this first",
     TLDR_ONE_LINER_PREFIX: "In one line: ",
     ARCHITECTURE_HEADING: "Architecture at a glance",
     REQUEST_LIFECYCLE_PREFIX: "Request lifecycle: ",
@@ -109,6 +111,7 @@ export const NOTES_CONSTANTS = {
     READ_FIRST_HEADING: "Read these files first",
     GLOSSARY_HEADING: "Glossary",
     GAPS_HEADING: "Gaps and caveats",
+    ERROR_LABEL: "Error",
   },
   EVIDENCE_PANEL: {
     DIALOG_ARIA_LABEL: "Evidence details",
@@ -143,7 +146,7 @@ export const NOTES_CONSTANTS = {
   TRADE_OFFS_LABELS: {
     WHAT: "What",
     HOW: "How",
-    WHY: "Why",
+    WHY: "What you give up",
     CHANGE_NEXT_PREFIX: "What I would change next: ",
   },
   QA: {
@@ -155,17 +158,21 @@ export const NOTES_CONSTANTS = {
     MASTERED_LABEL: "Got it ✓",
     PROGRESS_ARIA_LABEL: "Interview Q&A practice progress",
     FILTER_MISSED_LABEL: "Review the ones I missed",
-    SAY_IN_30S_LABEL: "Say it in 30 seconds",
+    SAY_IN_30S_LABEL: "Say this first",
+    GO_DEEPER_LABEL: "Go deeper",
+    HIDE_DEEPER_LABEL: "Hide deeper answer",
     REVIEW_AGAIN_LABEL: "Review again",
     PREVIOUS_LABEL: "Previous",
     NEXT_LABEL: "Next",
-    FOLLOW_UP_PREFIX: "Likely follow-up: ",
+    FOLLOW_UP_PREFIX: "Likely follow-up",
+    PITFALL_LABEL: "Watch out",
     formatQuestionCounter: (current: number, total: number): string =>
       `Question ${current} of ${total}`,
   },
   SECTION_ICONS,
   ICONS: {
     ALERT: FiAlertTriangle,
+    ARROW_RIGHT: FiArrowRight,
     CHECK: FiCheck,
     CHEVRON_DOWN: FiChevronDown,
     CHEVRON_UP: FiChevronUp,
@@ -175,8 +182,10 @@ export const NOTES_CONSTANTS = {
     COMPASS: FiCompass,
     COPY: FiCopy,
     DOWNLOAD: FiDownload,
+    ERROR: FiAlertOctagon,
     EXTERNAL_LINK: FiExternalLink,
     GITHUB: FiGithub,
+    HELP: FiHelpCircle,
     PRACTICE: LuGraduationCap,
     CLOSE: FiX,
   },

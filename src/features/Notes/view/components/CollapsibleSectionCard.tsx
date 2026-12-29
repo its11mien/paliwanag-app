@@ -45,12 +45,12 @@ export function CollapsibleSectionCard({
         className="flex min-h-[52px] w-full items-center justify-between gap-3 px-6 py-4 text-left transition-colors hover:bg-background/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary cursor-pointer"
       >
         <span className="inline-flex items-center gap-3">
-          <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+          <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-line bg-surface-2 text-text-2">
             <SectionIcon aria-hidden="true" className="h-4 w-4" />
           </span>
           <h2
             id={`${panelId}-heading`}
-            className="font-serif text-xl font-medium tracking-tight text-foreground"
+            className="font-serif text-xl font-medium tracking-tight text-text-1"
           >
             {title}
           </h2>

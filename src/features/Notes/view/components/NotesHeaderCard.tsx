@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { IconType } from "react-icons";
 import { NOTES_CONSTANTS } from "@/features/Notes/model/constants/notesView.constants";
 import { Button } from "@/shared/components/Button/Button";
+import { SemanticCallout } from "@/shared/components/SemanticCallout/SemanticCallout";
 import { cn } from "@/shared/utils/cn.utils";
 
 export interface NotesHeaderCardProps {
@@ -92,16 +93,16 @@ export function NotesHeaderCard({
               data-tour="file-filtering"
               className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-tertiary"
             >
-              <span className="inline-flex items-center gap-1.5 font-mono font-medium text-foreground">
+              <span className="inline-flex items-center gap-1.5 font-mono font-medium text-text-1">
                 <GithubIcon
                   aria-hidden="true"
-                  className="h-3.5 w-3.5 text-primary"
+                  className="h-3.5 w-3.5 text-text-2"
                 />
                 <span>{repoLabel}</span>
               </span>
-              {branch && <span className="font-mono">{branch}</span>}
+              {branch && <span className="font-mono text-text-3">{branch}</span>}
               {commitSha && (
-                <span className="font-mono text-primary">
+                <span className="font-mono text-text-2">
                   {commitSha.slice(0, 7)}
                 </span>
               )}
@@ -138,10 +139,14 @@ export function NotesHeaderCard({
               {title}
             </h1>
 
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-tertiary">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-text-3">
               {evidenceSummaryLabel && (
-                <span className="font-medium text-foreground">
-                  <span className="nb-mark">{evidenceSummaryLabel}</span>
+                <span className="inline-flex items-center gap-1.5 font-medium text-text-1">
+                  <CheckIcon
+                    aria-hidden="true"
+                    className="h-4 w-4 shrink-0 text-sem-emerald-rule"
+                  />
+                  <span>{evidenceSummaryLabel}</span>
                 </span>
               )}
               <span>{disclaimer}</span>
@@ -230,12 +235,15 @@ export function NotesHeaderCard({
         </div>
 
         {exportError && (
-          <p
-            role="alert"
-            className="mt-4 rounded-md border border-danger/30 bg-danger-soft px-4 py-2.5 text-sm font-medium text-danger"
-          >
-            {exportError}
-          </p>
+          <div className="mt-4">
+            <SemanticCallout
+              tone="error"
+              label={NOTES_CONSTANTS.SECTIONS.ERROR_LABEL}
+              Icon={NOTES_CONSTANTS.ICONS.ERROR}
+            >
+              {exportError}
+            </SemanticCallout>
+          </div>
         )}
       </div>
     </div>

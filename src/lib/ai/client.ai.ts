@@ -1,4 +1,8 @@
 import { validateNotesEvidence } from "@/lib/ai/evidence.validator";
+import {
+  isOverviewSectionWhyInvalid,
+  isOverviewWhyValid,
+} from "@/lib/ai/why.validator";
 import { redactSecretsInText } from "@/lib/github/secrets.github";
 import { createLibError, PaliwanagLibError } from "@/lib/types/byok.types";
 import type { AiProvider, GenerationRequest } from "@/lib/types/byok.types";
@@ -83,7 +87,7 @@ export const buildSynthesisSystemPrompt = (): string =>
     "2. Never fabricate files, snippets, metrics, or behavior that contradict the code.",
     "3. Return ONLY valid JSON (no markdown commentary) with this shape:",
     '{ "tldr": { "oneLiner": string, "pitch30s": string }, "architecture": { "folderTree": [ { "path": string, "purpose": string } ], "requestLifecycle": string }, "readFirst": [ { "path": string, "why": string, "readTime": string } ], "glossary": [ { "term": string, "definition": string } ], "gaps": [ string ], "sections": [ { "key": "overview" | "stack" | "data_flow" | "trade_offs", "title": string, "summary": string, "items": [ { "title": string, "detail": string, "fileRef"?: string, "tag": "found_in_code" | "inferred", "alternativeConsidered"?: string, "whatWouldChangeNext"?: string, "evidence"?: { "fileRef": string, "lineStart"?: number, "lineEnd"?: number, "snippet"?: string } } ], "dataFlow"?: { "nodes": [ { "id": string, "title": string, "subtitle"?: string, "kind"?: "client" | "api" | "database" | "worker" | "queue" | "retry" | "service", "summary": string, "explanation": string, "codeSnippet"?: string, "codeLanguage"?: string, "interviewTakeaway": string, "fileRef"?: string, "tag"?: "found_in_code" | "inferred" } ], "edges": [ { "id": string, "source": string, "target": string, "label"?: string } ] } } ], "qas": [ { "id": string, "question": string, "shortAnswer30s"?: string, "answer": string, "followUp"?: string, "difficulty"?: "Foundational" | "Intermediate" | "Deep-dive", "fileRef"?: string, "tag": "found_in_code" | "inferred", "evidence"?: { "fileRef": string, "lineStart"?: number, "lineEnd"?: number, "snippet"?: string } } ] }',
-    '4. Include all 4 sections ("overview", "stack", "data_flow", "trade_offs") and 10 high-signal interview Q&As in "qas". For "data_flow", also include a concise "dataFlow" directed acyclic graph (DAG) of 3-5 nodes ordered in execution order from Entry / Source -> Transform / Validation -> Processing / Logic -> Storage / Output. Do NOT emit circular or bidirectional edges (never emit both A -> B and B -> A). Every edge MUST have a concise directional label describing what data moves (e.g., "validated payload", "SQL query", "JSON response").',
+    '4. Include all 4 sections ("overview", "stack", "data_flow", "trade_offs") and 10 high-signal interview Q&As in "qas". For "overview", provide 3 items in order (WHAT, HOW, WHY): the 3rd item (WHY) MUST state a genuine engineering rationale (1-2 sentences from an engineer\'s point of view explaining why this design/decision is right or what problem it avoids—never start with "What" and never repeat the overview summary). For "data_flow", also include a concise "dataFlow" directed acyclic graph (DAG) of 3-5 nodes ordered in execution order from Entry / Source -> Transform / Validation -> Processing / Logic -> Storage / Output. Do NOT emit circular or bidirectional edges (never emit both A -> B and B -> A). Every edge MUST have a concise directional label describing what data moves (e.g., "validated payload", "SQL query", "JSON response").',
   ].join("\n");
 
 export const buildRepoContextPrompt = (repo: ScannedRepo): string => {
@@ -826,6 +830,63 @@ export const generateInterviewNotes = async ({
     return validateNotesEvidence(parsed, repo);
   };
 
+  const repairOverviewWhy = async (
+    notes: GeneratedNotes,
+  ): Promise<GeneratedNotes> => {
+    const overviewIdx = notes.sections.findIndex((s) => s.key === "overview");
+    if (overviewIdx === -1) {
+      return notes;
+    }
+    const overviewSection = notes.sections[overviewIdx];
+    if (!isOverviewSectionWhyInvalid(overviewSection)) {
+      return notes;
+    }
+
+    const [whatItem, howItem] = overviewSection.items;
+    let repairedWhy: NoteItem | null = null;
+
+    try {
+      const repairPrompt = [
+        `Repository: ${repo.owner}/${repo.name}`,
+        `Overview summary: ${overviewSection.summary}`,
+        whatItem ? `WHAT: ${whatItem.title} — ${whatItem.detail}` : "",
+        howItem ? `HOW: ${howItem.title} — ${howItem.detail}` : "",
+        'Generate ONLY the missing or duplicate WHY item as JSON: { "title": string, "detail": string, "tag": "found_in_code" | "inferred" }.',
+        'It must explain why this design/decision is right or what problem it avoids in 1-2 sentences from an engineer\'s perspective. Do not start with "What" and do not repeat the summary.',
+      ]
+        .filter(Boolean)
+        .join("\n");
+
+      const raw = await requestProviderText(
+        provider,
+        trimmedKey,
+        systemPrompt,
+        repairPrompt,
+        signal,
+      );
+      const parsed: unknown = JSON.parse(stripCodeFences(raw));
+      const candidate = parseNoteItem(parsed);
+      if (
+        candidate &&
+        isOverviewWhyValid(candidate, overviewSection.summary, whatItem)
+      ) {
+        repairedWhy = candidate;
+      }
+    } catch {
+      repairedWhy = null;
+    }
+
+    const nextItems = overviewSection.items.slice(0, 2);
+    if (repairedWhy) {
+      nextItems.push(repairedWhy);
+    }
+
+    const nextSections = notes.sections.map((section, idx) =>
+      idx === overviewIdx ? { ...section, items: nextItems } : section,
+    );
+    return { ...notes, sections: nextSections };
+  };
+
   const firstRaw = await requestProviderText(
     provider,
     trimmedKey,
@@ -835,7 +896,7 @@ export const generateInterviewNotes = async ({
   );
 
   try {
-    return attemptParse(firstRaw);
+    return await repairOverviewWhy(attemptParse(firstRaw));
   } catch (firstError) {
     if (
       !(firstError instanceof PaliwanagLibError) ||
@@ -855,7 +916,7 @@ export const generateInterviewNotes = async ({
     );
 
     try {
-      return attemptParse(retryRaw);
+      return await repairOverviewWhy(attemptParse(retryRaw));
     } catch (retryError) {
       const salvaged =
         trySalvagePartialNotes(retryRaw, repo, provider) ??

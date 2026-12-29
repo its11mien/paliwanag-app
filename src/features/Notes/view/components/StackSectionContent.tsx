@@ -19,11 +19,11 @@ export function StackSectionContent({ entries }: StackSectionContentProps) {
           key={entry.name}
           className="grid grid-cols-1 gap-1.5 py-3.5 @md:grid-cols-[200px_140px_minmax(0,1fr)] @md:items-baseline @md:gap-5"
         >
-          <p className="text-base font-semibold text-foreground [overflow-wrap:anywhere]">
+          <p className="text-base font-semibold text-text-1 [overflow-wrap:anywhere]">
             <InlineCodeText text={entry.name} />
           </p>
-          <p className="font-mono text-xs text-primary">{entry.role}</p>
-          <p className="max-w-[72ch] text-sm leading-[1.65] text-foreground/85 sm:text-base">
+          <p className="font-mono text-xs text-text-3">{entry.role}</p>
+          <p className="max-w-[72ch] text-sm leading-[1.65] text-text-2 sm:text-base">
             <InlineCodeText text={entry.detail} />
           </p>
         </div>

@@ -17,6 +17,7 @@ import { Button } from "@/shared/components/Button/Button";
 import { DemoTour } from "@/shared/components/DemoTour/DemoTour";
 import { InlineCodeText } from "@/shared/components/InlineCodeText/InlineCodeText";
 import { LoadingOverlay } from "@/shared/components/LoadingOverlay/LoadingOverlay";
+import { SemanticCallout } from "@/shared/components/SemanticCallout/SemanticCallout";
 import { WorkflowStepper } from "@/shared/components/WorkflowStepper/WorkflowStepper";
 import { getStorageItem, setStorageItem } from "@/shared/utils/storage.utils";
 import { CollapsibleSectionCard } from "./components/CollapsibleSectionCard";
@@ -312,20 +313,23 @@ export function NotesView({
             <section
               id="tldr"
               aria-label={NOTES_CONSTANTS.SECTIONS.TLDR_ARIA_LABEL}
-              className="space-y-3 rounded-lg border border-line bg-surface p-6"
             >
-              <p className="text-xs font-medium uppercase tracking-wider text-primary">
-                {NOTES_CONSTANTS.SECTIONS.TLDR_EYEBROW}
-              </p>
-              <p className="text-base leading-relaxed text-foreground">
-                <InlineCodeText text={resolvedNotes.tldr.pitch30s} />
-              </p>
-              <p className="border-t border-line pt-3 text-sm text-tertiary">
-                <span className="font-semibold text-foreground">
-                  {NOTES_CONSTANTS.SECTIONS.TLDR_ONE_LINER_PREFIX}
-                </span>
-                <InlineCodeText text={resolvedNotes.tldr.oneLiner} />
-              </p>
+              <SemanticCallout
+                tone="say"
+                label={NOTES_CONSTANTS.SECTIONS.TLDR_EYEBROW}
+                Icon={NOTES_CONSTANTS.ICONS.CHECK}
+                className="p-6"
+              >
+                <p className="text-base leading-relaxed text-text-1">
+                  <InlineCodeText text={resolvedNotes.tldr.pitch30s} />
+                </p>
+                <p className="mt-3 border-t border-line pt-3 text-sm text-text-2">
+                  <span className="font-semibold text-text-1">
+                    {NOTES_CONSTANTS.SECTIONS.TLDR_ONE_LINER_PREFIX}
+                  </span>
+                  <InlineCodeText text={resolvedNotes.tldr.oneLiner} />
+                </p>
+              </SemanticCallout>
             </section>
           )}
 
@@ -343,6 +347,21 @@ export function NotesView({
             <OverviewSectionContent
               summary={overviewSection?.summary}
               pillars={overviewPillars}
+              markerKind={
+                overviewSection?.items.some((i) => i.tag === "found_in_code")
+                  ? "found_in_code"
+                  : "inferred"
+              }
+              markerLabel={
+                overviewSection?.items.some((i) => i.tag === "found_in_code")
+                  ? NOTES_CONSTANTS.EVIDENCE_BADGES.FOUND_IN_CODE
+                  : NOTES_CONSTANTS.EVIDENCE_BADGES.INFERRED
+              }
+              MarkerIcon={
+                overviewSection?.items.some((i) => i.tag === "found_in_code")
+                  ? NOTES_CONSTANTS.ICONS.CHECK
+                  : NOTES_CONSTANTS.ICONS.ALERT
+              }
             />
           </CollapsibleSectionCard>
 
@@ -487,6 +506,9 @@ export function NotesView({
                 howLabel={NOTES_CONSTANTS.TRADE_OFFS_LABELS.HOW}
                 whyLabel={NOTES_CONSTANTS.TRADE_OFFS_LABELS.WHY}
                 CodeIcon={NOTES_CONSTANTS.ICONS.CODE}
+                CheckIcon={NOTES_CONSTANTS.ICONS.CHECK}
+                AlertIcon={NOTES_CONSTANTS.ICONS.ALERT}
+                ArrowRightIcon={NOTES_CONSTANTS.ICONS.ARROW_RIGHT}
                 onSelectEvidence={selectEvidence}
               />
             </CollapsibleSectionCard>
@@ -563,18 +585,21 @@ export function NotesView({
             <section
               id="gaps"
               aria-label={NOTES_CONSTANTS.SECTIONS.GAPS_HEADING}
-              className="space-y-3 rounded-lg border border-line bg-surface p-6"
             >
-              <h2 className="font-serif text-xl font-medium tracking-tight text-foreground">
-                {NOTES_CONSTANTS.SECTIONS.GAPS_HEADING}
-              </h2>
-              <ul className="list-disc space-y-2 pl-5 text-sm leading-relaxed text-tertiary">
-                {resolvedNotes.gaps.map((gap) => (
-                  <li key={gap}>
-                    <InlineCodeText text={gap} />
-                  </li>
-                ))}
-              </ul>
+              <SemanticCallout
+                tone="caution"
+                label={NOTES_CONSTANTS.SECTIONS.GAPS_HEADING}
+                Icon={NOTES_CONSTANTS.ICONS.ALERT}
+                className="p-6"
+              >
+                <ul className="list-disc space-y-2 pl-5 text-sm leading-relaxed text-text-2">
+                  {resolvedNotes.gaps.map((gap) => (
+                    <li key={gap}>
+                      <InlineCodeText text={gap} />
+                    </li>
+                  ))}
+                </ul>
+              </SemanticCallout>
             </section>
           )}
         </div>
