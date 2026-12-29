@@ -5,6 +5,7 @@ import {
   exportGraphAsMermaid,
   MAX_DATA_FLOW_NODES,
   normalizeDataFlowStories,
+  sortDataFlowNodesTopologically,
   validateAndLayoutDataFlow,
 } from "./dataFlowLayout.utils";
 
@@ -127,5 +128,41 @@ describe("dataFlowLayout.utils", () => {
     });
     expect(partialStories[0].steps[0].plain.length).toBeGreaterThan(0);
     expect(partialStories[0].steps[0].dataIn).toBeUndefined();
+  });
+
+  it("sorts out-of-order nodes topologically from entry to output", () => {
+    const unorderedNodes = [
+      {
+        id: "db",
+        title: "Storage",
+        kind: "database" as const,
+        summary: "Writes row",
+        explanation: "Writes row",
+        interviewTakeaway: "Durable",
+      },
+      {
+        id: "entry",
+        title: "Entry",
+        kind: "client" as const,
+        summary: "Sends payload",
+        explanation: "Sends payload",
+        interviewTakeaway: "Entry",
+      },
+      {
+        id: "api",
+        title: "Validate",
+        kind: "api" as const,
+        summary: "Validates schema",
+        explanation: "Validates schema",
+        interviewTakeaway: "Safe",
+      },
+    ];
+    const edges = [
+      { id: "e1", source: "entry", target: "api", label: "HTTP POST" },
+      { id: "e2", source: "api", target: "db", label: "SQL INSERT" },
+    ];
+
+    const sorted = sortDataFlowNodesTopologically(unorderedNodes, edges);
+    expect(sorted.map((n) => n.id)).toEqual(["entry", "api", "db"]);
   });
 });

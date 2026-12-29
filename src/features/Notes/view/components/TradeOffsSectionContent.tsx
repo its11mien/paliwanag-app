@@ -7,6 +7,7 @@ import {
 import type { SelectedEvidenceItem } from "@/features/Notes/view/components/EvidencePanel";
 import type { NoteItem } from "@/lib/types/notes.types";
 import { Badge } from "@/shared/components/Badge/Badge";
+import { InlineCodeText } from "@/shared/components/InlineCodeText/InlineCodeText";
 
 export interface TradeOffsSectionContentProps {
   items: readonly NoteItem[];
@@ -50,19 +51,25 @@ export function TradeOffsSectionContent({
                 <dt className="inline font-semibold text-foreground">
                   {whatLabel}:{" "}
                 </dt>
-                <dd className="inline text-foreground/90">{breakdown.what}</dd>
+                <dd className="inline text-foreground/90">
+                  <InlineCodeText text={breakdown.what} />
+                </dd>
               </div>
               <div>
                 <dt className="inline font-semibold text-foreground">
                   {howLabel}:{" "}
                 </dt>
-                <dd className="inline text-tertiary">{breakdown.how}</dd>
+                <dd className="inline text-tertiary">
+                  <InlineCodeText text={breakdown.how} />
+                </dd>
               </div>
               <div>
                 <dt className="inline font-semibold text-foreground">
                   {whyLabel}:{" "}
                 </dt>
-                <dd className="inline text-tertiary">{breakdown.why}</dd>
+                <dd className="inline text-tertiary">
+                  <InlineCodeText text={breakdown.why} />
+                </dd>
               </div>
               {item.whatWouldChangeNext && (
                 <div>
@@ -70,7 +77,7 @@ export function TradeOffsSectionContent({
                     {NOTES_CONSTANTS.TRADE_OFFS_LABELS.CHANGE_NEXT_PREFIX}
                   </dt>
                   <dd className="inline text-tertiary">
-                    {item.whatWouldChangeNext}
+                    <InlineCodeText text={item.whatWouldChangeNext} />
                   </dd>
                 </div>
               )}

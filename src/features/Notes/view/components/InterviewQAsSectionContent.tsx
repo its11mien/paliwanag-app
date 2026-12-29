@@ -8,7 +8,10 @@ import type { SelectedEvidenceItem } from "@/features/Notes/view/components/Evid
 import type { InterviewQA } from "@/lib/types/notes.types";
 import { Badge } from "@/shared/components/Badge/Badge";
 import { Button } from "@/shared/components/Button/Button";
+import { InlineCodeText } from "@/shared/components/InlineCodeText/InlineCodeText";
 import { cn } from "@/shared/utils/cn.utils";
+
+const EMPTY_NUMBER_SET: ReadonlySet<number> = new Set<number>();
 
 export interface InterviewQAsSectionContentProps {
   qas: readonly InterviewQA[];
@@ -43,7 +46,7 @@ export function InterviewQAsSectionContent({
   filterMissedOnly = false,
   revealedQAs,
   masteredQAs,
-  reviewAgainQAs = new Set<number>(),
+  reviewAgainQAs = EMPTY_NUMBER_SET,
   masteredCount,
   practicePercent,
   practiceProgressLabel,
@@ -135,7 +138,7 @@ export function InterviewQAsSectionContent({
           </div>
 
           <p className="font-serif text-xl leading-snug text-foreground">
-            {activeMobileEntry.qa.question}
+            <InlineCodeText text={activeMobileEntry.qa.question} />
           </p>
 
           <Button
@@ -156,11 +159,21 @@ export function InterviewQAsSectionContent({
                     {NOTES_CONSTANTS.QA.SAY_IN_30S_LABEL}
                   </p>
                   <p className="mt-1 text-sm text-foreground">
-                    {activeMobileEntry.qa.shortAnswer30s}
+                    <InlineCodeText text={activeMobileEntry.qa.shortAnswer30s} />
                   </p>
                 </div>
               )}
-              <p className="text-foreground/90">{activeMobileEntry.qa.answer}</p>
+              <p className="text-foreground/90">
+                <InlineCodeText text={activeMobileEntry.qa.answer} />
+              </p>
+              {activeMobileEntry.qa.followUp && (
+                <p className="text-sm text-tertiary">
+                  <span className="font-semibold text-foreground">
+                    {NOTES_CONSTANTS.QA.FOLLOW_UP_PREFIX}
+                  </span>
+                  <InlineCodeText text={activeMobileEntry.qa.followUp} />
+                </p>
+              )}
             </div>
           )}
 
@@ -259,7 +272,7 @@ export function InterviewQAsSectionContent({
                   </span>
                   <div className="min-w-0 flex-1 space-y-1">
                     <span className="block text-base font-semibold leading-snug text-foreground [overflow-wrap:anywhere]">
-                      {qa.question}
+                      <InlineCodeText text={qa.question} />
                     </span>
                     {qa.difficulty && (
                       <span className="inline-block font-mono text-xs text-tertiary">
@@ -292,19 +305,21 @@ export function InterviewQAsSectionContent({
                         {NOTES_CONSTANTS.QA.SAY_IN_30S_LABEL}
                       </p>
                       <p className="mt-1 text-sm text-foreground">
-                        {qa.shortAnswer30s}
+                        <InlineCodeText text={qa.shortAnswer30s} />
                       </p>
                     </div>
                   )}
 
-                  <p className="text-foreground/90">{qa.answer}</p>
+                  <p className="text-foreground/90">
+                    <InlineCodeText text={qa.answer} />
+                  </p>
 
                   {qa.followUp && (
                     <p className="text-sm text-tertiary">
                       <span className="font-semibold text-foreground">
                         {NOTES_CONSTANTS.QA.FOLLOW_UP_PREFIX}
                       </span>
-                      {qa.followUp}
+                      <InlineCodeText text={qa.followUp} />
                     </p>
                   )}
 

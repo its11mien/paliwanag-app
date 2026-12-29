@@ -16,6 +16,11 @@ import { MOTION_CONSTANTS } from "@/shared/constants/motion.constants";
 
 export interface SmoothScrollContextValue {
   readonly scrollToTop: (options?: { readonly immediate?: boolean }) => void;
+  readonly scrollToElement: (
+    element: HTMLElement,
+    options?: { readonly offset?: number; readonly duration?: number },
+  ) => void;
+  readonly resizeScroll: () => void;
   readonly stopScroll: () => void;
   readonly startScroll: () => void;
 }
@@ -26,6 +31,15 @@ const SmoothScrollContext = createContext<SmoothScrollContextValue>({
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
   },
+  scrollToElement: (element, options) => {
+    if (typeof window !== "undefined" && typeof window.scrollTo === "function") {
+      const offset = options?.offset ?? MOTION_CONSTANTS.LENIS.HEADER_OFFSET;
+      const targetTop =
+        element.getBoundingClientRect().top + window.scrollY + offset;
+      window.scrollTo({ top: Math.max(0, targetTop), behavior: "smooth" });
+    }
+  },
+  resizeScroll: () => {},
   stopScroll: () => {},
   startScroll: () => {},
 });
@@ -99,7 +113,16 @@ export function SmoothScrollProvider({ children }: SmoothScrollProviderProps) {
 
     document.addEventListener("click", handleAnchorClick);
 
+    let bodyResizeObserver: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== "undefined" && document.body) {
+      bodyResizeObserver = new ResizeObserver(() => {
+        lenis.resize();
+      });
+      bodyResizeObserver.observe(document.body);
+    }
+
     return () => {
+      bodyResizeObserver?.disconnect();
       document.removeEventListener("click", handleAnchorClick);
       window.cancelAnimationFrame(rafId);
       lenis.destroy();
@@ -143,6 +166,37 @@ export function SmoothScrollProvider({ children }: SmoothScrollProviderProps) {
     [],
   );
 
+  const scrollToElement = useCallback(
+    (
+      element: HTMLElement,
+      options?: { readonly offset?: number; readonly duration?: number },
+    ) => {
+      const offset = options?.offset ?? MOTION_CONSTANTS.LENIS.HEADER_OFFSET;
+      if (lenisRef.current) {
+        lenisRef.current.resize();
+        lenisRef.current.scrollTo(element, {
+          duration: options?.duration ?? MOTION_CONSTANTS.LENIS.ANCHOR_DURATION,
+          offset,
+        });
+        return;
+      }
+
+      if (
+        typeof window !== "undefined" &&
+        typeof window.scrollTo === "function"
+      ) {
+        const targetTop =
+          element.getBoundingClientRect().top + window.scrollY + offset;
+        window.scrollTo({ top: Math.max(0, targetTop), behavior: "smooth" });
+      }
+    },
+    [],
+  );
+
+  const resizeScroll = useCallback(() => {
+    lenisRef.current?.resize();
+  }, []);
+
   const stopScroll = useCallback(() => {
     lenisRef.current?.stop();
   }, []);
@@ -152,8 +206,14 @@ export function SmoothScrollProvider({ children }: SmoothScrollProviderProps) {
   }, []);
 
   const contextValue = useMemo<SmoothScrollContextValue>(
-    () => ({ scrollToTop, stopScroll, startScroll }),
-    [scrollToTop, stopScroll, startScroll],
+    () => ({
+      scrollToTop,
+      scrollToElement,
+      resizeScroll,
+      stopScroll,
+      startScroll,
+    }),
+    [scrollToTop, scrollToElement, resizeScroll, stopScroll, startScroll],
   );
 
   return (
