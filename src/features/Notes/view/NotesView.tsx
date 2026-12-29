@@ -15,6 +15,7 @@ import { DEMO_REPO } from "@/lib/demo/repo.demo";
 import { Alert } from "@/shared/components/Alert/Alert";
 import { Button } from "@/shared/components/Button/Button";
 import { DemoTour } from "@/shared/components/DemoTour/DemoTour";
+import { InlineCodeText } from "@/shared/components/InlineCodeText/InlineCodeText";
 import { LoadingOverlay } from "@/shared/components/LoadingOverlay/LoadingOverlay";
 import { WorkflowStepper } from "@/shared/components/WorkflowStepper/WorkflowStepper";
 import { getStorageItem, setStorageItem } from "@/shared/utils/storage.utils";
@@ -317,13 +318,13 @@ export function NotesView({
                 {NOTES_CONSTANTS.SECTIONS.TLDR_EYEBROW}
               </p>
               <p className="text-base leading-relaxed text-foreground">
-                {resolvedNotes.tldr.pitch30s}
+                <InlineCodeText text={resolvedNotes.tldr.pitch30s} />
               </p>
               <p className="border-t border-line pt-3 text-sm text-tertiary">
                 <span className="font-semibold text-foreground">
                   {NOTES_CONSTANTS.SECTIONS.TLDR_ONE_LINER_PREFIX}
                 </span>
-                {resolvedNotes.tldr.oneLiner}
+                <InlineCodeText text={resolvedNotes.tldr.oneLiner} />
               </p>
             </section>
           )}
@@ -365,7 +366,7 @@ export function NotesView({
                       {entry.path}
                     </span>
                     <span className="text-sm text-tertiary">
-                      {entry.purpose}
+                      <InlineCodeText text={entry.purpose} />
                     </span>
                   </li>
                 ))}
@@ -374,7 +375,7 @@ export function NotesView({
                 <span className="font-semibold text-foreground">
                   {NOTES_CONSTANTS.SECTIONS.REQUEST_LIFECYCLE_PREFIX}
                 </span>
-                {resolvedNotes.architecture.requestLifecycle}
+                <InlineCodeText text={resolvedNotes.architecture.requestLifecycle} />
               </p>
             </section>
           )}
@@ -455,7 +456,9 @@ export function NotesView({
                       >
                         {idx + 1}. {entry.path}
                       </button>
-                      <p className="text-sm text-tertiary">{entry.why}</p>
+                      <p className="text-sm text-tertiary">
+                        <InlineCodeText text={entry.why} />
+                      </p>
                     </div>
                     <span className="shrink-0 font-mono text-xs text-tertiary">
                       {entry.readTime}
@@ -547,7 +550,7 @@ export function NotesView({
                       {entry.term}
                     </dt>
                     <dd className="text-sm leading-relaxed text-tertiary">
-                      {entry.definition}
+                      <InlineCodeText text={entry.definition} />
                     </dd>
                   </div>
                 ))}
@@ -567,7 +570,9 @@ export function NotesView({
               </h2>
               <ul className="list-disc space-y-2 pl-5 text-sm leading-relaxed text-tertiary">
                 {resolvedNotes.gaps.map((gap) => (
-                  <li key={gap}>{gap}</li>
+                  <li key={gap}>
+                    <InlineCodeText text={gap} />
+                  </li>
                 ))}
               </ul>
             </section>

@@ -1,4 +1,5 @@
 import type { OverviewPillar } from "@/features/Notes/model/types/notesView.types";
+import { InlineCodeText } from "@/shared/components/InlineCodeText/InlineCodeText";
 
 export interface OverviewSectionContentProps {
   summary?: string;
@@ -13,7 +14,7 @@ export function OverviewSectionContent({
     <div className="@container space-y-5">
       {summary && (
         <p className="max-w-[72ch] text-base leading-[1.65] text-tertiary lg:text-[17px]">
-          {summary}
+          <InlineCodeText text={summary} />
         </p>
       )}
 
@@ -28,10 +29,10 @@ export function OverviewSectionContent({
             </dt>
             <dd className="max-w-[72ch] space-y-1">
               <p className="text-base font-semibold text-foreground">
-                {pillar.title}
+                <InlineCodeText text={pillar.title} />
               </p>
               <p className="text-base leading-[1.65] text-foreground/85 lg:text-[17px]">
-                {pillar.detail}
+                <InlineCodeText text={pillar.detail} />
               </p>
             </dd>
           </div>

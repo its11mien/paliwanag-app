@@ -16,12 +16,16 @@ import type { NotesSectionId } from "@/features/Notes/model/types/notesView.type
 import type { SelectedEvidenceItem } from "@/features/Notes/view/components/EvidencePanel";
 import { copyNotesForGoogleDocs } from "@/lib/export/googleDocs.export";
 import type { GeneratedNotes } from "@/lib/types/notes.types";
+import { useSmoothScroll } from "@/shared/components/SmoothScrollProvider/SmoothScrollProvider";
+import { MOTION_CONSTANTS } from "@/shared/constants/motion.constants";
 import { getStorageItem, setStorageItem } from "@/shared/utils/storage.utils";
 
 const ALL_SECTION_IDS: readonly NotesSectionId[] =
   NOTES_CONSTANTS.NAV_ENTRIES.map((entry) => entry.id);
 
 const COPY_FEEDBACK_DURATION_MS = 2200;
+const SCROLL_SPY_TOP_OFFSET_PX = 148;
+const PROGRAMMATIC_SCROLL_LOCK_MS = 800;
 
 interface PersistedPracticeState {
   mastered: number[];
@@ -119,12 +123,14 @@ export const useNotes = (notes: GeneratedNotes): UseNotesResult => {
     () => parsePersistedPractice(rawPracticeSnapshot),
     [rawPracticeSnapshot],
   );
+  const { scrollToElement, resizeScroll } = useSmoothScroll();
   const [selectedEvidence, setSelectedEvidence] =
     useState<SelectedEvidenceItem | null>(null);
   const [copiedGoogleDocs, setCopiedGoogleDocs] = useState(false);
   const [isDownloadingDocx, setIsDownloadingDocx] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const scrollLockUntilRef = useRef<number>(0);
 
   useEffect(
     () => () => {
@@ -135,76 +141,85 @@ export const useNotes = (notes: GeneratedNotes): UseNotesResult => {
     [],
   );
 
-  // Dynamic chapter scroll-spy for NotesSidebarNav
+  // Recalculate Lenis scroll height whenever collapsible sections or Q&A accordions change
+  useEffect(() => {
+    if (typeof window === "undefined") {
+      return undefined;
+    }
+    const rafId = window.requestAnimationFrame(() => {
+      resizeScroll();
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [expandedSections, revealedQAs, practiceMode, filterMissedOnly, resizeScroll]);
+
+  // Single-source-of-truth chapter scroll-spy using rAF-throttled bounding-rect scan
   useEffect(() => {
     if (typeof window === "undefined" || typeof document === "undefined") {
       return undefined;
     }
 
-    const presentIds = ALL_SECTION_IDS.filter(
-      (id) => document.getElementById(id) !== null,
-    );
-    if (presentIds.length === 0) {
-      return undefined;
-    }
-
-    const handleScrollBounds = () => {
-      if (window.scrollY <= 16) {
-        setActiveSection(presentIds[0]);
+    const computeActiveSection = () => {
+      if (Date.now() < scrollLockUntilRef.current) {
         return;
       }
+
+      const presentSections = ALL_SECTION_IDS.map((id) => ({
+        id,
+        el: document.getElementById(id),
+      })).filter(
+        (entry): entry is { id: NotesSectionId; el: HTMLElement } =>
+          entry.el !== null,
+      );
+
+      if (presentSections.length === 0) {
+        return;
+      }
+
+      if (window.scrollY <= 16) {
+        setActiveSection(presentSections[0].id);
+        return;
+      }
+
       const docHeight = document.documentElement.scrollHeight;
       if (window.innerHeight + window.scrollY >= docHeight - 24) {
-        setActiveSection(presentIds[presentIds.length - 1]);
+        setActiveSection(presentSections[presentSections.length - 1].id);
+        return;
       }
+
+      let current: NotesSectionId = presentSections[0].id;
+      for (const { id, el } of presentSections) {
+        if (el.getBoundingClientRect().top <= SCROLL_SPY_TOP_OFFSET_PX) {
+          current = id;
+        } else {
+          break;
+        }
+      }
+      setActiveSection(current);
     };
 
-    window.addEventListener("scroll", handleScrollBounds, { passive: true });
-
-    if (typeof IntersectionObserver === "undefined") {
-      return () => {
-        window.removeEventListener("scroll", handleScrollBounds);
-      };
-    }
-
-    const visibleIds = new Set<NotesSectionId>();
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          const id = entry.target.id as NotesSectionId;
-          if (!presentIds.includes(id)) {
-            continue;
-          }
-          if (entry.isIntersecting) {
-            visibleIds.add(id);
-          } else {
-            visibleIds.delete(id);
-          }
-        }
-
-        const firstVisible = presentIds.find((id) => visibleIds.has(id));
-        if (firstVisible) {
-          setActiveSection(firstVisible);
-        }
-      },
-      {
-        rootMargin: "-20% 0px -60% 0px",
-        threshold: [0, 0.25, 0.5],
-      },
-    );
-
-    presentIds.forEach((id) => {
-      const el = document.getElementById(id);
-      if (el) {
-        observer.observe(el);
+    let rafId: number | null = null;
+    const scheduleCompute = () => {
+      if (rafId !== null) {
+        return;
       }
-    });
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null;
+        computeActiveSection();
+      });
+    };
+
+    scheduleCompute();
+    window.addEventListener("scroll", scheduleCompute, { passive: true });
+    window.addEventListener("resize", scheduleCompute, { passive: true });
 
     return () => {
-      window.removeEventListener("scroll", handleScrollBounds);
-      observer.disconnect();
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+      }
+      window.removeEventListener("scroll", scheduleCompute);
+      window.removeEventListener("resize", scheduleCompute);
     };
-  }, [notes]);
+  }, [notes, expandedSections, revealedQAs, practiceMode, filterMissedOnly]);
 
   const persistPractice = useCallback(
     (nextMastered: Set<number>, nextReviewAgain: Set<number>) => {
@@ -243,15 +258,23 @@ export const useNotes = (notes: GeneratedNotes): UseNotesResult => {
     });
   }, []);
 
-  const selectSection = useCallback((id: NotesSectionId) => {
-    setActiveSection(id);
-    setExpandedSections((prev) => ({ ...prev, [id]: true }));
+  const selectSection = useCallback(
+    (id: NotesSectionId) => {
+      scrollLockUntilRef.current = Date.now() + PROGRAMMATIC_SCROLL_LOCK_MS;
+      setActiveSection(id);
+      setExpandedSections((prev) => ({ ...prev, [id]: true }));
 
-    if (typeof document !== "undefined") {
-      const target = document.getElementById(id);
-      target?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
-  }, []);
+      if (typeof document !== "undefined") {
+        const target = document.getElementById(id);
+        if (target) {
+          scrollToElement(target, {
+            offset: MOTION_CONSTANTS.LENIS.HEADER_OFFSET,
+          });
+        }
+      }
+    },
+    [scrollToElement],
+  );
 
   const togglePracticeMode = useCallback(() => {
     setPracticeMode((prev) => {

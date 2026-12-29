@@ -161,8 +161,13 @@ describe("NotesView", () => {
     expect(revealButtons.length).toBeGreaterThanOrEqual(10);
 
     fireEvent.click(revealButtons[0]);
+    const expectedAnswerText = DEMO_NOTES.qas[0].answer.replace(/`/g, "");
     expect(
-      screen.getAllByText(DEMO_NOTES.qas[0].answer).length,
+      screen.getAllByText(
+        (_, element) =>
+          element?.tagName === "P" &&
+          element.textContent === expectedAnswerText,
+      ).length,
     ).toBeGreaterThanOrEqual(1);
 
     fireEvent.click(screen.getAllByRole("button", { name: /^Got it$/i })[0]);

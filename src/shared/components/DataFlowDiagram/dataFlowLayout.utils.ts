@@ -199,6 +199,31 @@ export const validateAndLayoutDataFlow = (
   };
 };
 
+/**
+ * Returns nodes ordered by their topological left-to-right column rank
+ * (and lane row within the same rank) so numbered narration steps always
+ * match the diagram's arrow progression.
+ */
+export const sortDataFlowNodesTopologically = (
+  rawNodes: readonly DataFlowNodeItem[],
+  rawEdges: readonly DataFlowEdgeItem[],
+): readonly DataFlowNodeItem[] => {
+  const layouted = validateAndLayoutDataFlow(rawNodes, rawEdges);
+  if (!layouted) {
+    return rawNodes;
+  }
+
+  return [...layouted.nodes]
+    .filter((node) => node.id !== "__collapsed_more__")
+    .sort((a, b) => {
+      const dx = (a.position?.x ?? 0) - (b.position?.x ?? 0);
+      if (dx !== 0) {
+        return dx;
+      }
+      return (a.position?.y ?? 0) - (b.position?.y ?? 0);
+    });
+};
+
 export const exportGraphAsMermaid = (
   nodes: readonly DataFlowNodeItem[],
   edges: readonly DataFlowEdgeItem[],

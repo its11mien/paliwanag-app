@@ -1,11 +1,14 @@
 "use client";
 
+import { useMemo } from "react";
 import dynamic from "next/dynamic";
 import { NOTES_CONSTANTS } from "@/features/Notes/model/constants/notesView.constants";
 import type { SelectedEvidenceItem } from "@/features/Notes/view/components/EvidencePanel";
 import type { DataFlowGraph, NoteItem } from "@/lib/types/notes.types";
 import type { DataFlowDiagramLabels } from "@/shared/components/DataFlowDiagram/DataFlowDiagram";
 import { DataFlowFallbackFlow } from "@/shared/components/DataFlowDiagram/DataFlowFallbackFlow";
+import { sortDataFlowNodesTopologically } from "@/shared/components/DataFlowDiagram/dataFlowLayout.utils";
+import { InlineCodeText } from "@/shared/components/InlineCodeText/InlineCodeText";
 
 const LazyDataFlowDiagram = dynamic(
   () =>
@@ -36,7 +39,13 @@ export function DataFlowSectionContent({
   labels,
   onSelectEvidence,
 }: DataFlowSectionContentProps) {
-  const nodes = dataFlow?.nodes ?? [];
+  const orderedNodes = useMemo(
+    () =>
+      dataFlow?.nodes?.length
+        ? sortDataFlowNodesTopologically(dataFlow.nodes, dataFlow.edges ?? [])
+        : [],
+    [dataFlow],
+  );
 
   return (
     <div className="space-y-6">
@@ -56,14 +65,14 @@ export function DataFlowSectionContent({
         <DataFlowFallbackFlow items={items} />
       </div>
 
-      {/* Numbered narration ("Follow one request") */}
-      {nodes.length > 0 && (
+      {/* Numbered narration ("Follow one request") in topological execution order */}
+      {orderedNodes.length > 0 && (
         <div className="space-y-3 border-t border-line pt-5">
           <h3 className="text-xs font-medium uppercase tracking-wider text-tertiary">
             {NOTES_CONSTANTS.SECTIONS.DATA_FLOW_NARRATION_HEADING}
           </h3>
           <ol className="divide-y divide-line">
-            {nodes.map((node, index) => (
+            {orderedNodes.map((node, index) => (
               <li key={node.id} className="flex items-start gap-3 py-3">
                 <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-line bg-background font-mono text-xs font-semibold text-primary">
                   {index + 1}
@@ -71,7 +80,7 @@ export function DataFlowSectionContent({
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="text-sm font-semibold text-foreground">
-                      {node.title}
+                      <InlineCodeText text={node.title} />
                     </p>
                     {node.fileRef && (
                       <button
@@ -92,7 +101,7 @@ export function DataFlowSectionContent({
                     )}
                   </div>
                   <p className="text-sm leading-relaxed text-tertiary">
-                    {node.summary}
+                    <InlineCodeText text={node.summary} />
                   </p>
                 </div>
               </li>
