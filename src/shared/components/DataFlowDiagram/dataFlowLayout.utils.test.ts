@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEMO_NOTES } from "@/lib/demo/note.demo";
 import type { DataFlowNodeItem } from "@/lib/types/notes.types";
+import { buildFlowEdges } from "./dataFlowDiagram.utils";
 import {
   boxesOverlap,
   DATA_FLOW_NODE_HEIGHT,
@@ -229,5 +230,22 @@ describe("dataFlowLayout.utils", () => {
         }
       }
     }
+  });
+
+  it("classifies normal, active, retry, and 429/Blocked hard-error edges in buildFlowEdges", () => {
+    const built = buildFlowEdges(
+      [
+        { id: "e1", source: "a", target: "b", label: "POST /jobs" },
+        { id: "e2", source: "b", target: "c", label: "Retry / DLQ" },
+        { id: "e3", source: "b", target: "d", label: "429 rate limit" },
+        { id: "e4", source: "b", target: "e", label: "Secret blocked" },
+      ],
+      new Set(["e1"]),
+    );
+
+    expect(built[0].data).toMatchObject({ stepNumber: 1, isActive: true, failureKind: undefined });
+    expect(built[1].data).toMatchObject({ stepNumber: 2, failureKind: "retry" });
+    expect(built[2].data).toMatchObject({ stepNumber: 3, failureKind: "error", errorTag: "429" });
+    expect(built[3].data).toMatchObject({ stepNumber: 4, failureKind: "error", errorTag: "Blocked" });
   });
 });
