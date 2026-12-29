@@ -257,6 +257,17 @@ const GENERATED_FILENAME_PATTERNS = [
   /\.bundle\.js$/i,
 ];
 
+const SECRET_FILENAME_PATTERNS = [
+  /^\.env$/i,
+  /^\.env\.(?!example$|sample$|template$).+/i,
+  /\.pem$/i,
+  /\.key$/i,
+  /^id_(rsa|dsa|ecdsa|ed25519)(\.pub)?$/i,
+  /^credentials\.json$/i,
+  /^\.npmrc$/i,
+  /^\.netrc$/i,
+];
+
 const BOILERPLATE_FILENAME_PATTERNS = [
   /\.constants\.ts$/i,
   /\.styles\.ts$/i,
@@ -349,6 +360,10 @@ const classifyExcludedNoise = (
 
   if (IMAGE_MEDIA_EXTENSIONS.has(ext)) {
     return "images_media";
+  }
+
+  if (SECRET_FILENAME_PATTERNS.some((pattern) => pattern.test(fileName))) {
+    return "low_signal";
   }
 
   if (

@@ -1,4 +1,5 @@
 import { validateNotesEvidence } from "@/lib/ai/evidence.validator";
+import { redactSecretsInText } from "@/lib/github/secrets.github";
 import { createLibError, PaliwanagLibError } from "@/lib/types/byok.types";
 import type { AiProvider, GenerationRequest } from "@/lib/types/byok.types";
 import type {
@@ -88,7 +89,7 @@ export const buildSynthesisSystemPrompt = (): string =>
 export const buildRepoContextPrompt = (repo: ScannedRepo): string => {
   const fileBlocks = repo.highSignalFiles.map((file) => {
     const body = file.content?.trim()
-      ? file.content
+      ? redactSecretsInText(file.content).text
       : "[Content omitted or empty]";
     return `--- FILE: ${file.path} (${file.signalReason}) ---\n${body}`;
   });

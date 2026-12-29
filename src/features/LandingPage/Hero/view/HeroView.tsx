@@ -47,11 +47,14 @@ export function HeroView({ onScan, onTryDemo }: HeroViewProps) {
     repoUrl,
     urlError,
     token,
+    isSessionOnly,
     isTokenAccordionOpen,
     isTokenVisible,
     handleUrlChange,
     handleTokenChange,
     handleClearToken,
+    toggleSessionOnly,
+    handleEndSession,
     toggleTokenAccordion,
     toggleTokenVisibility,
     handleSubmit,
@@ -150,8 +153,13 @@ export function HeroView({ onScan, onTryDemo }: HeroViewProps) {
               clearButtonLabel={
                 HERO_CONSTANTS.TOKEN_ACCORDION.CLEAR_BUTTON_LABEL
               }
+              sessionOnlyLabel={
+                HERO_CONSTANTS.TOKEN_ACCORDION.SESSION_ONLY_LABEL
+              }
+              endSessionLabel={HERO_CONSTANTS.TOKEN_ACCORDION.END_SESSION_LABEL}
               helperNote={HERO_CONSTANTS.TOKEN_ACCORDION.HELPER_NOTE}
               token={token}
+              isSessionOnly={isSessionOnly}
               isOpen={isTokenAccordionOpen}
               isVisible={isTokenVisible}
               LockIcon={HERO_CONSTANTS.ICONS.LOCK}
@@ -163,6 +171,8 @@ export function HeroView({ onScan, onTryDemo }: HeroViewProps) {
               onToggleVisibility={toggleTokenVisibility}
               onTokenChange={handleTokenChange}
               onClearToken={handleClearToken}
+              onToggleSessionOnly={toggleSessionOnly}
+              onEndSession={handleEndSession}
             />
           </div>
 

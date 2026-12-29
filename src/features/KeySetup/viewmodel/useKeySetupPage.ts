@@ -4,6 +4,7 @@ import { useCallback, useMemo } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { KeySetupGeneratePayload } from "@/features/KeySetup/model/types/keySetupView.types";
 import { DEMO_REPO } from "@/lib/demo/repo.demo";
+import { getCachedScannedRepo } from "@/lib/github/cache.github";
 import { parseGitHubRepoUrl } from "@/lib/github/client.github";
 import type { ScannedRepo } from "@/lib/types/repo.types";
 import type { WorkflowStep } from "@/shared/components/WorkflowStepper/WorkflowStepper";
@@ -26,6 +27,11 @@ export const useKeySetupPage = (): UseKeySetupPageResult => {
   const repo = useMemo<ScannedRepo>(() => {
     if (!repoParam || mode === "demo") {
       return DEMO_REPO;
+    }
+
+    const cached = getCachedScannedRepo(repoParam);
+    if (cached) {
+      return cached;
     }
 
     try {

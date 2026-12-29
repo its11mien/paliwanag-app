@@ -31,14 +31,16 @@ export const HERO_CONSTANTS = {
     SCAN_BUTTON_LABEL: "Scan repo",
   },
   TOKEN_ACCORDION: {
-    TITLE: "Private repo? Add a token",
+    TITLE: "Private repo or hit rate limit? Add a token",
     INPUT_LABEL: "GitHub personal access token",
-    INPUT_PLACEHOLDER: "ghp_...",
+    INPUT_PLACEHOLDER: "github_pat_... or ghp_...",
     SHOW_TOKEN_LABEL: "Show token",
     HIDE_TOKEN_LABEL: "Hide token",
     CLEAR_BUTTON_LABEL: "Clear token",
+    SESSION_ONLY_LABEL: "This session only (shared PC)",
+    END_SESSION_LABEL: "End session / Clear all",
     HELPER_NOTE:
-      "Stored only in your browser and sent only to api.github.com.",
+      "Raises GitHub's limit from 60 to 5,000 req/hr (helpful on shared Wi-Fi, school, or VPN IPs). Recommended: use a fine-grained, read-only token scoped to Public repositories only with a 7-day expiration. Sent only to api.github.com.",
   },
   VALIDATION: {
     EMPTY_URL_ERROR:

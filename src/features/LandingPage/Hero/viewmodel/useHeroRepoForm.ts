@@ -6,9 +6,13 @@ import { HERO_CONSTANTS } from "@/features/LandingPage/Hero/model/constants/hero
 import type { HeroSubmitPayload } from "@/features/LandingPage/Hero/model/types/heroView.types";
 import { validateGitHubRepoUrl } from "@/features/LandingPage/Hero/model/utils/heroView.utils";
 import {
-  getStorageItem,
+  clearAllPaliwanagStorage,
+  isGitHubTokenSessionOnly,
+  readGitHubToken,
+  removeSessionItem,
   removeStorageItem,
-  setStorageItem,
+  setSessionItem,
+  writeGitHubToken,
 } from "@/shared/utils/storage.utils";
 
 const tokenListeners = new Set<() => void>();
@@ -22,7 +26,15 @@ const readStoredToken = (): string => {
     return "";
   }
 
-  return getStorageItem(HERO_CONSTANTS.STORAGE_KEYS.GITHUB_PAT) ?? "";
+  return readGitHubToken();
+};
+
+const readStoredSessionOnly = (): boolean => {
+  if (typeof window === "undefined") {
+    return false;
+  }
+
+  return isGitHubTokenSessionOnly();
 };
 
 const subscribeToken = (onStoreChange: () => void): (() => void) => {
@@ -61,11 +73,14 @@ export interface UseHeroRepoFormResult {
   urlError: string | null;
   submittedPayload: HeroSubmitPayload | null;
   token: string;
+  isSessionOnly: boolean;
   isTokenAccordionOpen: boolean;
   isTokenVisible: boolean;
   handleUrlChange: (nextUrl: string) => void;
   handleTokenChange: (nextToken: string) => void;
   handleClearToken: () => void;
+  toggleSessionOnly: () => void;
+  handleEndSession: () => void;
   toggleTokenAccordion: () => void;
   toggleTokenVisibility: () => void;
   handleSubmit: (
@@ -92,6 +107,11 @@ export const useHeroRepoForm = (
     readStoredToken,
     () => "",
   );
+  const isSessionOnly = useSyncExternalStore(
+    subscribeToken,
+    readStoredSessionOnly,
+    () => false,
+  );
 
   const token = memoryToken ?? storedToken;
 
@@ -100,19 +120,41 @@ export const useHeroRepoForm = (
     setUrlError(null);
   }, []);
 
-  const handleTokenChange = useCallback((nextToken: string) => {
-    const trimmed = nextToken.trim();
-    const persisted = trimmed
-      ? setStorageItem(HERO_CONSTANTS.STORAGE_KEYS.GITHUB_PAT, nextToken)
-      : removeStorageItem(HERO_CONSTANTS.STORAGE_KEYS.GITHUB_PAT);
+  const handleTokenChange = useCallback(
+    (nextToken: string) => {
+      const persisted = writeGitHubToken(nextToken, isSessionOnly);
+      setMemoryToken(persisted ? null : nextToken);
+      notifyTokenListeners();
+    },
+    [isSessionOnly],
+  );
 
-    setMemoryToken(persisted ? null : nextToken);
+  const handleClearToken = useCallback(() => {
+    removeSessionItem(HERO_CONSTANTS.STORAGE_KEYS.GITHUB_PAT);
+    const removed = removeStorageItem(HERO_CONSTANTS.STORAGE_KEYS.GITHUB_PAT);
+    setMemoryToken(removed ? null : "");
+    setIsTokenVisible(false);
     notifyTokenListeners();
   }, []);
 
-  const handleClearToken = useCallback(() => {
-    const removed = removeStorageItem(HERO_CONSTANTS.STORAGE_KEYS.GITHUB_PAT);
-    setMemoryToken(removed ? null : "");
+  const toggleSessionOnly = useCallback(() => {
+    const nextSessionOnly = !isSessionOnly;
+    if (nextSessionOnly) {
+      setSessionItem("paliwanag_github_pat_session_only", "1");
+    } else {
+      removeSessionItem("paliwanag_github_pat_session_only");
+      removeStorageItem("paliwanag_github_pat_session_only");
+    }
+    if (token.trim()) {
+      const persisted = writeGitHubToken(token, nextSessionOnly);
+      setMemoryToken(persisted ? null : token);
+    }
+    notifyTokenListeners();
+  }, [isSessionOnly, token]);
+
+  const handleEndSession = useCallback(() => {
+    clearAllPaliwanagStorage();
+    setMemoryToken(null);
     setIsTokenVisible(false);
     notifyTokenListeners();
   }, []);
@@ -162,11 +204,14 @@ export const useHeroRepoForm = (
     urlError,
     submittedPayload,
     token,
+    isSessionOnly,
     isTokenAccordionOpen,
     isTokenVisible,
     handleUrlChange,
     handleTokenChange,
     handleClearToken,
+    toggleSessionOnly,
+    handleEndSession,
     toggleTokenAccordion,
     toggleTokenVisibility,
     handleSubmit,

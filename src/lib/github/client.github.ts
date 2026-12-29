@@ -178,23 +178,61 @@ const formatResetTime = (resetHeader: string | null): string | null => {
   }
 };
 
+const parseRetryAfterSeconds = (retryAfterHeader: string | null): number | null => {
+  if (!retryAfterHeader) {
+    return null;
+  }
+  const trimmed = retryAfterHeader.trim();
+  if (!trimmed) {
+    return null;
+  }
+  const numericSeconds = Number(trimmed);
+  if (Number.isFinite(numericSeconds) && numericSeconds >= 0) {
+    return Math.ceil(numericSeconds);
+  }
+  const parsedDate = Date.parse(trimmed);
+  if (Number.isFinite(parsedDate)) {
+    const diffSeconds = Math.ceil((parsedDate - Date.now()) / 1000);
+    return diffSeconds > 0 ? diffSeconds : 0;
+  }
+  return null;
+};
+
+const formatRetryAfterPhrase = (seconds: number | null): string => {
+  if (seconds === null) {
+    return "";
+  }
+  if (seconds < 60) {
+    return ` Wait about ${Math.max(1, seconds)} seconds before retrying.`;
+  }
+  const minutes = Math.ceil(seconds / 60);
+  return ` Wait about ${minutes} ${minutes === 1 ? "minute" : "minutes"} before retrying.`;
+};
+
 const mapGitHubHttpError = (
   response: Response,
   hasToken: boolean,
 ): PaliwanagLibError => {
   const rateLimitRemaining = response.headers.get("x-ratelimit-remaining");
   const resetTime = formatResetTime(response.headers.get("x-ratelimit-reset"));
+  const retryAfterSeconds = parseRetryAfterSeconds(
+    response.headers.get("retry-after"),
+  );
   const resetSuffix = resetTime ? ` Resets around ${resetTime}.` : "";
+  const retrySuffix = formatRetryAfterPhrase(retryAfterSeconds);
+  const timingHint = retrySuffix || resetSuffix;
 
-  if (
+  const isRateLimited =
     response.status === 429 ||
-    (response.status === 403 && rateLimitRemaining === "0")
-  ) {
+    (response.status === 403 &&
+      (rateLimitRemaining === "0" || retryAfterSeconds !== null));
+
+  if (isRateLimited) {
     return createLibError({
       code: "RATE_LIMITED",
       message: hasToken
-        ? `GitHub API rate limit reached for this token.${resetSuffix} Try again after reset.`
-        : `GitHub API unauthenticated rate limit reached.${resetSuffix} Expand "Private repo? Add a token" to raise the limit to 5,000 req/hr.`,
+        ? `GitHub API rate limit reached for this token.${timingHint} Try again after the limit resets.`
+        : `GitHub's unauthenticated limit (60 requests/hour per IP—shared on public Wi-Fi, school networks, and VPNs) was reached.${timingHint} Add a fine-grained, read-only token scoped to Public repositories only to raise this to 5,000 requests/hour.`,
       retryable: true,
     });
   }

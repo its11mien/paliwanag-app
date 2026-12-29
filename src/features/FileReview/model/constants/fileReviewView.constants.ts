@@ -30,6 +30,15 @@ export const FILE_REVIEW_CONSTANTS = {
     ERROR_EMPTY_MESSAGE: "No repository data available.",
     TAKE_TOUR_LABEL: "Take the tour",
   },
+  RATE_LIMIT_RECOVERY: {
+    HEADING: "Continue without losing your place",
+    DESCRIPTION:
+      "Add a fine-grained, read-only GitHub token scoped to Public repositories only (7-day expiration recommended) to raise the limit from 60 to 5,000 requests/hour.",
+    INPUT_LABEL: "GitHub personal access token",
+    INPUT_PLACEHOLDER: "github_pat_... or ghp_...",
+    SESSION_ONLY_LABEL: "This session only (shared PC)",
+    RETRY_BUTTON_LABEL: "Retry scan with token",
+  },
   STATS: {
     FOUND_SUFFIX: "found",
     FOUND_SUBTITLE: "Total blobs in tree",
