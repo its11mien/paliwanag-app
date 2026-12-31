@@ -134,6 +134,7 @@ export const EXPLORER_COPY = {
   VIEW_GROUP_BY_FOLDER: "Group by folder",
   VIEW_GROUP_BY_LAYER: "Group by layer",
   VIEW_MOST_IMPORTED: "Most imported",
+  VIEW_LIST_MODE: "Files and roles list",
   VIEW_FOCUS_MODE: "Focus mode (H)",
   VIEW_RECALL_MODE: "Recall mode (Quiz me)",
   SEARCH_LABEL: "Search",

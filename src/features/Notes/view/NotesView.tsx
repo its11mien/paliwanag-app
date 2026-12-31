@@ -482,6 +482,7 @@ export function NotesView({
                 items={dataFlowSection.items}
                 dataFlow={dataFlowSection.dataFlow}
                 repoFiles={resolvedRepo.highSignalFiles}
+                allTreePaths={resolvedRepo.allTreePaths}
                 repoKey={repoLabel}
                 repoUrl={resolvedRepo.url}
                 commitSha={resolvedNotes.commitSha ?? resolvedRepo.commitSha}

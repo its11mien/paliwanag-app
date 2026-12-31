@@ -69,7 +69,7 @@ export const buildFileMapAdapter = (
   >,
 ): ExplorerAdapterOutput | null => {
   const repoFiles = input.repoFiles ?? [];
-  const fileMap = buildFileMap(repoFiles);
+  const fileMap = buildFileMap(repoFiles, input.allTreePaths);
   if (!fileMap) {
     return null;
   }
@@ -106,8 +106,8 @@ export const buildFileMapAdapter = (
     ranked.forEach((n, idx) => fanInRankById.set(n.id, idx + 1));
   }
 
-  // If fewer than 3 edges exist, render clean "Files and roles" list view
-  if (fileMap.edges.length < 3) {
+  // Flat "Files and roles" list is an explicit View menu toggle (never auto-downgraded)
+  if (options.fileMapListView) {
     return {
       id: "file_map",
       label: "File Map",
@@ -131,7 +131,7 @@ export const buildFileMapAdapter = (
       fallbackList: {
         heading: "Files and roles",
         explanation:
-          "Fewer than 3 static import connections were found among the scanned files, so they are listed by role instead of a sparse graph.",
+          "Flat list view of the scanned repository modules and their inferred roles. Switch back to Graph view in the View menu anytime.",
         items: fileMap.nodes.map((node) => {
           const matched = fileByPath.get(node.path);
           const role = inferFileRoleTag(node.path, node.isEntry);
@@ -152,12 +152,15 @@ export const buildFileMapAdapter = (
     };
   }
 
+  // Place truly isolated files (degree === 0) into an "Unconnected" tray
   const rawLayoutNodes: RawLayoutNode[] = fileMap.nodes.map((node) => {
     const roleTag = inferFileRoleTag(node.path, node.isEntry);
     const groupLabel =
-      options.groupBy === "layer"
-        ? getLayerGroup(node.path, roleTag)
-        : getFolderGroup(node.path);
+      node.degree === 0
+        ? "Unconnected"
+        : options.groupBy === "layer"
+          ? getLayerGroup(node.path, roleTag)
+          : getFolderGroup(node.path);
     return {
       id: node.id,
       title: node.label,
@@ -184,14 +187,31 @@ export const buildFileMapAdapter = (
     kind: edge.kind,
     label: edge.label,
     isCycle: edge.isCycle,
+    alwaysShowVerb: edge.kind === "framework" || edge.kind === "navigates",
   }));
+
+  const uniqueConnectedGroups = Array.from(
+    new Set(
+      rawLayoutNodes
+        .map((n) => n.groupId)
+        .filter((gid) => gid !== "Unconnected"),
+    ),
+  );
+  const groupOrder =
+    options.groupBy === "layer"
+      ? [
+          "Entry & Routes",
+          "Core Logic",
+          "Data & Schema",
+          "Config & Support",
+          "Unconnected",
+        ]
+      : [...uniqueConnectedGroups, "Unconnected"];
 
   const { nodes, edges, groups } = layoutExplorerGraph(
     rawLayoutNodes,
     rawLayoutEdges,
-    options.groupBy === "layer"
-      ? ["Entry & Routes", "Core Logic", "Data & Schema", "Config & Support"]
-      : undefined,
+    groupOrder,
   );
 
   // Build "Reading path" steps from notes.readFirst (or fallback to entry + fan-in order)

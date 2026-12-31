@@ -298,6 +298,7 @@ export function ExplorerShell({ input }: ExplorerShellProps) {
           onToggleFailurePaths={vm.toggleFailurePaths}
           onGroupByChange={vm.setGroupBy}
           onToggleMostImported={vm.toggleMostImportedLens}
+          onToggleFileMapListView={vm.toggleFileMapListView}
           onToggleFocusMode={vm.toggleFocusMode}
           onToggleRecallMode={vm.toggleRecallMode}
           onOpenSearch={() => vm.setSearchOpen(true)}
@@ -499,6 +500,7 @@ export function ExplorerShell({ input }: ExplorerShellProps) {
                   onToggleFailurePaths={vm.toggleFailurePaths}
                   onGroupByChange={vm.setGroupBy}
                   onToggleMostImported={vm.toggleMostImportedLens}
+                  onToggleFileMapListView={vm.toggleFileMapListView}
                   onToggleFocusMode={vm.toggleFocusMode}
                   onToggleRecallMode={vm.toggleRecallMode}
                   onOpenSearch={() => vm.setSearchOpen(true)}

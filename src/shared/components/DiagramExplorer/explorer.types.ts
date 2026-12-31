@@ -192,6 +192,7 @@ export interface ExplorerInputData {
   readonly dataFlow?: DataFlowGraph;
   readonly fallbackItems?: readonly NoteItem[];
   readonly repoFiles?: readonly RepoFile[];
+  readonly allTreePaths?: readonly string[];
   readonly readFirst?: readonly ReadFirstEntry[];
 }
 
@@ -200,6 +201,7 @@ export interface ExplorerViewOptions {
   readonly showFailurePaths: boolean;
   readonly groupBy: ExplorerFileGroupBy;
   readonly mostImportedLens: boolean;
+  readonly fileMapListView?: boolean;
 }
 
 export interface ExplorerViewportState {

@@ -176,4 +176,136 @@ describe("fileMap.github", () => {
     expect(map?.nodes).toHaveLength(MAX_FILE_MAP_NODES);
     expect(map?.overflowCount).toBe(4);
   });
+
+  it("resolves imports against full-tree paths (allTreePaths) as unscanned nodes and defaults @/* to src/*", () => {
+    const files: RepoFile[] = [
+      makeFile("src/app/page.tsx", `import { HeroView } from "@/features/Hero/HeroView";\nexport default function Page() { return <HeroView />; }`),
+    ];
+    const allTreePaths = [
+      "src/app/page.tsx",
+      "src/features/Hero/HeroView.tsx",
+      "README.md",
+    ];
+
+    const map = buildFileMap(files, allTreePaths);
+    expect(map).not.toBeNull();
+    expect(
+      map?.edges.some(
+        (e) =>
+          e.source === "src/app/page.tsx" &&
+          e.target === "src/features/Hero/HeroView.tsx",
+      ),
+    ).toBe(true);
+    expect(
+      map?.nodes.some(
+        (n) => n.path === "src/features/Hero/HeroView.tsx" && n.isUnscanned,
+      ),
+    ).toBe(true);
+  });
+
+  it("resolves tsconfig.json extends chains for custom path aliases", () => {
+    const files: RepoFile[] = [
+      makeFile(
+        "tsconfig.base.json",
+        JSON.stringify({
+          compilerOptions: {
+            baseUrl: ".",
+            paths: { "~/*": ["src/core/*"] },
+          },
+        }),
+      ),
+      makeFile(
+        "tsconfig.json",
+        JSON.stringify({ extends: "./tsconfig.base.json" }),
+      ),
+      makeFile("src/index.ts", `import { boot } from "~/boot";\nboot();`),
+      makeFile("src/core/boot.ts", `export const boot = () => true;`),
+    ];
+
+    const map = buildFileMap(files);
+    expect(
+      map?.edges.some(
+        (e) => e.source === "src/index.ts" && e.target === "src/core/boot.ts",
+      ),
+    ).toBe(true);
+  });
+
+  it("emits Next.js App Router framework (layout -> page) and navigation (href / router.push) edges", () => {
+    const files: RepoFile[] = [
+      makeFile(
+        "src/app/layout.tsx",
+        `export default function RootLayout({ children }: { children: React.ReactNode }) { return <html><body>{children}</body></html>; }`,
+      ),
+      makeFile(
+        "src/app/page.tsx",
+        `import Link from "next/link";\nexport default function Home() { return <Link href="/files?mode=demo">Start</Link>; }`,
+      ),
+      makeFile(
+        "src/app/files/page.tsx",
+        `import { useRouter } from "next/navigation";\nexport default function FilesPage() { const router = useRouter(); router.push("/key"); return null; }`,
+      ),
+      makeFile(
+        "src/app/key/page.tsx",
+        `export default function KeyPage() { return null; }`,
+      ),
+    ];
+
+    const map = buildFileMap(files);
+    expect(map).not.toBeNull();
+    expect(
+      map?.edges.some(
+        (e) =>
+          e.source === "src/app/layout.tsx" &&
+          e.target === "src/app/page.tsx" &&
+          e.kind === "framework",
+      ),
+    ).toBe(true);
+    expect(
+      map?.edges.some(
+        (e) =>
+          e.source === "src/app/page.tsx" &&
+          e.target === "src/app/files/page.tsx" &&
+          e.kind === "navigates",
+      ),
+    ).toBe(true);
+    expect(
+      map?.edges.some(
+        (e) =>
+          e.source === "src/app/files/page.tsx" &&
+          e.target === "src/app/key/page.tsx" &&
+          e.kind === "navigates",
+      ),
+    ).toBe(true);
+  });
+
+  it("resolves Python src/ roots, __init__.py packages, and Go go.mod module prefixes", () => {
+    const pyFiles: RepoFile[] = [
+      makeFile("src/pkg/app.py", "from pkg.db import connect\n"),
+      makeFile("src/pkg/db/__init__.py", "def connect(): return True\n"),
+    ];
+    const pyMap = buildFileMap(pyFiles);
+    expect(
+      pyMap?.edges.some(
+        (e) =>
+          e.source === "src/pkg/app.py" &&
+          e.target === "src/pkg/db/__init__.py",
+      ),
+    ).toBe(true);
+
+    const goFiles: RepoFile[] = [
+      makeFile("go.mod", "module example.com/myservice\n\ngo 1.23\n"),
+      makeFile(
+        "cmd/api/main.go",
+        'package main\nimport "example.com/myservice/pkg/store"\n',
+      ),
+      makeFile("pkg/store/repo.go", "package store\nfunc Save() {}\n"),
+    ];
+    const goMap = buildFileMap(goFiles);
+    expect(
+      goMap?.edges.some(
+        (e) =>
+          e.source === "cmd/api/main.go" && e.target === "pkg/store/repo.go",
+      ),
+    ).toBe(true);
+  });
 });

@@ -6,7 +6,9 @@ export type FileMapEdgeKind =
   | "import"
   | "type_import"
   | "dynamic_import"
-  | "shares_table";
+  | "shares_table"
+  | "framework"
+  | "navigates";
 
 export interface FileMapNode {
   readonly id: string;
@@ -242,47 +244,111 @@ export const parseJsTsImports = (source: string): readonly ParsedImport[] => {
   return results;
 };
 
+export const extractImportsForFile = (
+  filePath: string,
+  content: string,
+): readonly ParsedImport[] => {
+  if (JS_TS_EXT_PATTERN.test(filePath)) {
+    return parseJsTsImports(content);
+  }
+  if (PYTHON_EXT_PATTERN.test(filePath)) {
+    return parsePythonImports(content);
+  }
+  if (GO_EXT_PATTERN.test(filePath)) {
+    return parseGoImports(content);
+  }
+  return [];
+};
+
+const parseGoModulePrefix = (files: readonly RepoFile[]): string | null => {
+  const goMod = files.find((f) => /(?:^|\/)go\.mod$/i.test(f.path) && f.content);
+  if (!goMod?.content) return null;
+  const match = goMod.content.match(/^\s*module\s+([^\s]+)\s*$/m);
+  return match ? match[1].trim().replace(/\/+$/, "") : null;
+};
+
+const parseNextNavigationTargets = (content: string): readonly string[] => {
+  const routes = new Set<string>();
+  const clean = stripJsComments(content);
+  const hrefOrPushPattern =
+    /(?:href\s*=\s*["'`]|router\.(?:push|replace)\s*\(\s*["'`])(\/[a-z0-9/_-]*)/gi;
+  let match: RegExpExecArray | null;
+  while ((match = hrefOrPushPattern.exec(clean)) !== null) {
+    const routePath = match[1].split(/[?#]/)[0].replace(/\/+$/, "") || "/";
+    routes.add(routePath);
+  }
+  return Array.from(routes);
+};
+
 const parseTsconfigPaths = (
   files: readonly RepoFile[],
 ): Map<string, readonly string[]> => {
   const aliasMap = new Map<string, readonly string[]>();
-  const tsconfigFile = files.find((f) =>
+  const fileByNorm = new Map(
+    files.map((f) => [normalizePosixPath(f.path), f]),
+  );
+
+  const loadConfig = (configPath: string, visited: Set<string>) => {
+    const norm = normalizePosixPath(configPath);
+    if (visited.has(norm)) return;
+    visited.add(norm);
+
+    const file = fileByNorm.get(norm);
+    if (!file?.content) return;
+
+    try {
+      const withoutComments = stripJsComments(file.content).replace(
+        /,\s*([}\]])/g,
+        "$1",
+      );
+      const parsed = JSON.parse(withoutComments) as {
+        extends?: string;
+        compilerOptions?: {
+          baseUrl?: string;
+          paths?: Record<string, string[]>;
+        };
+      };
+
+      // Load extended parent tsconfig first so child overrides parent
+      if (parsed.extends && parsed.extends.startsWith(".")) {
+        const dir = norm.includes("/") ? norm.slice(0, norm.lastIndexOf("/")) : "";
+        const parentRaw = dir ? `${dir}/${parsed.extends}` : parsed.extends;
+        const parentPath = parentRaw.endsWith(".json")
+          ? parentRaw
+          : `${parentRaw}.json`;
+        loadConfig(parentPath, visited);
+      }
+
+      const baseUrl = (parsed.compilerOptions?.baseUrl ?? ".")
+        .replace(/^\.\//, "")
+        .replace(/\/+$/, "");
+      const paths = parsed.compilerOptions?.paths ?? {};
+
+      for (const [alias, targets] of Object.entries(paths)) {
+        if (!Array.isArray(targets)) continue;
+        const normalizedTargets = targets.map((t) => {
+          const cleanTarget = t.replace(/^\.\//, "");
+          return baseUrl && baseUrl !== "."
+            ? `${baseUrl}/${cleanTarget}`
+            : cleanTarget;
+        });
+        aliasMap.set(alias, normalizedTargets);
+      }
+    } catch {
+      // Ignore invalid JSON
+    }
+  };
+
+  const primaryTsconfig = files.find((f) =>
     /(?:^|\/)tsconfig(?:\.base)?\.json$/i.test(f.path),
   );
-  if (!tsconfigFile?.content) {
-    return aliasMap;
+  if (primaryTsconfig) {
+    loadConfig(primaryTsconfig.path, new Set());
   }
 
-  try {
-    const withoutComments = stripJsComments(tsconfigFile.content).replace(
-      /,\s*([}\]])/g,
-      "$1",
-    );
-    const parsed = JSON.parse(withoutComments) as {
-      compilerOptions?: {
-        baseUrl?: string;
-        paths?: Record<string, string[]>;
-      };
-    };
-    const baseUrl = (parsed.compilerOptions?.baseUrl ?? ".")
-      .replace(/^\.\//, "")
-      .replace(/\/+$/, "");
-    const paths = parsed.compilerOptions?.paths ?? {};
-
-    for (const [alias, targets] of Object.entries(paths)) {
-      if (!Array.isArray(targets)) {
-        continue;
-      }
-      const normalizedTargets = targets.map((t) => {
-        const cleanTarget = t.replace(/^\.\//, "");
-        return baseUrl && baseUrl !== "."
-          ? `${baseUrl}/${cleanTarget}`
-          : cleanTarget;
-      });
-      aliasMap.set(alias, normalizedTargets);
-    }
-  } catch {
-    // Ignore invalid JSON
+  // Default `@/*` -> `src/*` fallback when tsconfig is absent or unscanned
+  if (!aliasMap.has("@/*")) {
+    aliasMap.set("@/*", ["src/*"]);
   }
 
   return aliasMap;
@@ -494,11 +560,14 @@ const detectCycles = (
 };
 
 /**
- * Builds a static File Map from scanned JS/TS, Python, Go (and SQL/Prisma) repository files.
+ * Builds a static File Map from scanned JS/TS, Python, Go (and SQL/Prisma) repository files,
+ * resolving imports against the full Git tree (`allTreePaths`) with zero extra API calls
+ * and emitting Next.js framework (`layout -> page`) and navigation (`href`/`router.push`) edges.
  * Returns null if the repo contains no supported code files so the UI hides the File Map tab.
  */
 export const buildFileMap = (
   files: readonly RepoFile[],
+  allTreePaths?: readonly string[],
 ): FileMapGraph | null => {
   const codeFiles = files.filter((f) => SUPPORTED_CODE_EXT_PATTERN.test(f.path));
   const jsTsFiles = files.filter((f) => JS_TS_EXT_PATTERN.test(f.path));
@@ -509,8 +578,27 @@ export const buildFileMap = (
   }
 
   const scannedSet = new Set(files.map((f) => normalizePosixPath(f.path)));
+  const fullTreeSet = new Set<string>([
+    ...scannedSet,
+    ...(allTreePaths ?? []).map(normalizePosixPath),
+  ]);
   const aliasMap = parseTsconfigPaths(files);
   const workspacePackages = parseWorkspacePackages(files);
+  const goModulePrefix = parseGoModulePrefix(files);
+
+  const resolveInScannedOrTree = (
+    rawCandidate: string,
+  ): { readonly path: string; readonly isUnscanned: boolean } | null => {
+    const inScanned = resolveCandidateInScanned(rawCandidate, scannedSet);
+    if (inScanned) {
+      return { path: inScanned, isUnscanned: false };
+    }
+    const inTree = resolveCandidateInScanned(rawCandidate, fullTreeSet);
+    if (inTree) {
+      return { path: inTree, isUnscanned: true };
+    }
+    return null;
+  };
 
   const rawEdges: FileMapEdge[] = [];
   const unscannedPaths = new Set<string>();
@@ -537,15 +625,18 @@ export const buildFileMap = (
   };
 
   for (const file of jsTsFiles) {
-    if (!file.content) continue;
+    const parsedImports =
+      file.extractedImports ??
+      (file.content ? parseJsTsImports(file.content) : []);
+    if (parsedImports.length === 0) continue;
     const sourcePath = normalizePosixPath(file.path);
     const sourceDir = sourcePath.includes("/")
       ? sourcePath.slice(0, sourcePath.lastIndexOf("/"))
       : "";
-    const parsedImports = parseJsTsImports(file.content);
 
     for (const imp of parsedImports) {
-      let resolved: string | null = null;
+      let resolved: { readonly path: string; readonly isUnscanned: boolean } | null =
+        null;
       let isLocalCandidate = false;
       let fallbackUnscanned: string | null = null;
 
@@ -554,12 +645,12 @@ export const buildFileMap = (
         const rawTarget = sourceDir
           ? `${sourceDir}/${imp.specifier}`
           : imp.specifier;
-        resolved = resolveCandidateInScanned(rawTarget, scannedSet);
+        resolved = resolveInScannedOrTree(rawTarget);
         if (!resolved) {
           fallbackUnscanned = normalizePosixPath(rawTarget);
         }
       } else {
-        // Check tsconfig path aliases
+        // Check tsconfig path aliases (including extends & default @/* -> src/*)
         for (const [aliasPattern, targets] of aliasMap.entries()) {
           if (aliasPattern.endsWith("/*")) {
             const prefix = aliasPattern.slice(0, -1);
@@ -568,7 +659,7 @@ export const buildFileMap = (
               const remainder = imp.specifier.slice(prefix.length);
               for (const t of targets) {
                 const candidate = t.replace(/\*$/, remainder);
-                const hit = resolveCandidateInScanned(candidate, scannedSet);
+                const hit = resolveInScannedOrTree(candidate);
                 if (hit) {
                   resolved = hit;
                   break;
@@ -580,7 +671,7 @@ export const buildFileMap = (
           } else if (imp.specifier === aliasPattern) {
             isLocalCandidate = true;
             for (const t of targets) {
-              const hit = resolveCandidateInScanned(t, scannedSet);
+              const hit = resolveInScannedOrTree(t);
               if (hit) {
                 resolved = hit;
                 break;
@@ -603,7 +694,7 @@ export const buildFileMap = (
                 imp.specifier === pkgName
                   ? `${pkgDir}/src/index`
                   : `${pkgDir}/${imp.specifier.slice(pkgName.length + 1)}`;
-              resolved = resolveCandidateInScanned(sub, scannedSet);
+              resolved = resolveInScannedOrTree(sub);
               if (!resolved) {
                 fallbackUnscanned = normalizePosixPath(sub);
               }
@@ -614,9 +705,12 @@ export const buildFileMap = (
       }
 
       if (resolved) {
+        if (resolved.isUnscanned) {
+          unscannedPaths.add(resolved.path);
+        }
         addEdge(
           sourcePath,
-          resolved,
+          resolved.path,
           imp.kind,
           imp.kind === "type_import"
             ? "type"
@@ -636,44 +730,111 @@ export const buildFileMap = (
     }
   }
 
-  // Python local imports (ignores external packages)
-  for (const file of pythonFiles) {
-    if (!file.content) continue;
-    const sourcePath = normalizePosixPath(file.path);
-    const sourceDir = sourcePath.includes("/")
-      ? sourcePath.slice(0, sourcePath.lastIndexOf("/"))
-      : "";
-    for (const imp of parsePythonImports(file.content)) {
-      const spec = imp.specifier;
-      let candidateBase: string;
-      if (spec.startsWith(".")) {
-        const leadingDots = spec.match(/^\.+/)?.[0].length ?? 1;
-        const remainder = spec.slice(leadingDots).replace(/\./g, "/");
-        const upLevels = "../".repeat(Math.max(0, leadingDots - 1));
-        candidateBase = sourceDir
-          ? `${sourceDir}/${upLevels}${remainder}`
-          : remainder;
-      } else {
-        candidateBase = spec.replace(/\./g, "/");
-      }
-      const normBase = normalizePosixPath(candidateBase);
-      const hit =
-        (scannedSet.has(`${normBase}.py`) && `${normBase}.py`) ||
-        (scannedSet.has(`${normBase}/__init__.py`) && `${normBase}/__init__.py`) ||
-        null;
-      if (hit) {
-        addEdge(sourcePath, hit, "import");
+  // Next.js framework edges: layout -> page & href/router.push -> page
+  const appPageByRoute = new Map<string, string>();
+  const appLayoutPaths: string[] = [];
+  for (const treePath of fullTreeSet) {
+    const pageMatch = treePath.match(/^(?:src\/)?app(?:\/(.*))?\/page\.[jt]sx?$/i) ??
+      treePath.match(/^(?:src\/)?app\/page\.[jt]sx?$/i);
+    if (pageMatch) {
+      const subRoute = pageMatch[1]
+        ? `/${pageMatch[1]
+            .split("/")
+            .filter((seg) => !seg.startsWith("(") && !seg.endsWith(")"))
+            .join("/")}`
+        : "/";
+      appPageByRoute.set(subRoute || "/", treePath);
+    }
+    if (/^(?:src\/)?app(?:\/.*)?\/layout\.[jt]sx?$/i.test(treePath)) {
+      appLayoutPaths.push(treePath);
+    }
+  }
+
+  for (const layoutPath of appLayoutPaths) {
+    if (!scannedSet.has(layoutPath)) continue;
+    const layoutDir = layoutPath.slice(0, layoutPath.lastIndexOf("/"));
+    for (const pagePath of appPageByRoute.values()) {
+      if (pagePath.startsWith(`${layoutDir}/`)) {
+        if (!scannedSet.has(pagePath)) {
+          unscannedPaths.add(pagePath);
+        }
+        addEdge(layoutPath, pagePath, "framework", "framework");
       }
     }
   }
 
-  // Go local imports (matches scanned directories / files; ignores stdlib & external)
-  for (const file of goFiles) {
-    if (!file.content) continue;
+  if (appPageByRoute.size > 0) {
+    for (const file of jsTsFiles) {
+      if (!file.content) continue;
+      const sourcePath = normalizePosixPath(file.path);
+      for (const route of parseNextNavigationTargets(file.content)) {
+        const targetPage = appPageByRoute.get(route);
+        if (targetPage && targetPage !== sourcePath) {
+          if (!scannedSet.has(targetPage)) {
+            unscannedPaths.add(targetPage);
+          }
+          addEdge(sourcePath, targetPage, "navigates", "navigates");
+        }
+      }
+    }
+  }
+
+  // Python local imports (relative dots, src/ roots, __init__.py against full tree)
+  for (const file of pythonFiles) {
+    const parsedImports =
+      file.extractedImports ??
+      (file.content ? parsePythonImports(file.content) : []);
+    if (parsedImports.length === 0) continue;
     const sourcePath = normalizePosixPath(file.path);
-    for (const imp of parseGoImports(file.content)) {
-      const pkgPath = imp.specifier;
-      for (const candidate of scannedSet) {
+    const sourceDir = sourcePath.includes("/")
+      ? sourcePath.slice(0, sourcePath.lastIndexOf("/"))
+      : "";
+    for (const imp of parsedImports) {
+      const spec = imp.specifier;
+      const candidateBases: string[] = [];
+      if (spec.startsWith(".")) {
+        const leadingDots = spec.match(/^\.+/)?.[0].length ?? 1;
+        const remainder = spec.slice(leadingDots).replace(/\./g, "/");
+        const upLevels = "../".repeat(Math.max(0, leadingDots - 1));
+        candidateBases.push(
+          sourceDir ? `${sourceDir}/${upLevels}${remainder}` : remainder,
+        );
+      } else {
+        const modPath = spec.replace(/\./g, "/");
+        candidateBases.push(modPath, `src/${modPath}`);
+      }
+
+      for (const base of candidateBases) {
+        const normBase = normalizePosixPath(base);
+        const candidates = [`${normBase}.py`, `${normBase}/__init__.py`];
+        const hit =
+          candidates.find((c) => scannedSet.has(c)) ??
+          candidates.find((c) => fullTreeSet.has(c)) ??
+          null;
+        if (hit) {
+          if (!scannedSet.has(hit)) {
+            unscannedPaths.add(hit);
+          }
+          addEdge(sourcePath, hit, "import");
+          break;
+        }
+      }
+    }
+  }
+
+  // Go local imports (strip go.mod module prefix and match package level in full tree)
+  for (const file of goFiles) {
+    const parsedImports =
+      file.extractedImports ??
+      (file.content ? parseGoImports(file.content) : []);
+    if (parsedImports.length === 0) continue;
+    const sourcePath = normalizePosixPath(file.path);
+    for (const imp of parsedImports) {
+      let pkgPath = imp.specifier;
+      if (goModulePrefix && pkgPath.startsWith(`${goModulePrefix}/`)) {
+        pkgPath = pkgPath.slice(goModulePrefix.length + 1);
+      }
+      for (const candidate of fullTreeSet) {
         if (!GO_EXT_PATTERN.test(candidate) || candidate === sourcePath) {
           continue;
         }
@@ -681,6 +842,9 @@ export const buildFileMap = (
           ? candidate.slice(0, candidate.lastIndexOf("/"))
           : "";
         if (candDir && (pkgPath === candDir || pkgPath.endsWith(`/${candDir}`))) {
+          if (!scannedSet.has(candidate)) {
+            unscannedPaths.add(candidate);
+          }
           addEdge(sourcePath, candidate, "import");
           break;
         }

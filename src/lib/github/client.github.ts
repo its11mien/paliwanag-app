@@ -1,3 +1,4 @@
+import { extractImportsForFile } from "@/lib/github/fileMap.github";
 import {
   DEFAULT_TOKEN_BUDGET_CAP,
   estimateTokens,
@@ -348,9 +349,11 @@ const fetchFileContent = async (
   }
 
   const decoded = decodeBase64Utf8(payload.content);
+  const extractedImports = extractImportsForFile(file.path, decoded);
   return {
     ...file,
     content: decoded,
+    ...(extractedImports.length > 0 ? { extractedImports } : {}),
     estimatedTokens: estimateTokens(decoded.length),
   };
 };
@@ -424,6 +427,9 @@ export const scanGitHubRepo = async ({
     ...filtered.oversizedSkippedPaths,
     ...filtered.budgetSkippedPaths,
   ];
+  const allTreePaths = (treeResponse.tree ?? [])
+    .filter((entry) => !entry.type || entry.type === "blob")
+    .map((entry) => entry.path);
 
   return {
     owner: metadata.owner.login,
@@ -435,6 +441,7 @@ export const scanGitHubRepo = async ({
     highSignalFiles: hydratedFiles,
     excludedNoise: filtered.excludedNoise,
     ...(skippedFiles.length > 0 ? { skippedFiles } : {}),
+    ...(allTreePaths.length > 0 ? { allTreePaths } : {}),
     totalFilesScanned: filtered.totalFilesScanned,
     queuedTokens: actualQueuedTokens,
     tokenBudgetCap: filtered.tokenBudgetCap,

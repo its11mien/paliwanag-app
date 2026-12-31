@@ -31,6 +31,7 @@ export interface ExplorerToolbarProps {
   onToggleFailurePaths: () => void;
   onGroupByChange: (groupBy: ExplorerFileGroupBy) => void;
   onToggleMostImported: () => void;
+  onToggleFileMapListView: () => void;
   onToggleFocusMode: () => void;
   onToggleRecallMode: () => void;
   onOpenSearch: () => void;
@@ -58,6 +59,7 @@ export function ExplorerToolbar({
   onToggleFailurePaths,
   onGroupByChange,
   onToggleMostImported,
+  onToggleFileMapListView,
   onToggleFocusMode,
   onToggleRecallMode,
   onOpenSearch,
@@ -232,18 +234,32 @@ export function ExplorerToolbar({
               )}
 
               {modes.supportsMostImported && (
-                <button
-                  type="button"
-                  role="menuitemcheckbox"
-                  aria-checked={options.mostImportedLens}
-                  onClick={onToggleMostImported}
-                  className="flex w-full items-center justify-between rounded-md px-2.5 py-2 text-left text-xs text-text-1 hover:bg-surface-2 cursor-pointer"
-                >
-                  <span>{EXPLORER_COPY.VIEW_MOST_IMPORTED}</span>
-                  {options.mostImportedLens && (
-                    <CheckIcon className="h-3.5 w-3.5 text-sem-emerald-rule" />
-                  )}
-                </button>
+                <>
+                  <button
+                    type="button"
+                    role="menuitemcheckbox"
+                    aria-checked={options.mostImportedLens}
+                    onClick={onToggleMostImported}
+                    className="flex w-full items-center justify-between rounded-md px-2.5 py-2 text-left text-xs text-text-1 hover:bg-surface-2 cursor-pointer"
+                  >
+                    <span>{EXPLORER_COPY.VIEW_MOST_IMPORTED}</span>
+                    {options.mostImportedLens && (
+                      <CheckIcon className="h-3.5 w-3.5 text-sem-emerald-rule" />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitemcheckbox"
+                    aria-checked={Boolean(options.fileMapListView)}
+                    onClick={onToggleFileMapListView}
+                    className="flex w-full items-center justify-between rounded-md px-2.5 py-2 text-left text-xs text-text-1 hover:bg-surface-2 cursor-pointer"
+                  >
+                    <span>{EXPLORER_COPY.VIEW_LIST_MODE}</span>
+                    {options.fileMapListView && (
+                      <CheckIcon className="h-3.5 w-3.5 text-sem-emerald-rule" />
+                    )}
+                  </button>
+                </>
               )}
 
               <div className="my-1 border-t border-line" />

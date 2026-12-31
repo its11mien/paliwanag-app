@@ -328,7 +328,7 @@ describe("ExplorerShell parity & unified interactions", () => {
     }
   });
 
-  it("renders clean fallback lists when Request Flow or File Map have fewer than 3 connected edges", () => {
+  it("renders Request Flow fallback when empty, keeps File Map as a graph by default, and toggles Files and roles list from View menu", () => {
     const sparseInput: ExplorerInputData = {
       repoKey: "acme/tiny::head",
       dataFlow: { nodes: [], edges: [] },
@@ -354,7 +354,16 @@ describe("ExplorerShell parity & unified interactions", () => {
     render(<ExplorerShell input={sparseInput} />);
     expect(screen.getByText("Request steps")).toBeInTheDocument();
 
+    // File Map stays a graph by default (putting isolated files in Unconnected lane)
     fireEvent.click(screen.getByRole("tab", { name: "File Map" }));
+    expect(screen.getByTestId("explorer-reactflow")).toBeInTheDocument();
+    expect(screen.queryByText("Files and roles")).not.toBeInTheDocument();
+
+    // Explicit View menu toggle switches File Map to "Files and roles" list
+    fireEvent.click(screen.getByRole("button", { name: "View" }));
+    fireEvent.click(
+      screen.getByRole("menuitemcheckbox", { name: "Files and roles list" }),
+    );
     expect(screen.getByText("Files and roles")).toBeInTheDocument();
   });
 });

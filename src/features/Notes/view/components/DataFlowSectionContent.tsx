@@ -36,6 +36,7 @@ export interface DataFlowSectionContentProps {
   items: readonly NoteItem[];
   dataFlow?: DataFlowGraph;
   repoFiles?: readonly RepoFile[];
+  allTreePaths?: readonly string[];
   repoKey?: string;
   repoUrl?: string;
   commitSha?: string;
@@ -49,6 +50,7 @@ export function DataFlowSectionContent({
   items,
   dataFlow,
   repoFiles = [],
+  allTreePaths,
   repoKey = "default-repo",
   repoUrl,
   commitSha,
@@ -67,6 +69,7 @@ export function DataFlowSectionContent({
       dataFlow,
       fallbackItems: items,
       repoFiles,
+      allTreePaths,
       readFirst,
     }),
     [
@@ -77,6 +80,7 @@ export function DataFlowSectionContent({
       dataFlow,
       items,
       repoFiles,
+      allTreePaths,
       readFirst,
     ],
   );

@@ -68,6 +68,7 @@ export interface UseExplorerViewModelResult {
   readonly toggleFailurePaths: () => void;
   readonly setGroupBy: (groupBy: ExplorerFileGroupBy) => void;
   readonly toggleMostImportedLens: () => void;
+  readonly toggleFileMapListView: () => void;
   readonly toggleFocusMode: () => void;
   readonly toggleRecallMode: () => void;
   readonly toggleOrderCheckMode: () => void;
@@ -103,6 +104,7 @@ export const useExplorerViewModel = (
     showFailurePaths: true,
     groupBy: "folder",
     mostImportedLens: false,
+    fileMapListView: false,
   });
 
   const [stepByTab, setStepByTab] = useState<Record<ExplorerAdapterId, number>>(
@@ -638,6 +640,14 @@ export const useExplorerViewModel = (
         setOptions((prev) => ({
           ...prev,
           mostImportedLens: !prev.mostImportedLens,
+        })),
+      [],
+    ),
+    toggleFileMapListView: useCallback(
+      () =>
+        setOptions((prev) => ({
+          ...prev,
+          fileMapListView: !prev.fileMapListView,
         })),
       [],
     ),
