@@ -174,8 +174,8 @@ describe("filterGitHubTree", () => {
       // Duplicate paths with Windows backslash normalization
       { path: "README.md", size: 400, type: "blob" },
       { path: "\\README.md", size: 400, type: "blob" },
-      // Oversized file should be skipped without starving smaller files
-      { path: "src/lib/huge-generated-like.ts", size: oversizedBytes, type: "blob" },
+      // Oversized non-core file should be skipped without starving smaller files
+      { path: "src/views/huge-generated-like.ts", size: oversizedBytes, type: "blob" },
       // Multiple files in same tier across two directories (diversity test)
       { path: "src/alpha/a1.ts", size: 400, type: "blob" },
       { path: "src/alpha/a2.ts", size: 400, type: "blob" },
@@ -189,10 +189,10 @@ describe("filterGitHubTree", () => {
       tokenBudgetCap: 10_000,
     });
 
-    // Oversized file skipped cleanly
+    // Oversized non-core file skipped cleanly
     expect(result.oversizedSkippedCount).toBe(1);
     expect(result.oversizedSkippedPaths).toEqual([
-      "src/lib/huge-generated-like.ts",
+      "src/views/huge-generated-like.ts",
     ]);
     // Capped at maxSelectedFiles = 4, no duplicate README, and round-robin diversity picks beta/b1 before alpha/a2
     expect(result.highSignalFiles.map((f) => f.path)).toEqual([
@@ -204,6 +204,25 @@ describe("filterGitHubTree", () => {
     expect(result.budgetSkippedCount).toBe(2);
     expect(result.budgetSkippedPaths).toEqual(["src/beta/b2.ts", "src/alpha/a3.ts"]);
     expect(result.isTruncated).toBe(true);
+  });
+
+  it("retains oversized high-priority core files (e.g. src/lib/ai/client.ai.ts > 14 KB) for downstream stripping and 1,200-token capping", () => {
+    const entries: GitHubTreeEntry[] = [
+      { path: "package.json", size: 800, type: "blob" },
+      { path: "README.md", size: 2_000, type: "blob" },
+      { path: "src/lib/ai/client.ai.ts", size: 24_000, type: "blob" },
+      { path: "src/lib/github/filter.github.ts", size: 18_500, type: "blob" },
+    ];
+
+    const result = filterGitHubTree(entries);
+    const paths = result.highSignalFiles.map((f) => f.path);
+
+    expect(paths).toContain("src/lib/ai/client.ai.ts");
+    expect(paths).toContain("src/lib/github/filter.github.ts");
+    expect(result.oversizedSkippedPaths).not.toContain("src/lib/ai/client.ai.ts");
+    expect(result.oversizedSkippedPaths).not.toContain(
+      "src/lib/github/filter.github.ts",
+    );
   });
 
   it("keeps workflows when the repository is primarily about CI workflows", () => {

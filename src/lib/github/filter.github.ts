@@ -8,6 +8,7 @@ export const DEFAULT_TOKEN_BUDGET_CAP = 15_000;
 export const MAX_SELECTED_FILES = 25;
 export const MAX_TOKENS_PER_FILE = 3_500;
 export const MAX_PAYLOAD_TOKENS_PER_FILE = 1_200;
+const HIGH_PRIORITY_OVERSIZED_THRESHOLD = 80;
 
 const DEFAULT_MAX_SAMPLE_PATHS = 5;
 const CHARS_PER_TOKEN = 4;
@@ -699,7 +700,10 @@ export const filterGitHubTree = (
       continue;
     }
 
-    if (candidate.file.estimatedTokens > maxTokensPerFile) {
+    if (
+      candidate.priority < HIGH_PRIORITY_OVERSIZED_THRESHOLD &&
+      candidate.file.estimatedTokens > maxTokensPerFile
+    ) {
       oversizedSkippedPaths.push(normalizedPath);
       recordNoise("low_signal", normalizedPath);
       continue;

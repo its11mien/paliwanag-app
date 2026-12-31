@@ -49,8 +49,6 @@ const EDGE_TYPES: EdgeTypes = {
   explorerEdge: ExplorerEdge,
 };
 
-const PRO_OPTIONS = { hideAttribution: true } as const;
-
 export interface ExplorerCanvasCommands {
   resetView: () => void;
   zoomIn: () => void;
@@ -445,7 +443,6 @@ function ExplorerCanvasInner({
         zoomOnPinch={!isViewportLocked}
         zoomOnDoubleClick={!isViewportLocked}
         preventScrolling={isFullView}
-        proOptions={PRO_OPTIONS}
         className="bg-surface-page"
       >
         <Background
