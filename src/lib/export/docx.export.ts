@@ -6,9 +6,11 @@ import {
   Paragraph,
   TextRun,
 } from "docx";
+import { buildFileMap } from "@/lib/github/fileMap.github";
 import { EXPORT_ATTRIBUTION_FOOTER } from "@/lib/export/googleDocs.export";
 import { createLibError } from "@/lib/types/byok.types";
 import type { ConfidenceTag, GeneratedNotes } from "@/lib/types/notes.types";
+import type { RepoFile } from "@/lib/types/repo.types";
 
 const formatTagBadge = (tag: ConfidenceTag): string =>
   tag === "found_in_code" ? "[Found in code]" : "[Inferred]";
@@ -21,7 +23,10 @@ export const buildDocxFilename = (repoFullName: string): string => {
   return `paliwanag-${slug || "interview-notes"}.docx`;
 };
 
-export const buildNotesDocxDocument = (notes: GeneratedNotes): Document => {
+export const buildNotesDocxDocument = (
+  notes: GeneratedNotes,
+  repoFiles?: readonly RepoFile[],
+): Document => {
   const metaParts = [
     `Source: ${notes.source}`,
     `Provider: ${notes.provider}${notes.model ? ` (${notes.model})` : ""}`,
@@ -278,6 +283,38 @@ export const buildNotesDocxDocument = (notes: GeneratedNotes): Document => {
     }
   }
 
+  const fileMap = repoFiles ? buildFileMap(repoFiles) : null;
+  if (fileMap && fileMap.edges.length > 0) {
+    children.push(
+      new Paragraph({
+        heading: HeadingLevel.HEADING_2,
+        spacing: { before: 240, after: 120 },
+        children: [
+          new TextRun({
+            text: "File Map (Static Imports & Shared Tables)",
+            bold: true,
+          }),
+        ],
+      }),
+    );
+
+    for (const edge of fileMap.edges) {
+      const suffix = edge.label ? ` (${edge.label})` : "";
+      children.push(
+        new Paragraph({
+          bullet: { level: 0 },
+          spacing: { after: 60 },
+          children: [
+            new TextRun({
+              text: `${edge.source} -> ${edge.target}${suffix}`,
+              size: 20,
+            }),
+          ],
+        }),
+      );
+    }
+  }
+
   children.push(
     new Paragraph({
       spacing: { before: 320 },
@@ -306,9 +343,10 @@ export const buildNotesDocxDocument = (notes: GeneratedNotes): Document => {
 
 export const createNotesDocxBlob = async (
   notes: GeneratedNotes,
+  repoFiles?: readonly RepoFile[],
 ): Promise<Blob> => {
   try {
-    const document = buildNotesDocxDocument(notes);
+    const document = buildNotesDocxDocument(notes, repoFiles);
     return await Packer.toBlob(document);
   } catch {
     throw createLibError({
@@ -321,6 +359,7 @@ export const createNotesDocxBlob = async (
 
 export const downloadNotesAsDocx = async (
   notes: GeneratedNotes,
+  repoFiles?: readonly RepoFile[],
 ): Promise<string> => {
   if (typeof document === "undefined" || typeof URL === "undefined") {
     throw createLibError({
@@ -330,7 +369,7 @@ export const downloadNotesAsDocx = async (
     });
   }
 
-  const blob = await createNotesDocxBlob(notes);
+  const blob = await createNotesDocxBlob(notes, repoFiles);
   const filename = buildDocxFilename(notes.repoFullName);
   const objectUrl = URL.createObjectURL(blob);
 

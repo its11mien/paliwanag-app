@@ -1,5 +1,7 @@
+import { buildFileMap } from "@/lib/github/fileMap.github";
 import { createLibError } from "@/lib/types/byok.types";
 import type { ConfidenceTag, GeneratedNotes } from "@/lib/types/notes.types";
+import type { RepoFile } from "@/lib/types/repo.types";
 
 export const EXPORT_ATTRIBUTION_FOOTER =
   "Generated with Paliwanag — Turn any GitHub repo into an interview cheat sheet.";
@@ -15,7 +17,10 @@ const escapeHtml = (value: string): string =>
 const formatConfidenceLabel = (tag: ConfidenceTag): string =>
   tag === "found_in_code" ? "Found in code" : "Inferred";
 
-export const buildGoogleDocsHtml = (notes: GeneratedNotes): string => {
+export const buildGoogleDocsHtml = (
+  notes: GeneratedNotes,
+  repoFiles?: readonly RepoFile[],
+): string => {
   const sectionsHtml = notes.sections
     .map((section) => {
       const itemsHtml = section.items
@@ -88,6 +93,17 @@ export const buildGoogleDocsHtml = (notes: GeneratedNotes): string => {
           .join("")}</ul></section>`
       : "";
 
+  const fileMap = repoFiles ? buildFileMap(repoFiles) : null;
+  const fileMapHtml =
+    fileMap && fileMap.edges.length > 0
+      ? `<section><h2>File Map (Static Imports${fileMap.hasTableLinks ? " &amp; Shared Tables" : ""})</h2><ul>${fileMap.edges
+          .map(
+            (edge) =>
+              `<li><code>${escapeHtml(edge.source)}</code> &rarr; <code>${escapeHtml(edge.target)}</code>${edge.label ? ` <em>(${escapeHtml(edge.label)})</em>` : ""}${edge.isCycle ? " <strong>[circular]</strong>" : ""}</li>`,
+          )
+          .join("")}</ul></section>`
+      : "";
+
   return [
     `<article style="font-family: Inter, Arial, sans-serif; line-height: 1.5; color: #171717;">`,
     `<h1>${escapeHtml(notes.repoFullName)} — Interview Notes</h1>`,
@@ -95,6 +111,7 @@ export const buildGoogleDocsHtml = (notes: GeneratedNotes): string => {
     tldrHtml,
     architectureHtml,
     sectionsHtml,
+    fileMapHtml,
     readFirstHtml,
     `<section><h2>Top ${notes.qas.length} Interview Q&amp;As</h2><ol>${qasHtml}</ol></section>`,
     glossaryHtml,
@@ -105,7 +122,10 @@ export const buildGoogleDocsHtml = (notes: GeneratedNotes): string => {
   ].join("");
 };
 
-export const buildPlainTextNotes = (notes: GeneratedNotes): string => {
+export const buildPlainTextNotes = (
+  notes: GeneratedNotes,
+  repoFiles?: readonly RepoFile[],
+): string => {
   const lines: string[] = [
     `${notes.repoFullName} — Interview Notes`,
     `Source: ${notes.source} | Provider: ${notes.provider} | Generated: ${notes.generatedAt}`,
@@ -177,12 +197,22 @@ export const buildPlainTextNotes = (notes: GeneratedNotes): string => {
     }
   }
 
+  const fileMap = repoFiles ? buildFileMap(repoFiles) : null;
+  if (fileMap && fileMap.edges.length > 0) {
+    lines.push("", "## File Map (Static Imports & Shared Tables)");
+    for (const edge of fileMap.edges) {
+      const suffix = edge.label ? ` (${edge.label})` : "";
+      lines.push(`- ${edge.source} -> ${edge.target}${suffix}`);
+    }
+  }
+
   lines.push("", "---", EXPORT_ATTRIBUTION_FOOTER);
   return lines.join("\n");
 };
 
 export const copyNotesForGoogleDocs = async (
   notes: GeneratedNotes,
+  repoFiles?: readonly RepoFile[],
 ): Promise<void> => {
   if (typeof navigator === "undefined" || !navigator.clipboard) {
     throw createLibError({
@@ -192,8 +222,8 @@ export const copyNotesForGoogleDocs = async (
     });
   }
 
-  const html = buildGoogleDocsHtml(notes);
-  const plainText = buildPlainTextNotes(notes);
+  const html = buildGoogleDocsHtml(notes, repoFiles);
+  const plainText = buildPlainTextNotes(notes, repoFiles);
 
   try {
     if (

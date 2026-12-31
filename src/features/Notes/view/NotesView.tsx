@@ -89,7 +89,7 @@ export function NotesView({
     selectEvidence,
     handleCopyGoogleDocs,
     handleDownloadDocx,
-  } = useNotes(resolvedNotes);
+  } = useNotes(resolvedNotes, resolvedRepo);
 
   const overviewSection = useMemo(
     () => findNoteSection(resolvedNotes, "overview"),
@@ -429,6 +429,7 @@ export function NotesView({
               <DataFlowSectionContent
                 items={dataFlowSection.items}
                 dataFlow={dataFlowSection.dataFlow}
+                repoFiles={resolvedRepo.highSignalFiles}
                 onSelectEvidence={selectEvidence}
                 labels={{
                   hintText: NOTES_CONSTANTS.DATA_FLOW.HINT_TEXT,

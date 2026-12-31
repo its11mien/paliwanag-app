@@ -144,16 +144,28 @@ export const stripStepNumberPrefix = (title: string): string =>
 
 export const buildTradeOffBreakdown = (
   item: NoteItem,
-  sectionSummary: string,
+  _sectionSummary?: string,
 ): TradeOffBreakdown => {
+  void _sectionSummary;
   const sentences = item.detail
     .split(/(?<=[.!?])\s+/)
     .map((sentence) => sentence.trim())
     .filter(Boolean);
 
+  const explicitCost =
+    item.whatYouGiveUp?.trim() || item.alternativeConsidered?.trim() || "";
+
+  if (explicitCost) {
+    return {
+      what: item.title,
+      how: item.detail.trim(),
+      why: explicitCost,
+    };
+  }
+
   return {
     what: item.title,
-    how: sentences[0] ?? item.detail,
-    why: sentences.slice(1).join(" ") || sectionSummary || item.detail,
+    how: sentences[0] ?? item.detail.trim(),
+    why: sentences.slice(1).join(" "),
   };
 };

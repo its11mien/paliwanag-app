@@ -86,6 +86,7 @@ export interface NoteItem {
   readonly tag: ConfidenceTag;
   readonly evidence?: EvidenceRef;
   readonly alternativeConsidered?: string;
+  readonly whatYouGiveUp?: string;
   readonly whatWouldChangeNext?: string;
 }
 

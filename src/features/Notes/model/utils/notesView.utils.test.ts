@@ -130,6 +130,17 @@ describe("notesView.utils", () => {
       },
       "Section summary fallback",
     );
-    expect(singleSentence.why).toBe("Section summary fallback");
+    expect(singleSentence.why).toBe("");
+
+    const explicitCost = buildTradeOffBreakdown(
+      {
+        title: "Postgres queue",
+        detail: "Transactional writes.",
+        whatYouGiveUp: "Sub-millisecond Redis latency.",
+        tag: "found_in_code",
+      },
+      "Section summary fallback",
+    );
+    expect(explicitCost.why).toBe("Sub-millisecond Redis latency.");
   });
 });

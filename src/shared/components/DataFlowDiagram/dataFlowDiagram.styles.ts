@@ -14,7 +14,7 @@ export const DATA_FLOW_DIAGRAM_STYLES = {
   HOVER_TOOLTIP_FILE:
     "shrink-0 rounded border border-line bg-surface-2 px-2 py-0.5 font-mono text-xs font-medium text-text-2",
   NODE_BASE:
-    "group relative flex w-[250px] min-h-[76px] items-center gap-2.5 rounded-lg border bg-surface-2 px-3.5 py-3 text-left cursor-pointer",
+    "group relative flex w-[224px] min-h-[72px] items-center gap-2.5 rounded-lg border bg-surface-1 px-3 py-2.5 text-left cursor-pointer",
   NODE_DEFAULT: "border-line hover:border-text-2",
   NODE_HIGHLIGHTED: "border-text-2 ring-2 ring-line",
   NODE_SELECTED: "border-text-1 ring-2 ring-text-2/30",
@@ -58,12 +58,12 @@ export const DATA_FLOW_DIAGRAM_STYLES = {
 } as const;
 
 export const DATA_FLOW_EDGE_COLORS = {
-  STROKE_DEFAULT: "var(--text-3, #8A9692)",
-  STROKE_HIGHLIGHTED: "var(--text-1, #E7ECEA)",
-  STROKE_RETRY: "var(--sem-amber-rule, #FBBF24)",
-  STROKE_ERROR: "var(--sem-red-rule, #F87171)",
-  LABEL_BG_DEFAULT: "var(--surface-2, #1A2220)",
-  LABEL_BG_HIGHLIGHTED: "var(--text-1, #E7ECEA)",
-  LABEL_TEXT_DEFAULT: "var(--text-1, #E7ECEA)",
-  LABEL_TEXT_HIGHLIGHTED: "var(--surface-page, #0B0F0E)",
+  STROKE_DEFAULT: "var(--text-2, #435049)",
+  STROKE_HIGHLIGHTED: "var(--text-1, #14201A)",
+  STROKE_RETRY: "var(--sem-amber-rule, #92400E)",
+  STROKE_ERROR: "var(--sem-red-rule, #B91C1C)",
+  LABEL_BG_DEFAULT: "var(--surface-2, #F0EDE4)",
+  LABEL_BG_HIGHLIGHTED: "var(--text-1, #14201A)",
+  LABEL_TEXT_DEFAULT: "var(--text-1, #14201A)",
+  LABEL_TEXT_HIGHLIGHTED: "var(--surface-page, #F7F5EF)",
 } as const;

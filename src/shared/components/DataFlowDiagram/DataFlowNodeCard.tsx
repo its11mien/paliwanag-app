@@ -46,7 +46,7 @@ function DataFlowNodeCardInner({ data }: NodeProps<DataFlowFlowNode>) {
     }
   };
 
-  const laneVisual = SWIMLANE_VISUALS[getNodeLane(item.kind)];
+  const laneVisual = SWIMLANE_VISUALS[getNodeLane(item.kind, item)];
 
   return (
     <div

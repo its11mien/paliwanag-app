@@ -13,7 +13,7 @@ import { SemanticMarker } from "@/shared/components/SemanticMarker/SemanticMarke
 export interface TradeOffsSectionContentProps {
   items: readonly NoteItem[];
   sectionSummary: string;
-  whatLabel: string;
+  whatLabel?: string;
   howLabel: string;
   whyLabel: string;
   CodeIcon: IconType;
@@ -26,7 +26,6 @@ export interface TradeOffsSectionContentProps {
 export function TradeOffsSectionContent({
   items,
   sectionSummary,
-  whatLabel,
   howLabel,
   whyLabel,
   CodeIcon,
@@ -57,28 +56,16 @@ export function TradeOffsSectionContent({
               />
             </div>
 
-            <dl className="space-y-2.5 text-sm leading-relaxed sm:text-base">
-              <div>
-                <dt className="inline font-semibold text-text-1">
-                  {whatLabel}:{" "}
-                </dt>
-                <dd className="inline text-text-2">
-                  <InlineCodeText text={breakdown.what} />
-                </dd>
-              </div>
-              <div>
-                <dt className="inline font-semibold text-text-1">
-                  {howLabel}:{" "}
-                </dt>
-                <dd className="inline text-text-2">
-                  <InlineCodeText text={breakdown.how} />
-                </dd>
-              </div>
-            </dl>
+            <p className="text-sm leading-relaxed text-text-2 sm:text-base">
+              <span className="font-semibold text-text-1">{howLabel}: </span>
+              <InlineCodeText text={breakdown.how} />
+            </p>
 
-            <SemanticCallout tone="caution" label={whyLabel} Icon={AlertIcon}>
-              <InlineCodeText text={breakdown.why} />
-            </SemanticCallout>
+            {breakdown.why && (
+              <SemanticCallout tone="caution" label={whyLabel} Icon={AlertIcon}>
+                <InlineCodeText text={breakdown.why} />
+              </SemanticCallout>
+            )}
 
             {item.whatWouldChangeNext && (
               <div className="flex items-start gap-2 text-sm leading-relaxed text-text-2">

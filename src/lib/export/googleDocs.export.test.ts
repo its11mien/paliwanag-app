@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEMO_NOTES } from "@/lib/demo/note.demo";
+import { DEMO_REPO } from "@/lib/demo/repo.demo";
 import {
   buildGoogleDocsHtml,
   buildPlainTextNotes,
@@ -12,16 +13,18 @@ describe("googleDocs.export", () => {
     vi.restoreAllMocks();
   });
 
-  it("builds rich HTML and plain text with all sections, Q&As, and attribution footer", () => {
-    const html = buildGoogleDocsHtml(DEMO_NOTES);
-    const plain = buildPlainTextNotes(DEMO_NOTES);
+  it("builds rich HTML and plain text with all sections, File Map, Q&As, and attribution footer", () => {
+    const html = buildGoogleDocsHtml(DEMO_NOTES, DEMO_REPO.highSignalFiles);
+    const plain = buildPlainTextNotes(DEMO_NOTES, DEMO_REPO.highSignalFiles);
 
     expect(html).toContain("sample-dev/task-queue");
     expect(html).toContain("PostgreSQL as the job queue");
+    expect(html).toContain("File Map");
     expect(html).toContain("Top 10 Interview Q&amp;As");
     expect(html).toContain(EXPORT_ATTRIBUTION_FOOTER);
 
     expect(plain).toContain("How are duplicates avoided?");
+    expect(plain).toContain("File Map");
     expect(plain).toContain(EXPORT_ATTRIBUTION_FOOTER);
   });
 

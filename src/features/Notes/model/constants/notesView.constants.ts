@@ -128,6 +128,10 @@ export const NOTES_CONSTANTS = {
     INFERRED: "Inferred - check this",
   },
   DATA_FLOW: {
+    REQUEST_FLOW_TAB: "Request Flow",
+    FILE_MAP_TAB: "File Map",
+    SHOW_NARRATION_LABEL: "Show step-by-step narration",
+    HIDE_NARRATION_LABEL: "Hide step-by-step narration",
     HINT_TEXT: "Hover a node to trace · Click for technical breakdown",
     RESET_VIEW_LABEL: "Reset view",
     TAKEAWAY_HEADING: "Why this matters",

@@ -8,6 +8,8 @@ import {
   DATA_FLOW_NODE_WIDTH,
   DATA_FLOW_PILL_SIZE,
   exportGraphAsMermaid,
+  extractJobLifecycle,
+  getNodeLane,
   MAX_DATA_FLOW_NODES,
   normalizeDataFlowStories,
   sortDataFlowNodesTopologically,
@@ -247,5 +249,25 @@ describe("dataFlowLayout.utils", () => {
     expect(built[1].data).toMatchObject({ stepNumber: 2, failureKind: "retry" });
     expect(built[2].data).toMatchObject({ stepNumber: 3, failureKind: "error", errorTag: "429" });
     expect(built[3].data).toMatchObject({ stepNumber: 4, failureKind: "error", errorTag: "Blocked" });
+  });
+
+  it("derives lanes from actual node kinds and extracts job lifecycle only when status values exist", () => {
+    expect(getNodeLane("client")).toBe("Browser UI");
+    expect(getNodeLane("api")).toBe("API");
+    expect(getNodeLane("database", { title: "Postgres Queue" })).toBe("Postgres");
+    expect(getNodeLane("database", { title: "Redis Cache" })).toBe("Datastore");
+    expect(getNodeLane("worker")).toBe("Worker");
+    expect(getNodeLane("service")).toBe("External API");
+    expect(getNodeLane(undefined)).toBe("API");
+
+    const demoFlow = DEMO_NOTES.sections.find((s) => s.key === "data_flow")?.dataFlow;
+    const stories = normalizeDataFlowStories(demoFlow);
+    const lifecycle = extractJobLifecycle(stories[0].nodes, stories[0].steps);
+    expect(lifecycle?.happyStates).toEqual(["pending", "processing", "completed"]);
+    expect(lifecycle?.retryTarget).toBe("pending");
+    expect(lifecycle?.terminalFailure).toBe("dead");
+
+    // No status values -> returns null so strip stays hidden
+    expect(extractJobLifecycle([], [])).toBeNull();
   });
 });

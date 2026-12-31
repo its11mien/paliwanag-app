@@ -9,34 +9,33 @@ import type {
 
 export const MIN_DATA_FLOW_NODES = 3;
 export const MAX_DATA_FLOW_NODES = 14;
-export const DATA_FLOW_NODE_WIDTH = 250;
-export const DATA_FLOW_NODE_HEIGHT = 76;
+export const DATA_FLOW_NODE_WIDTH = 224;
+export const DATA_FLOW_NODE_HEIGHT = 72;
 export const DATA_FLOW_PILL_SIZE = 22;
 
-export type DataFlowLane = "Browser UI" | "Logic / Filter" | "External API";
+export type DataFlowLane =
+  | "Browser UI"
+  | "API"
+  | "Postgres"
+  | "Datastore"
+  | "Worker"
+  | "External API";
 
 const LANE_ORDER: readonly DataFlowLane[] = [
   "Browser UI",
-  "Logic / Filter",
+  "API",
+  "Postgres",
+  "Datastore",
+  "Worker",
   "External API",
 ];
 
-const KIND_TO_LANE: Record<DataFlowNodeKind, DataFlowLane> = {
-  client: "Browser UI",
-  api: "Logic / Filter",
-  database: "Logic / Filter",
-  queue: "Logic / Filter",
-  worker: "Logic / Filter",
-  retry: "Logic / Filter",
-  service: "External API",
-};
-
-const COL_GAP = 340;
-const ROW_GAP = 108;
+const COL_GAP = 290;
+const ROW_GAP = 104;
 const LANE_HEADER_HEIGHT = 36;
 const LANE_PADDING_Y = 20;
-const LANE_GAP = 24;
-const CANVAS_PAD_X = 36;
+const LANE_GAP = 22;
+const CANVAS_PAD_X = 32;
 const CANVAS_PAD_Y = 24;
 
 export interface BoundingBox {
@@ -70,8 +69,112 @@ export interface LayoutedDataFlow {
   readonly collapsedCount: number;
 }
 
-export const getNodeLane = (kind?: DataFlowNodeKind): DataFlowLane =>
-  kind ? KIND_TO_LANE[kind] : "Logic / Filter";
+export const getNodeLane = (
+  kind?: DataFlowNodeKind,
+  node?: Pick<DataFlowNodeItem, "title" | "subtitle">,
+): DataFlowLane => {
+  if (kind === "client") {
+    return "Browser UI";
+  }
+  if (kind === "api") {
+    return "API";
+  }
+  if (kind === "database" || kind === "queue") {
+    const label = `${node?.title ?? ""} ${node?.subtitle ?? ""}`.toLowerCase();
+    return label.includes("postgres") || label.includes("sql")
+      ? "Postgres"
+      : "Datastore";
+  }
+  if (kind === "worker" || kind === "retry") {
+    return "Worker";
+  }
+  if (kind === "service") {
+    return "External API";
+  }
+  return "API";
+};
+
+export interface JobLifecycleSummary {
+  readonly happyStates: readonly string[];
+  readonly retryTarget?: string;
+  readonly terminalFailure?: string;
+}
+
+const KNOWN_STATUS_ORDER = [
+  "pending",
+  "queued",
+  "processing",
+  "running",
+  "completed",
+  "done",
+  "failed",
+  "dead",
+] as const;
+
+/**
+ * Extracts a job/state lifecycle strip only when status values actually appear
+ * in the flow steps or node descriptions.
+ */
+export const extractJobLifecycle = (
+  nodes: readonly DataFlowNodeItem[],
+  steps: readonly NormalizedDataFlowStep[],
+): JobLifecycleSummary | null => {
+  const found = new Set<string>();
+
+  for (const step of steps) {
+    for (const obj of [step.dataIn, step.dataOut]) {
+      if (obj && typeof obj.status === "string" && obj.status.trim()) {
+        found.add(obj.status.trim().toLowerCase());
+      }
+    }
+  }
+
+  const combinedText = [
+    ...nodes.map((n) => `${n.summary} ${n.explanation} ${n.codeSnippet ?? ""}`),
+    ...steps.map((s) => `${s.plain} ${s.technical}`),
+  ]
+    .join(" ")
+    .toLowerCase();
+
+  for (const status of KNOWN_STATUS_ORDER) {
+    if (
+      new RegExp(`['"\`]${status}['"\`]|status\\s*=\\s*['"]${status}['"]`, "i").test(
+        combinedText,
+      )
+    ) {
+      found.add(status);
+    }
+  }
+
+  if (found.size < 2) {
+    return null;
+  }
+
+  const happyStates: string[] = [];
+  if (found.has("pending")) happyStates.push("pending");
+  else if (found.has("queued")) happyStates.push("queued");
+
+  if (found.has("processing")) happyStates.push("processing");
+  else if (found.has("running")) happyStates.push("running");
+
+  if (found.has("completed")) happyStates.push("completed");
+  else if (found.has("done")) happyStates.push("done");
+  else if (happyStates.includes("processing")) happyStates.push("completed");
+
+  const retryTarget =
+    happyStates[0] && /retry|backoff|reschedule/i.test(combinedText)
+      ? happyStates[0]
+      : undefined;
+  const terminalFailure = found.has("dead")
+    ? "dead"
+    : found.has("failed")
+      ? "failed"
+      : undefined;
+
+  return happyStates.length >= 2
+    ? { happyStates, retryTarget, terminalFailure }
+    : null;
+};
 
 export const boxesOverlap = (
   a: BoundingBox,
@@ -299,9 +402,9 @@ export const validateAndLayoutDataFlow = (
     }
   }
 
-  // Group nodes by column rank and lane to guarantee zero node-to-node overlaps
+  // Group nodes by column rank and derived lane to guarantee zero node-to-node overlaps
   const activeLaneSet = new Set<DataFlowLane>();
-  workingNodes.forEach((node) => activeLaneSet.add(getNodeLane(node.kind)));
+  workingNodes.forEach((node) => activeLaneSet.add(getNodeLane(node.kind, node)));
   const lanes = LANE_ORDER.filter((lane) => activeLaneSet.has(lane));
 
   // Count maximum stacked rows per lane so each lane band gets an exact non-overlapping height
@@ -312,7 +415,7 @@ export const validateAndLayoutDataFlow = (
   }
   for (const node of workingNodes) {
     const rank = rankById.get(node.id) ?? 0;
-    const lane = getNodeLane(node.kind);
+    const lane = getNodeLane(node.kind, node);
     const key = `${lane}:${rank}`;
     const nextCount = (slotCounts.get(key) ?? 0) + 1;
     slotCounts.set(key, nextCount);
@@ -339,7 +442,7 @@ export const validateAndLayoutDataFlow = (
   const slotOccupancy = new Map<string, number>();
   const positionedNodes = workingNodes.map((node) => {
     const rank = rankById.get(node.id) ?? 0;
-    const lane = getNodeLane(node.kind);
+    const lane = getNodeLane(node.kind, node);
     const slotKey = `${lane}:${rank}`;
     const offsetInSlot = slotOccupancy.get(slotKey) ?? 0;
     slotOccupancy.set(slotKey, offsetInSlot + 1);

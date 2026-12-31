@@ -17,6 +17,7 @@ import {
   MiniMap,
   ReactFlow,
   ReactFlowProvider,
+  useNodesInitialized,
   useReactFlow,
 } from "@xyflow/react";
 import type {
@@ -57,6 +58,7 @@ import { DataFlowFallbackFlow } from "./DataFlowFallbackFlow";
 import {
   computeEdgePillPlacements,
   exportGraphAsMermaid,
+  extractJobLifecycle,
   normalizeDataFlowStories,
   validateAndLayoutDataFlow,
 } from "./dataFlowLayout.utils";
@@ -81,12 +83,16 @@ const EDGE_TYPES: EdgeTypes = {
 const PRO_OPTIONS = { hideAttribution: true } as const;
 
 const FIT_VIEW_INIT_OPTIONS = {
-  padding: 0.28,
+  padding: 0.22,
+  minZoom: 0.4,
+  maxZoom: 1.05,
   duration: 0,
 } as const;
 
 const FIT_VIEW_OPTIONS = {
-  padding: 0.28,
+  padding: 0.22,
+  minZoom: 0.4,
+  maxZoom: 1.05,
   duration: 240,
 } as const;
 
@@ -305,7 +311,8 @@ function InteractiveDiagramCanvas({
   onTogglePlay,
   onOpenFullView,
 }: InteractiveDiagramCanvasProps) {
-  const { fitView, setCenter, zoomIn, zoomOut } = useReactFlow();
+  const { fitView, setCenter, getZoom, zoomIn, zoomOut } = useReactFlow();
+  const nodesInitialized = useNodesInitialized();
   const [copiedMermaid, setCopiedMermaid] = useState(false);
   const hasUserMovedRef = useRef(false);
   const prevStepIndexRef = useRef<number>(activeStepIndex);
@@ -331,10 +338,23 @@ function InteractiveDiagramCanvas({
 
   const handleInit = useCallback(
     (instance: ReactFlowInstance<DataFlowFlowNode, Edge>) => {
-      void instance.fitView(FIT_VIEW_INIT_OPTIONS);
+      window.requestAnimationFrame(() => {
+        void instance.fitView(FIT_VIEW_INIT_OPTIONS);
+      });
     },
     [],
   );
+
+  // Re-fit once custom nodes are measured in the DOM so outer nodes never clip
+  useEffect(() => {
+    if (!nodesInitialized || hasUserMovedRef.current) {
+      return;
+    }
+    const rafId = window.requestAnimationFrame(() => {
+      void fitView(FIT_VIEW_INIT_OPTIONS);
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [nodesInitialized, nodes, fitView]);
 
   const handleResetView = useCallback(() => {
     hasUserMovedRef.current = false;
@@ -376,14 +396,15 @@ function InteractiveDiagramCanvas({
       prevStepIndexRef.current = activeStepIndex;
       const targetNode = nodes.find((n) => n.id === step.nodeId);
       if (targetNode?.position) {
+        const currentZoom = Math.min(1, Math.max(0.55, getZoom()));
         void setCenter(
-          targetNode.position.x + 110,
+          targetNode.position.x + 112,
           targetNode.position.y + 36,
-          { zoom: 1, duration: 400 },
+          { zoom: currentZoom, duration: 400 },
         );
       }
     }
-  }, [activeStepIndex, isPlaying, nodes, steps, store, setCenter]);
+  }, [activeStepIndex, isPlaying, nodes, steps, store, setCenter, getZoom]);
 
   const handleCopyMermaid = useCallback(async () => {
     if (typeof navigator === "undefined" || !navigator.clipboard?.writeText) {
@@ -473,6 +494,11 @@ function InteractiveDiagramCanvas({
     [visibleEdges, activeStepEdgeIds, edgePills],
   );
 
+  const lifecycle = useMemo(
+    () => extractJobLifecycle(nodes, steps),
+    [nodes, steps],
+  );
+
   const currentStep = steps[activeStepIndex] ?? steps[0];
 
   return (
@@ -535,11 +561,11 @@ function InteractiveDiagramCanvas({
           </div>
         </div>
 
-        {/* Quiet 3-swimlane header strip (3px top rule, 5% tint, icon + text label) */}
+        {/* Derived lane header strip (only lanes that exist in this flow) */}
         {lanes.length > 0 && (
           <div
             aria-label="Architecture swimlanes"
-            className="pointer-events-none absolute inset-x-3 top-12 z-10 hidden grid-cols-3 gap-2 sm:grid"
+            className="pointer-events-none absolute inset-x-3 top-12 z-10 hidden flex-wrap gap-2 sm:flex"
           >
             {(lanes as readonly DataFlowLane[]).map((lane) => {
               const visual = SWIMLANE_VISUALS[lane];
@@ -548,7 +574,8 @@ function InteractiveDiagramCanvas({
                 <div
                   key={lane}
                   className={cn(
-                    "flex items-center gap-1.5 rounded-md border-t-[3px] px-2.5 py-1.5 text-xs font-semibold",
+                    "flex flex-1 min-w-[120px] items-center gap-1.5 rounded-md border border-t-[3px] px-2.5 py-1.5 text-xs font-semibold",
+                    visual.borderClass,
                     visual.topRuleClass,
                     visual.tintClass,
                     visual.headerTextClass,
@@ -567,7 +594,10 @@ function InteractiveDiagramCanvas({
           edges={flowEdges}
           nodeTypes={NODE_TYPES}
           edgeTypes={EDGE_TYPES}
+          fitView
+          fitViewOptions={FIT_VIEW_INIT_OPTIONS}
           onInit={handleInit}
+          className="bg-surface-page"
           onMoveStart={(event) => {
             if (event) {
               hasUserMovedRef.current = true;
@@ -657,6 +687,42 @@ function InteractiveDiagramCanvas({
             >
               <FiChevronRight className="h-4 w-4" />
             </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Job / State lifecycle strip (only shown when code has status values) */}
+      {!isFullView && lifecycle && (
+        <div
+          aria-label="Job state lifecycle"
+          className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-surface-1 px-4 py-2.5 text-xs"
+        >
+          <span className="font-mono font-semibold uppercase tracking-wider text-text-3">
+            Job lifecycle
+          </span>
+          <div className="flex flex-wrap items-center gap-1.5 font-mono">
+            {lifecycle.happyStates.map((state, idx) => (
+              <span key={state} className="inline-flex items-center gap-1.5">
+                <span className="rounded border border-line bg-surface-2 px-2 py-0.5 text-text-1">
+                  {state}
+                </span>
+                {idx < lifecycle.happyStates.length - 1 && (
+                  <span aria-hidden="true" className="text-text-3">
+                    →
+                  </span>
+                )}
+              </span>
+            ))}
+            {lifecycle.retryTarget && (
+              <span className="ml-1 rounded border border-sem-amber-border bg-sem-amber-bg px-2 py-0.5 text-sem-amber-text">
+                retry → {lifecycle.retryTarget}
+              </span>
+            )}
+            {lifecycle.terminalFailure && (
+              <span className="rounded border border-sem-red-border bg-sem-red-bg px-2 py-0.5 text-sem-red-text">
+                {lifecycle.terminalFailure}
+              </span>
+            )}
           </div>
         </div>
       )}
