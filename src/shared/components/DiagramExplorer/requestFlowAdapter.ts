@@ -256,9 +256,13 @@ export const buildRequestFlowAdapter = (
     hasDynamicLanes ? dynamicLanes : LEGACY_LANE_ORDER,
   );
 
+  const edgeKindById = new Map(edges.map((e) => [e.id, e.kind]));
   const normalizedSteps: ExplorerStep[] = (activeStory?.steps ?? []).map(
     (step, idx) => {
       const node = rawSourceNodes.find((n) => n.id === step.nodeId);
+      const edgeKind = step.edgeId ? edgeKindById.get(step.edgeId) : undefined;
+      const isBranch =
+        edgeKind === "branch" || edgeKind === "retry" || edgeKind === "error";
       return {
         id: `rf-step-${idx + 1}`,
         index: idx,
@@ -267,6 +271,7 @@ export const buildRequestFlowAdapter = (
         technical: step.technical,
         nodeId: step.nodeId,
         edgeId: step.edgeId,
+        isBranch,
         dataIn: step.dataIn,
         dataOut: step.dataOut,
         changed: step.changed,

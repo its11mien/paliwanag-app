@@ -168,4 +168,68 @@ describe("explorerLayout.utils", () => {
     const path = findShortestPath(edges, "n-1", "n-4");
     expect(path?.nodeIds).toEqual(["n-1", "n-2", "n-3", "n-4"]);
   });
+
+  it("orders lanes by flow direction (keeping Unconnected last) and minimizes intra-lane crossings via barycenter sorting", () => {
+    const rawNodes: RawLayoutNode[] = [
+      {
+        id: "iso",
+        title: "Isolated",
+        groupId: "Unconnected",
+        groupLabel: "Unconnected",
+        groupTone: "neutral",
+        groupIconKey: "file",
+      },
+      {
+        id: "late",
+        title: "Storage Sink",
+        groupId: "Store",
+        groupLabel: "Store",
+        groupTone: "emerald",
+        groupIconKey: "database",
+      },
+      {
+        id: "early",
+        title: "Browser Entry",
+        groupId: "Browser",
+        groupLabel: "Browser",
+        groupTone: "blue",
+        groupIconKey: "client",
+      },
+      {
+        id: "mid-to-store",
+        title: "Write Handler",
+        groupId: "Logic",
+        groupLabel: "Logic",
+        groupTone: "amber",
+        groupIconKey: "api",
+      },
+      {
+        id: "mid-to-browser",
+        title: "UI Helper",
+        groupId: "Logic",
+        groupLabel: "Logic",
+        groupTone: "amber",
+        groupIconKey: "api",
+      },
+    ];
+    const rawEdges: RawLayoutEdge[] = [
+      { id: "e1", source: "early", target: "mid-to-browser", kind: "flow" },
+      { id: "e2", source: "early", target: "mid-to-store", kind: "flow" },
+      { id: "e3", source: "mid-to-store", target: "late", kind: "flow" },
+    ];
+
+    const { groups, nodes } = layoutExplorerGraph(rawNodes, rawEdges);
+    // Flow order: Browser (rank 0) -> Logic (rank 1) -> Store (rank 2) -> Unconnected (last)
+    expect(groups.map((g) => g.id)).toEqual([
+      "Browser",
+      "Logic",
+      "Store",
+      "Unconnected",
+    ]);
+
+    // Inside Logic lane, mid-to-browser (connects only to upper Browser lane) sits above mid-to-store (connects to lower Store lane)
+    const uiHelper = nodes.find((n) => n.id === "mid-to-browser");
+    const writeHandler = nodes.find((n) => n.id === "mid-to-store");
+    expect(uiHelper && writeHandler && uiHelper.y < writeHandler.y).toBe(true);
+  });
 });

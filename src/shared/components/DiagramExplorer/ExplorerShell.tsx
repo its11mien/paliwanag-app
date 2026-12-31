@@ -309,113 +309,133 @@ export function ExplorerShell({ input }: ExplorerShellProps) {
           onOpenFullView={handleOpenFullView}
         />
 
-        {/* Desktop & Tablet inline canvas (fixed height: 480px md+, 380px mobile preview) */}
-        <div
-          className={cn(
-            "relative flex flex-col",
-            EXPLORER_STYLES.CANVAS_INLINE_HEIGHT,
-          )}
-        >
-          <ExplorerCanvas
-            adapter={vm.activeAdapter}
-            store={vm.store}
-            isFullView={false}
-            isViewportLocked={isViewportLocked}
-            isAnimationSettled={true}
-            isHintVisible={vm.isHintVisible}
-            pendingPanNodeId={vm.pendingPanNodeId}
-            commandsRef={inlineCommandsRef}
-            getSavedTabViewport={vm.getSavedTabViewport}
-            saveTabViewport={vm.saveTabViewport}
-            onClearPendingPan={vm.clearPendingPan}
-            onSelectNode={vm.handleSelectNode}
-            onHoverNode={vm.handleHoverNode}
-            onHoverEdge={vm.handleHoverEdge}
-            onDismissHint={vm.dismissHint}
-          >
-            <ExplorerSearch
-              isOpen={!isDialogMounted && vm.isSearchOpen}
-              nodes={vm.activeAdapter.nodes}
-              onSelect={vm.handleSearchSelect}
-              onClose={() => vm.setSearchOpen(false)}
-            />
-            <ExplorerKeyboardOverlay
-              isOpen={!isDialogMounted && vm.isKeyboardHelpOpen}
-              onClose={() => vm.setKeyboardHelpOpen(false)}
-            />
-            {!isDialogMounted && (
-              <ExplorerDetailsPanel
-                nodeDetails={vm.activeAdapter.nodeDetails}
-                store={vm.store}
-                onClose={() => vm.handleSelectNode(null, false)}
-                onCrossLink={vm.handleCrossLink}
-                onSelectNode={(id) => vm.handleSelectNode(id, false)}
-              />
+        {/* Inline body: desktop/tablet canvas + mobile vertical step list + single shared details overlay/sheet */}
+        <div className="relative">
+          {/* Desktop & Tablet inline canvas (hidden on mobile when step list is primary) */}
+          <div
+            className={cn(
+              "relative flex-col",
+              vm.activeAdapter.steps.length > 0 ? "hidden md:flex" : "flex",
+              EXPLORER_STYLES.CANVAS_INLINE_HEIGHT,
             )}
-          </ExplorerCanvas>
-        </div>
-
-        <ExplorerStepBar
-          stepBarLabel={vm.activeAdapter.stepBarLabel}
-          steps={vm.activeAdapter.steps}
-          activeStepIndex={vm.activeStepIndex}
-          isPlaying={vm.isPlaying}
-          readingLevel={vm.options.readingLevel}
-          modes={vm.activeAdapter.modes}
-          legend={vm.activeAdapter.legend}
-          lifecycle={vm.activeAdapter.lifecycle}
-          store={vm.store}
-          totalNodes={vm.totalNodeCount}
-          bestOrderScore={vm.bestOrderScore}
-          hasFileMap={vm.hasFileMap}
-          onStepChange={vm.handleStepChange}
-          onTogglePlay={vm.handleTogglePlay}
-          onToggleOrderCheck={vm.toggleOrderCheckMode}
-          onShowAllRecall={vm.showAllRecallNodes}
-          onCrossLink={vm.handleCrossLink}
-        />
-
-        {/* Mobile primary numbered step / reading-path list + large Open full view CTA */}
-        {vm.activeAdapter.steps.length > 0 && (
-          <div className="space-y-3 border-t border-line bg-surface-page p-4 md:hidden">
-            <Button
-              variant="primary"
-              size="lg"
-              fullWidth
-              onClick={handleOpenFullView}
+          >
+            <ExplorerCanvas
+              adapter={vm.activeAdapter}
+              store={vm.store}
+              isFullView={false}
+              isViewportLocked={isViewportLocked}
+              isAnimationSettled={true}
+              isHintVisible={vm.isHintVisible}
+              pendingPanNodeId={vm.pendingPanNodeId}
+              commandsRef={inlineCommandsRef}
+              getSavedTabViewport={vm.getSavedTabViewport}
+              saveTabViewport={vm.saveTabViewport}
+              onClearPendingPan={vm.clearPendingPan}
+              onSelectNode={vm.handleSelectNode}
+              onHoverNode={vm.handleHoverNode}
+              onHoverEdge={vm.handleHoverEdge}
+              onDismissHint={vm.dismissHint}
             >
-              {EXPLORER_COPY.OPEN_FULL_VIEW}
-            </Button>
-            <ol className="divide-y divide-line rounded-lg border border-line bg-surface">
-              {vm.activeAdapter.steps.map((step, idx) => (
-                <li key={step.id}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      vm.handleStepChange(idx);
-                      vm.handleSelectNode(step.nodeId, false);
-                    }}
-                    className="flex min-h-[44px] w-full items-start gap-3 px-3 py-2.5 text-left hover:bg-surface-2 cursor-pointer"
-                  >
-                    <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded border border-line bg-surface-2 font-mono text-xs font-semibold text-text-2">
-                      {idx + 1}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-xs font-semibold text-text-1">
-                        {step.title}
-                      </span>
-                      <span className="mt-0.5 block text-xs text-text-2">
-                        {vm.options.readingLevel === "technical"
-                          ? step.technical
-                          : step.plain}
-                      </span>
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ol>
+              <ExplorerSearch
+                isOpen={!isDialogMounted && vm.isSearchOpen}
+                nodes={vm.activeAdapter.nodes}
+                onSelect={vm.handleSearchSelect}
+                onClose={() => vm.setSearchOpen(false)}
+              />
+              <ExplorerKeyboardOverlay
+                isOpen={!isDialogMounted && vm.isKeyboardHelpOpen}
+                onClose={() => vm.setKeyboardHelpOpen(false)}
+              />
+            </ExplorerCanvas>
           </div>
-        )}
+
+          <div className={vm.activeAdapter.steps.length > 0 ? "hidden md:block" : undefined}>
+            <ExplorerStepBar
+              stepBarLabel={vm.activeAdapter.stepBarLabel}
+              steps={vm.activeAdapter.steps}
+              activeStepIndex={vm.activeStepIndex}
+              isPlaying={vm.isPlaying}
+              readingLevel={vm.options.readingLevel}
+              modes={vm.activeAdapter.modes}
+              legend={vm.activeAdapter.legend}
+              lifecycle={vm.activeAdapter.lifecycle}
+              store={vm.store}
+              totalNodes={vm.totalNodeCount}
+              bestOrderScore={vm.bestOrderScore}
+              hasFileMap={vm.hasFileMap}
+              onStepChange={vm.handleStepChange}
+              onTogglePlay={vm.handleTogglePlay}
+              onToggleOrderCheck={vm.toggleOrderCheckMode}
+              onShowAllRecall={vm.showAllRecallNodes}
+              onCrossLink={vm.handleCrossLink}
+            />
+          </div>
+
+          {/* Mobile default: vertical step list with indented branches + "View map" full-screen CTA */}
+          {vm.activeAdapter.steps.length > 0 && (
+            <div className="space-y-3 border-t border-line bg-surface-page p-4 md:hidden">
+              <Button
+                variant="primary"
+                size="lg"
+                fullWidth
+                onClick={handleOpenFullView}
+              >
+                {EXPLORER_COPY.VIEW_MAP_MOBILE}
+              </Button>
+              <ol className="divide-y divide-line rounded-lg border border-line bg-surface">
+                {vm.activeAdapter.steps.map((step, idx) => (
+                  <li
+                    key={step.id}
+                    className={cn(
+                      step.isBranch &&
+                        "border-l-2 border-l-sem-amber-rule bg-surface-2/40 pl-4",
+                    )}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        vm.handleStepChange(idx);
+                        vm.handleSelectNode(step.nodeId, false);
+                      }}
+                      className="flex min-h-[44px] w-full items-start gap-3 px-3 py-2.5 text-left hover:bg-surface-2 cursor-pointer"
+                    >
+                      <span
+                        className={cn(
+                          "inline-flex h-6 w-6 shrink-0 items-center justify-center rounded border font-mono text-xs font-semibold",
+                          step.isBranch
+                            ? "border-sem-amber-border bg-sem-amber-bg text-sem-amber-text"
+                            : "border-line bg-surface-2 text-text-2",
+                        )}
+                      >
+                        {step.isBranch ? "↳" : idx + 1}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-xs font-semibold text-text-1">
+                          {step.title}
+                        </span>
+                        <span className="mt-0.5 block text-xs text-text-2">
+                          {vm.options.readingLevel === "technical"
+                            ? step.technical
+                            : step.plain}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+
+          {!isDialogMounted && (
+            <ExplorerDetailsPanel
+              nodeDetails={vm.activeAdapter.nodeDetails}
+              store={vm.store}
+              onClose={() => vm.handleSelectNode(null, false)}
+              onCrossLink={vm.handleCrossLink}
+              onSelectNode={(id) => vm.handleSelectNode(id, false)}
+            />
+          )}
+        </div>
       </div>
 
       {/* Full-View Portal Dialog with shared-element FLIP expand/collapse animation */}

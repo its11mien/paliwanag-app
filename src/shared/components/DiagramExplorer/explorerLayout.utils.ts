@@ -10,17 +10,17 @@ import type {
 } from "./explorer.types";
 
 export const EXPLORER_NODE_WIDTH = 224;
-export const EXPLORER_NODE_HEIGHT = 76;
+export const EXPLORER_NODE_HEIGHT = 84;
 export const EXPLORER_PILL_SIZE = 24;
 export const EXPLORER_MIN_EDGE_LENGTH = 96;
 
 const COL_GAP = 336; // 336 - 224 = 112px horizontal gap (>= 96px min edge length)
-const ROW_GAP = 112;
+const ROW_GAP = 114;
 const LANE_HEADER_H = 36;
 const LANE_PAD_X = 28;
-const LANE_PAD_TOP = 18;
-const LANE_PAD_BOTTOM = 24;
-const LANE_GAP_Y = 32;
+const LANE_PAD_TOP = 16;
+const LANE_PAD_BOTTOM = 20;
+const LANE_GAP_Y = 26;
 const CANVAS_ORIGIN_X = 32;
 const CANVAS_ORIGIN_Y = 32;
 const CHANNEL_SPACING = 22;
@@ -286,12 +286,38 @@ export const layoutExplorerGraph = (
     }
   }
 
+  // Order lanes by flow direction (average topological column rank) when no
+  // explicit groupOrder is supplied, always pinning "Unconnected" last.
+  const isUnconnectedLane = (gid: string): boolean =>
+    gid.toLowerCase() === "unconnected";
+
+  const avgRankByGroup = new Map<string, number>();
+  for (const gid of discoveredGroupIds) {
+    const members = rawNodes.filter((n) => n.groupId === gid);
+    const sum = members.reduce((acc, n) => acc + (rankById.get(n.id) ?? 0), 0);
+    avgRankByGroup.set(gid, members.length > 0 ? sum / members.length : 0);
+  }
+
+  const flowSortedGroupIds = [...discoveredGroupIds].sort((a, b) => {
+    const aUn = isUnconnectedLane(a) ? 1 : 0;
+    const bUn = isUnconnectedLane(b) ? 1 : 0;
+    if (aUn !== bUn) return aUn - bUn;
+    const diff = (avgRankByGroup.get(a) ?? 0) - (avgRankByGroup.get(b) ?? 0);
+    if (Math.abs(diff) > 1e-6) return diff;
+    return discoveredGroupIds.indexOf(a) - discoveredGroupIds.indexOf(b);
+  });
+
   const orderedGroupIds = groupOrder
     ? [
-        ...groupOrder.filter((id) => groupMetaById.has(id)),
-        ...discoveredGroupIds.filter((id) => !groupOrder.includes(id)),
+        ...groupOrder.filter(
+          (id) => groupMetaById.has(id) && !isUnconnectedLane(id),
+        ),
+        ...flowSortedGroupIds.filter(
+          (id) => !groupOrder.includes(id) && !isUnconnectedLane(id),
+        ),
+        ...flowSortedGroupIds.filter((id) => isUnconnectedLane(id)),
       ]
-    : discoveredGroupIds;
+    : flowSortedGroupIds;
 
   // Count stacked rows per (groupId, rank)
   const slotCounts = new Map<string, number>();
@@ -326,12 +352,57 @@ export const layoutExplorerGraph = (
     cursorY += bandHeight + LANE_GAP_Y;
   }
 
-  const slotOccupancy = new Map<string, number>();
-  const positionedNodes: ExplorerNode[] = rawNodes.map((n) => {
+  // Barycenter ordering inside each (groupId, rank) stack to minimize edge crossings
+  const undirectedNeighbors = new Map<string, string[]>();
+  const rawNodeById = new Map(rawNodes.map((n, idx) => [n.id, { node: n, idx }]));
+  for (const n of rawNodes) {
+    undirectedNeighbors.set(n.id, []);
+  }
+  for (const e of validEdges) {
+    undirectedNeighbors.get(e.source)?.push(e.target);
+    undirectedNeighbors.get(e.target)?.push(e.source);
+  }
+
+  const getGroupCenterY = (gid: string): number =>
+    (groupYById.get(gid) ?? CANVAS_ORIGIN_Y) +
+    (groupHeightById.get(gid) ?? EXPLORER_NODE_HEIGHT) / 2;
+
+  const bucketNodes = new Map<string, RawLayoutNode[]>();
+  for (const n of rawNodes) {
     const rank = rankById.get(n.id) ?? 0;
     const key = `${n.groupId}:${rank}`;
-    const rowIdx = slotOccupancy.get(key) ?? 0;
-    slotOccupancy.set(key, rowIdx + 1);
+    const list = bucketNodes.get(key) ?? [];
+    list.push(n);
+    bucketNodes.set(key, list);
+  }
+
+  const rowIdxById = new Map<string, number>();
+  for (const [, bucket] of bucketNodes) {
+    if (bucket.length <= 1) {
+      if (bucket[0]) rowIdxById.set(bucket[0].id, 0);
+      continue;
+    }
+    const sorted = [...bucket].sort((a, b) => {
+      const score = (node: RawLayoutNode): number => {
+        const nbrs = undirectedNeighbors.get(node.id) ?? [];
+        if (nbrs.length === 0) return getGroupCenterY(node.groupId);
+        let sum = 0;
+        for (const nid of nbrs) {
+          const entry = rawNodeById.get(nid);
+          sum += entry ? getGroupCenterY(entry.node.groupId) : getGroupCenterY(node.groupId);
+        }
+        return sum / nbrs.length;
+      };
+      const diff = score(a) - score(b);
+      if (Math.abs(diff) > 1e-6) return diff;
+      return (rawNodeById.get(a.id)?.idx ?? 0) - (rawNodeById.get(b.id)?.idx ?? 0);
+    });
+    sorted.forEach((n, idx) => rowIdxById.set(n.id, idx));
+  }
+
+  const positionedNodes: ExplorerNode[] = rawNodes.map((n) => {
+    const rank = rankById.get(n.id) ?? 0;
+    const rowIdx = rowIdxById.get(n.id) ?? 0;
 
     const x = CANVAS_ORIGIN_X + LANE_PAD_X + rank * COL_GAP;
     const y =

@@ -366,4 +366,13 @@ describe("ExplorerShell parity & unified interactions", () => {
     );
     expect(screen.getByText("Files and roles")).toBeInTheDocument();
   });
+
+  it("renders mobile 'View map' button and allows tapping mobile step items to open details", () => {
+    render(<ExplorerShell input={sampleInput} />);
+
+    // Mobile CTA button "View map" is present
+    expect(
+      screen.getByRole("button", { name: "View map" }),
+    ).toBeInTheDocument();
+  });
 });

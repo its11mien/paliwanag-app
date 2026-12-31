@@ -144,6 +144,7 @@ export const EXPLORER_COPY = {
   COPIED_MERMAID: "Copied Mermaid",
   RESET_VIEW: "Reset view",
   OPEN_FULL_VIEW: "Open full view",
+  VIEW_MAP_MOBILE: "View map",
   CLOSE_FULL_VIEW: "Close",
   KEYBOARD_HELP_LABEL: "Shortcuts",
   FIRST_USE_HINT_INLINE: "Click any node to inspect · Shift+Click two nodes to trace a path · / to search",

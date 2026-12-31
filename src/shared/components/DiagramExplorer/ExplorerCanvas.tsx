@@ -138,6 +138,8 @@ function ExplorerCanvasInner({
   const nodesInitialized = useNodesInitialized();
   const hasUserMovedRef = useRef(false);
   const lastFittedKeyRef = useRef<string | null>(null);
+  const canvasContainerRef = useRef<HTMLDivElement | null>(null);
+  const lastSelectedIdRef = useRef<string | null>(null);
 
   const fitOptions = useMemo(
     () => ({
@@ -258,6 +260,42 @@ function ExplorerCanvasInner({
     }
     onClearPendingPan();
   }, [pendingPanNodeId, isAnimationSettled, adapter.nodes, getZoom, setCenter, onClearPendingPan]);
+
+  // When the 380px right details panel opens on desktop, pan horizontally ONLY
+  // enough so the selected node is not covered by the overlay drawer.
+  useEffect(() => {
+    if (!isAnimationSettled) return undefined;
+    const DRAWER_WIDTH = 380;
+    const SAFE_GAP = 16;
+
+    const handleSelectionPan = () => {
+      const selectedId = store.getSnapshot().selectedNodeId;
+      if (selectedId === lastSelectedIdRef.current) return;
+      lastSelectedIdRef.current = selectedId;
+
+      if (!selectedId || typeof window === "undefined" || window.innerWidth < 768) {
+        return;
+      }
+      const containerWidth = canvasContainerRef.current?.clientWidth ?? 0;
+      if (containerWidth <= DRAWER_WIDTH + 80) return;
+
+      const target = adapter.nodes.find((n) => n.id === selectedId);
+      if (!target) return;
+
+      const vp = getViewport();
+      const screenRight = (target.x + target.width) * vp.zoom + vp.x;
+      const maxVisibleX = containerWidth - DRAWER_WIDTH - SAFE_GAP;
+      if (screenRight > maxVisibleX) {
+        const deltaX = screenRight - maxVisibleX;
+        void setViewport(
+          { x: vp.x - deltaX, y: vp.y, zoom: vp.zoom },
+          { duration: 220 },
+        );
+      }
+    };
+
+    return store.subscribe(handleSelectionPan);
+  }, [isAnimationSettled, store, adapter.nodes, getViewport, setViewport]);
 
   // Precompute direct neighbors map for Focus mode (H)
   const neighborsById = useMemo(() => {
@@ -392,6 +430,7 @@ function ExplorerCanvasInner({
 
   return (
     <div
+      ref={canvasContainerRef}
       style={{ contain: "layout paint" }}
       aria-label={`${adapter.label} diagram canvas`}
       className={cn(

@@ -108,6 +108,7 @@ export interface ExplorerStep {
   readonly technical: string;
   readonly nodeId: string;
   readonly edgeId?: string;
+  readonly isBranch?: boolean;
   readonly dataIn?: Record<string, unknown>;
   readonly dataOut?: Record<string, unknown>;
   readonly changed?: readonly string[];
