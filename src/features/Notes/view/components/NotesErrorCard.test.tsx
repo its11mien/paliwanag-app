@@ -175,4 +175,42 @@ describe("NotesErrorCard", () => {
     });
     expect(screen.getByText("Couldn't reach OpenAI")).toBeInTheDocument();
   });
+
+  it("renders timeout and aborted errors and supports entering an inline key when switching providers", () => {
+    const handlers = renderCard({
+      kind: "timeout",
+      provider: "gemini",
+      model: "gemini-3.8-flash",
+      message: "Timed out after 90s",
+    });
+
+    expect(screen.getByText("The AI provider timed out")).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Try Gemini 3.5 Flash-Lite" }),
+    );
+    expect(handlers.onTryFallbackModel).toHaveBeenCalledTimes(1);
+
+    const quotaHandlers = renderCard(
+      {
+        kind: "quota_billing",
+        provider: "gemini",
+        model: "gemini-3.8-flash",
+        message: "Daily quota exceeded",
+      },
+      { storedProviders: [] },
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Use another provider" }),
+    );
+    const input = screen.getByPlaceholderText("Paste API key for this provider");
+    fireEvent.change(input, { target: { value: "dummy-oai-key" } });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Generate with this provider" }),
+    );
+    expect(quotaHandlers.onSwitchProvider).toHaveBeenCalledWith(
+      "openai",
+      "dummy-oai-key",
+    );
+  });
 });

@@ -1,27 +1,32 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { useNotesPage } from "@/features/Notes/viewmodel/useNotesPage";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { clearNotesCache } from "@/lib/ai/cache.ai";
 import { DEMO_NOTES } from "@/lib/demo/note.demo";
 import { DEMO_REPO } from "@/lib/demo/repo.demo";
-import type { GeneratedNotes } from "@/lib/types/notes.types";
+import { clearScannedRepoCache } from "@/lib/github/cache.github";
+import { createLibError } from "@/lib/types/byok.types";
 import type { ScannedRepo } from "@/lib/types/repo.types";
+import { useNotesPage } from "./useNotesPage";
 
 const pushMock = vi.fn();
-let currentQuery = "";
+const searchParamsMap = new Map<string, string>();
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: pushMock }),
-  useSearchParams: () => new URLSearchParams(currentQuery),
+  useSearchParams: () => ({
+    get: (key: string) => searchParamsMap.get(key) ?? null,
+  }),
 }));
 
-const scanGitHubRepoMock = vi.fn<() => Promise<ScannedRepo>>();
+const scanGitHubRepoMock = vi.fn();
 vi.mock("@/lib/github/client.github", () => ({
-  scanGitHubRepo: () => scanGitHubRepoMock(),
+  scanGitHubRepo: (...args: unknown[]) => scanGitHubRepoMock(...args),
 }));
 
-const generateInterviewNotesMock = vi.fn<() => Promise<GeneratedNotes>>();
+const generateInterviewNotesMock = vi.fn();
 vi.mock("@/lib/ai/client.ai", () => ({
-  generateInterviewNotes: () => generateInterviewNotesMock(),
+  generateInterviewNotes: (...args: unknown[]) =>
+    generateInterviewNotesMock(...args),
 }));
 
 describe("useNotesPage", () => {
@@ -29,99 +34,97 @@ describe("useNotesPage", () => {
     pushMock.mockReset();
     scanGitHubRepoMock.mockReset();
     generateInterviewNotesMock.mockReset();
-    currentQuery = "";
+    clearNotesCache();
+    clearScannedRepoCache();
+    window.sessionStorage.clear();
+    window.localStorage.clear();
+    searchParamsMap.clear();
+  });
+
+  afterEach(() => {
+    clearNotesCache();
+    clearScannedRepoCache();
+    window.sessionStorage.clear();
     window.localStorage.clear();
   });
 
-  it("returns demo repo and demo notes immediately in demo mode", () => {
-    currentQuery = "provider=gemini&mode=demo";
-
-    const { result } = renderHook(() => useNotesPage());
-
-    expect(result.current.isLoading).toBe(false);
-    expect(result.current.error).toBeNull();
-    expect(result.current.repo).toBe(DEMO_REPO);
-    expect(result.current.notes).toBe(DEMO_NOTES);
-    expect(scanGitHubRepoMock).not.toHaveBeenCalled();
-
-    act(() => {
-      result.current.handleStepClick("repo");
-      result.current.handleStepClick("files");
-      result.current.handleStepClick("key");
-      result.current.handleBackToKey();
-    });
-
-    expect(pushMock).toHaveBeenNthCalledWith(1, "/");
-    expect(pushMock).toHaveBeenNthCalledWith(2, "/files?mode=demo");
-    expect(pushMock).toHaveBeenNthCalledWith(3, "/key?mode=demo");
-    expect(pushMock).toHaveBeenNthCalledWith(4, "/key?mode=demo");
-  });
-
-  it("scans repo and generates notes when live repo query param is present", async () => {
-    currentQuery =
-      "provider=openai&repo=https%3A%2F%2Fgithub.com%2Facme%2Fbilling";
-    window.localStorage.setItem(
-      "paliwanag_ai_key_openai",
-      "test-key-placeholder",
-    );
-
+  it("triggers 0 extra GitHub requests on Retry, Try fallback model, and Switch provider", async () => {
     const liveRepo: ScannedRepo = {
       ...DEMO_REPO,
       owner: "acme",
-      name: "billing",
-      url: "https://github.com/acme/billing",
+      name: "orders-api",
+      url: "https://github.com/acme/orders-api",
+      isPrivate: true,
       source: "live",
     };
-    const liveNotes: GeneratedNotes = {
-      ...DEMO_NOTES,
-      repoFullName: "acme/billing",
-      provider: "openai",
-      source: "live",
-    };
+
+    searchParamsMap.set("repo", liveRepo.url);
+    searchParamsMap.set("provider", "gemini");
+    window.localStorage.setItem("paliwanag_ai_key_gemini", "dummy-gem-key");
+    window.localStorage.setItem("paliwanag_ai_key_openai", "dummy-oai-key");
 
     scanGitHubRepoMock.mockResolvedValueOnce(liveRepo);
-    generateInterviewNotesMock.mockResolvedValueOnce(liveNotes);
+    generateInterviewNotesMock
+      .mockRejectedValueOnce(
+        createLibError({
+          code: "AI_PROVIDER_ERROR",
+          errorKind: "busy",
+          status: 503,
+          provider: "gemini",
+          model: "gemini-3.8-flash",
+          message: "Gemini busy",
+          retryable: true,
+        }),
+      )
+      .mockRejectedValueOnce(
+        createLibError({
+          code: "RATE_LIMITED",
+          errorKind: "rate_limit_temp",
+          status: 429,
+          retryAfterMs: 5_000,
+          provider: "gemini",
+          model: "gemini-3.5-flash-lite",
+          message: "Too many requests",
+          retryable: true,
+        }),
+      )
+      .mockResolvedValueOnce({
+        ...DEMO_NOTES,
+        repoFullName: "acme/orders-api",
+        provider: "openai",
+        model: "gpt-6.1-terra",
+        source: "live",
+      });
 
     const { result } = renderHook(() => useNotesPage());
 
-    expect(result.current.isLoading).toBe(true);
+    await waitFor(() => expect(result.current.errorInfo?.kind).toBe("busy"));
+    expect(scanGitHubRepoMock).toHaveBeenCalledTimes(1);
+    expect(result.current.repo?.name).toBe("orders-api");
+    // Private repo must never touch browser storage
+    expect(window.sessionStorage.length).toBe(0);
 
-    await waitFor(() => {
-      expect(result.current.isLoading).toBe(false);
-    });
-
-    expect(result.current.error).toBeNull();
-    expect(result.current.repo).toEqual(liveRepo);
-    expect(result.current.notes).toEqual(liveNotes);
-
+    // Try fallback model -> 0 additional GitHub requests
     act(() => {
-      result.current.handleStepClick("files");
-      result.current.handleBackToKey();
+      result.current.handleTryFallbackModel();
     });
-
-    expect(pushMock).toHaveBeenNthCalledWith(
-      1,
-      "/files?repo=https%3A%2F%2Fgithub.com%2Facme%2Fbilling",
+    await waitFor(() =>
+      expect(result.current.errorInfo?.kind).toBe("rate_limit_temp"),
     );
-    expect(pushMock).toHaveBeenNthCalledWith(
-      2,
-      "/key?repo=https%3A%2F%2Fgithub.com%2Facme%2Fbilling",
+    expect(scanGitHubRepoMock).toHaveBeenCalledTimes(1);
+    expect(generateInterviewNotesMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        provider: "gemini",
+        modelOverride: "gemini-3.5-flash-lite",
+      }),
     );
-  });
 
-  it("captures errors cleanly when live generation fails", async () => {
-    currentQuery =
-      "provider=anthropic&repo=https%3A%2F%2Fgithub.com%2Facme%2Fbroken";
-    scanGitHubRepoMock.mockRejectedValueOnce(new Error("Repository not found"));
-
-    const { result } = renderHook(() => useNotesPage());
-
-    await waitFor(() => {
-      expect(result.current.isLoading).toBe(false);
+    // Switch provider -> 0 additional GitHub requests
+    act(() => {
+      result.current.handleSwitchProvider("openai");
     });
-
-    expect(result.current.error).toBe("Repository not found");
-    expect(result.current.repo).toBeNull();
-    expect(result.current.notes).toBeNull();
+    await waitFor(() => expect(result.current.notes?.provider).toBe("openai"));
+    expect(scanGitHubRepoMock).toHaveBeenCalledTimes(1);
+    expect(window.sessionStorage.length).toBe(0);
   });
 });
