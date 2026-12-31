@@ -7,7 +7,7 @@ import {
   isOverviewSectionWhyInvalid,
   isOverviewWhyValid,
 } from "@/lib/ai/why.validator";
-import { redactSecretsInText } from "@/lib/github/secrets.github";
+import { buildTransformedRepoPayload } from "@/lib/github/transform.github";
 import { createLibError, PaliwanagLibError } from "@/lib/types/byok.types";
 import type { AiProvider, GenerationRequest } from "@/lib/types/byok.types";
 import type {
@@ -80,24 +80,8 @@ export const buildSynthesisSystemPrompt = (): string =>
     '4. Include all 4 sections ("overview", "stack", "data_flow", "trade_offs") and 10 high-signal interview Q&As in "qas". For "overview", provide 3 items in order (WHAT, HOW, WHY): the 3rd item (WHY) MUST state a genuine engineering rationale (1-2 sentences from an engineer\'s point of view explaining why this design/decision is right or what problem it avoids—never start with "What" and never repeat the overview summary). For "data_flow", also include a concise "dataFlow" directed acyclic graph (DAG) of 3-5 nodes ordered in execution order from Entry / Source -> Transform / Validation -> Processing / Logic -> Storage / Output. Do NOT emit circular or bidirectional edges (never emit both A -> B and B -> A). Every edge MUST have a concise directional label describing what data moves (e.g., "validated payload", "SQL query", "JSON response").',
   ].join("\n");
 
-export const buildRepoContextPrompt = (repo: ScannedRepo): string => {
-  const fileBlocks = repo.highSignalFiles.map((file) => {
-    const body = file.content?.trim()
-      ? redactSecretsInText(file.content).text
-      : "[Content omitted or empty]";
-    return `--- FILE: ${file.path} (${file.signalReason}) ---\n${body}`;
-  });
-
-  return [
-    `Repository: ${repo.owner}/${repo.name} (${repo.url})`,
-    `Default branch: ${repo.defaultBranch}`,
-    ...(repo.commitSha ? [`Commit SHA: ${repo.commitSha}`] : []),
-    `High-signal files queued: ${repo.highSignalFiles.length} of ${repo.totalFilesScanned} total files`,
-    `Token budget used: ${repo.queuedTokens} / ${repo.tokenBudgetCap}${repo.isTruncated ? " (truncated)" : ""}`,
-    "",
-    ...fileBlocks,
-  ].join("\n");
-};
+export const buildRepoContextPrompt = (repo: ScannedRepo): string =>
+  buildTransformedRepoPayload(repo).promptText;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -822,7 +806,8 @@ export const generateInterviewNotes = async ({
   }
 
   const systemPrompt = buildSynthesisSystemPrompt();
-  const userPrompt = buildRepoContextPrompt(repo);
+  const preparedPayload = buildTransformedRepoPayload(repo);
+  const userPrompt = preparedPayload.promptText;
 
   const attemptParse = (rawText: string): GeneratedNotes => {
     const parsed = parseAndValidateNotesJson(
@@ -831,7 +816,7 @@ export const generateInterviewNotes = async ({
       provider,
       modelOverride,
     );
-    return validateNotesEvidence(parsed, repo);
+    return validateNotesEvidence(parsed, repo, preparedPayload.transformedByPath);
   };
 
   const repairOverviewWhy = async (
@@ -930,7 +915,11 @@ export const generateInterviewNotes = async ({
         trySalvagePartialNotes(firstRaw, repo, provider, modelOverride);
 
       if (salvaged) {
-        return validateNotesEvidence(salvaged, repo);
+        return validateNotesEvidence(
+          salvaged,
+          repo,
+          preparedPayload.transformedByPath,
+        );
       }
 
       throw retryError;

@@ -37,7 +37,7 @@ Paliwanag guides users through a four-step client-side workflow: entering a GitH
 
 ## Key Features
 
-- **Static-first repository filtering:** Excludes lockfiles, build artifacts, media, tests, and generated noise across languages before budgeting high-signal files against a 48,000-token cap.
+- **Static-first repository filtering:** Excludes lockfiles, build artifacts, media, tests, and generated noise across languages before budgeting high-signal files against a 15,000-token cap.
 - **Evidence-verified notes:** Cross-checks cited file paths and snippets against fetched file contents so claims are labeled as Found in code only when verified, or marked as Inferred otherwise.
 - **Interactive Data Flow Explorer:** Renders multi-flow architecture graphs with automatic layout, Simple and Technical reading levels, step-by-step playback, failure-path toggles, and a full-viewport inspection mode.
 - **Bring-your-own-key AI synthesis and keyless fallback:** Supports direct browser calls to Gemini, OpenAI, and Anthropic with local key storage, plus a copyable prompt pack and MCP configuration snippet for keyless workflows.

@@ -32,6 +32,7 @@ export interface ScannedRepo {
   readonly commitSha?: string;
   readonly highSignalFiles: readonly RepoFile[];
   readonly excludedNoise: readonly ExcludedNoiseGroup[];
+  readonly skippedFiles?: readonly string[];
   readonly totalFilesScanned: number;
   readonly queuedTokens: number;
   readonly tokenBudgetCap: number;

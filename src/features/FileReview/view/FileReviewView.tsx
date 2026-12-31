@@ -285,6 +285,10 @@ export function FileReviewView({
           }
           isTruncated={resolvedRepo.isTruncated}
           truncatedNotice={FILE_REVIEW_CONSTANTS.BUDGET_CARD.TRUNCATED_NOTICE}
+          skippedFiles={resolvedRepo.skippedFiles}
+          skippedFilesLabel={
+            FILE_REVIEW_CONSTANTS.BUDGET_CARD.SKIPPED_FILES_LABEL
+          }
           continueLabel={
             FILE_REVIEW_CONSTANTS.BUDGET_CARD.CONTINUE_BUTTON_LABEL
           }

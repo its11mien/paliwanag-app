@@ -97,10 +97,10 @@ describe("client.github", () => {
     expect(scanned.isPrivate).toBe(true);
     expect(scanned.commitSha).toBe("abc1234567890");
     expect(scanned.highSignalFiles.map((f) => f.path)).toEqual([
-      "README.md",
       "src/queue/worker.ts",
+      "README.md",
     ]);
-    expect(scanned.highSignalFiles[0].content).toBe("# Task Queue");
+    expect(scanned.highSignalFiles[0].content).toBe("export const worker = true;");
     expect(scanned.excludedNoise[0]).toMatchObject({
       category: "dependencies",
       count: 1,
