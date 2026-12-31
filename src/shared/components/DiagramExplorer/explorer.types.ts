@@ -24,12 +24,16 @@ export type ExplorerIconKey =
 
 export type ExplorerEdgeKind =
   | "flow"
+  | "branch"
   | "retry"
   | "error"
+  | "inferred"
   | "import"
   | "type_import"
   | "dynamic_import"
-  | "shares_table";
+  | "shares_table"
+  | "framework"
+  | "navigates";
 
 export type ExplorerReadingLevel = "simple" | "technical";
 export type ExplorerFileGroupBy = "folder" | "layer";
@@ -89,6 +93,8 @@ export interface ExplorerEdge {
   readonly label?: string;
   readonly errorTag?: string;
   readonly isCycle?: boolean;
+  readonly isInferred?: boolean;
+  readonly alwaysShowVerb?: boolean;
   readonly channelOffset: number;
   readonly waypoints: readonly ExplorerPoint[];
   readonly pill?: ExplorerPillPlacement;

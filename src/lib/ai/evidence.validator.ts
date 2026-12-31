@@ -1,5 +1,6 @@
 import { OMISSION_MARKER } from "@/lib/github/transform.github";
 import type {
+  DataFlowEdgeItem,
   DataFlowNodeItem,
   EvidenceRef,
   GeneratedNotes,
@@ -213,6 +214,49 @@ const validateInterviewQA = (
   };
 };
 
+const validateDataFlowEdge = (
+  edge: DataFlowEdgeItem,
+  nodeById: ReadonlyMap<string, DataFlowNodeItem>,
+  fileIndex: Map<string, IndexedFileEntry>,
+): DataFlowEdgeItem => {
+  const quote = edge.quote?.trim();
+  if (!quote) {
+    // Only mark compact-schema edges (those with edgeType) as unverified when missing a quote
+    return edge.edgeType ? { ...edge, verified: false } : edge;
+  }
+
+  const normalizedQuote = normalizeWhitespace(quote);
+  const sourceNode = nodeById.get(edge.source);
+  const targetNode = nodeById.get(edge.target);
+
+  const candidatePaths: string[] = [];
+  if (sourceNode?.fileRef) {
+    candidatePaths.push(normalizePath(sourceNode.fileRef));
+  }
+  if (targetNode?.fileRef) {
+    candidatePaths.push(normalizePath(targetNode.fileRef));
+  }
+
+  // Check source/target files first
+  for (const candidatePath of candidatePaths) {
+    const entry = fileIndex.get(candidatePath);
+    if (entry && matchesAnySingleSegment(entry, normalizedQuote)) {
+      return { ...edge, verified: true };
+    }
+  }
+
+  // If neither endpoint had a fileRef (e.g. actor -> external), check all fetched files
+  if (candidatePaths.length === 0) {
+    for (const entry of fileIndex.values()) {
+      if (matchesAnySingleSegment(entry, normalizedQuote)) {
+        return { ...edge, verified: true };
+      }
+    }
+  }
+
+  return { ...edge, verified: false };
+};
+
 /**
  * Post-processes generated notes against the actually fetched repository files.
  * Accepts a quote if it matches a single non-omitted whitespace-normalized segment
@@ -226,20 +270,32 @@ export const validateNotesEvidence = (
 ): GeneratedNotes => {
   const fileIndex = buildFileIndex(repo.highSignalFiles, transformedByPath);
 
-  const sections = notes.sections.map((section) => ({
-    ...section,
-    items: section.items.map((item) => validateNoteItem(item, fileIndex)),
-    ...(section.dataFlow
-      ? {
-          dataFlow: {
-            ...section.dataFlow,
-            nodes: section.dataFlow.nodes.map((node) =>
-              validateDataFlowNode(node, fileIndex),
-            ),
-          },
-        }
-      : {}),
-  }));
+  const sections = notes.sections.map((section) => {
+    if (!section.dataFlow) {
+      return {
+        ...section,
+        items: section.items.map((item) => validateNoteItem(item, fileIndex)),
+      };
+    }
+
+    const validatedNodes = section.dataFlow.nodes.map((node) =>
+      validateDataFlowNode(node, fileIndex),
+    );
+    const nodeById = new Map(validatedNodes.map((n) => [n.id, n]));
+    const validatedEdges = section.dataFlow.edges.map((edge) =>
+      validateDataFlowEdge(edge, nodeById, fileIndex),
+    );
+
+    return {
+      ...section,
+      items: section.items.map((item) => validateNoteItem(item, fileIndex)),
+      dataFlow: {
+        ...section.dataFlow,
+        nodes: validatedNodes,
+        edges: validatedEdges,
+      },
+    };
+  });
 
   const qas = notes.qas.map((qa) => validateInterviewQA(qa, fileIndex));
 

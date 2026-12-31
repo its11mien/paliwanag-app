@@ -558,7 +558,8 @@ export const buildTransformedRepoPayload = (
       continue;
     }
 
-    const headerLine = `--- FILE: ${file.path} (${file.signalReason}) ---`;
+    const fileIndex = includedPaths.length;
+    const headerLine = `--- FILE [${fileIndex}]: ${file.path} (${file.signalReason}) ---`;
     const headerTokens = estimateTextTokens(headerLine);
     const maxBodyChars = Math.min(
       MAX_PAYLOAD_CHARS_PER_FILE,
@@ -576,12 +577,19 @@ export const buildTransformedRepoPayload = (
     usedTokens += headerTokens + transformed.estimatedTokens;
   }
 
+  const numberedIndexLines = includedPaths.map(
+    (path, idx) => `  ${idx}: ${path}`,
+  );
+
   const summaryLines = [
     ...headerLines,
     `High-signal files queued: ${includedPaths.length} of ${repo.totalFilesScanned} total files`,
     `Token budget used: ${usedTokens} / ${budgetCap}${anyTruncated ? " (truncated)" : ""}`,
     ...(skippedPaths.length > 0
       ? [`Skipped due to token cap: ${skippedPaths.join(", ")}`]
+      : []),
+    ...(numberedIndexLines.length > 0
+      ? ["Numbered file index (for dataFlow node `f`):", ...numberedIndexLines]
       : []),
     "",
     ...fileBlocks,

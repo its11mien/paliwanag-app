@@ -5,10 +5,12 @@ import {
   normalizeDataFlowStories,
 } from "@/shared/components/DataFlowDiagram/dataFlowLayout.utils";
 import type { DataFlowLane } from "@/shared/components/DataFlowDiagram/dataFlowLayout.utils";
+import type { DataFlowNodeKind } from "@/lib/types/notes.types";
 import { layoutExplorerGraph } from "./explorerLayout.utils";
 import type { RawLayoutEdge, RawLayoutNode } from "./explorerLayout.utils";
 import type {
   ExplorerAdapterOutput,
+  ExplorerEdgeKind,
   ExplorerIconKey,
   ExplorerInputData,
   ExplorerNodeDetail,
@@ -17,7 +19,7 @@ import type {
   ExplorerViewOptions,
 } from "./explorer.types";
 
-const LANE_ORDER: readonly DataFlowLane[] = [
+const LEGACY_LANE_ORDER: readonly DataFlowLane[] = [
   "Browser UI",
   "API",
   "Postgres",
@@ -26,7 +28,7 @@ const LANE_ORDER: readonly DataFlowLane[] = [
   "External API",
 ];
 
-const LANE_META: Record<
+const LEGACY_LANE_META: Record<
   DataFlowLane,
   { readonly tone: ExplorerTone; readonly iconKey: ExplorerIconKey }
 > = {
@@ -36,6 +38,39 @@ const LANE_META: Record<
   Datastore: { tone: "emerald", iconKey: "database" },
   Worker: { tone: "amber", iconKey: "worker" },
   "External API": { tone: "violet", iconKey: "service" },
+};
+
+const DYNAMIC_TONE_CYCLE: readonly ExplorerTone[] = [
+  "blue",
+  "emerald",
+  "amber",
+  "violet",
+  "neutral",
+];
+
+const mapNodeKindToIcon = (kind?: DataFlowNodeKind): ExplorerIconKey => {
+  switch (kind) {
+    case "actor":
+    case "ui":
+    case "client":
+      return "client";
+    case "store":
+    case "database":
+      return "database";
+    case "external":
+    case "service":
+      return "service";
+    case "worker":
+      return "worker";
+    case "queue":
+      return "queue";
+    case "retry":
+      return "retry";
+    case "logic":
+    case "api":
+    default:
+      return "api";
+  }
 };
 
 const buildGitHubFileUrl = (
@@ -65,13 +100,12 @@ export const buildRequestFlowAdapter = (
   const activeStory = stories[Math.min(flowIndex, Math.max(0, stories.length - 1))];
 
   const rawSourceNodes = activeStory?.nodes ?? [];
-  const rawSourceEdges = (activeStory?.edges ?? []).filter((edge) =>
-    options.showFailurePaths
-      ? true
-      : !/retry|dlq|fail|error|429|blocked/i.test(edge.label ?? ""),
-  );
+  const rawSourceEdges = (activeStory?.edges ?? []).filter((edge) => {
+    if (options.showFailurePaths) return true;
+    if (edge.edgeType === "error") return false;
+    return !/retry|dlq|fail|error|429|blocked/i.test(edge.label ?? "");
+  });
 
-  // Fallback when fewer than 3 nodes or no valid edges exist
   if (rawSourceNodes.length < 3 || rawSourceEdges.length === 0) {
     const fallbackItems = (input.fallbackItems ?? []).map((item, idx) => ({
       id: `fallback-${idx + 1}`,
@@ -108,9 +142,44 @@ export const buildRequestFlowAdapter = (
     };
   }
 
+  // Dynamic domain lanes if present; otherwise fall back to legacy lane inference
+  const dynamicLanes = input.dataFlow?.lanes?.length
+    ? input.dataFlow.lanes
+    : Array.from(
+        new Set(
+          rawSourceNodes
+            .map((n) => n.lane)
+            .filter((l): l is string => Boolean(l)),
+        ),
+      );
+  const hasDynamicLanes = dynamicLanes.length > 0;
+  const dynamicLaneIndex = new Map(dynamicLanes.map((l, idx) => [l, idx]));
+
   const layoutNodesInput: RawLayoutNode[] = rawSourceNodes.map((node, idx) => {
+    if (hasDynamicLanes) {
+      const laneLabel = node.lane ?? dynamicLanes[0];
+      const laneIdx = dynamicLaneIndex.get(laneLabel) ?? 0;
+      const tone: ExplorerTone =
+        node.kind === "external"
+          ? "violet"
+          : DYNAMIC_TONE_CYCLE[laneIdx % DYNAMIC_TONE_CYCLE.length];
+      const iconKey = mapNodeKindToIcon(node.kind);
+      return {
+        id: node.id,
+        title: node.title,
+        subtitle: node.subtitle ?? node.fileRef,
+        groupId: laneLabel,
+        groupLabel: laneLabel,
+        groupTone: tone,
+        groupIconKey: iconKey,
+        stepNumber: idx + 1,
+        iconKey,
+        filePath: node.fileRef,
+      };
+    }
+
     const lane = getNodeLane(node.kind, node);
-    const meta = LANE_META[lane];
+    const meta = LEGACY_LANE_META[lane];
     return {
       id: node.id,
       title: node.title,
@@ -120,39 +189,71 @@ export const buildRequestFlowAdapter = (
       groupTone: meta.tone,
       groupIconKey: meta.iconKey,
       stepNumber: idx + 1,
-      iconKey: (node.kind as ExplorerIconKey | undefined) ?? meta.iconKey,
+      iconKey: mapNodeKindToIcon(node.kind),
       filePath: node.fileRef,
     };
   });
 
-  const layoutEdgesInput: RawLayoutEdge[] = rawSourceEdges.map((edge, idx) => {
+  // Number ONLY the main path (`type === "main"` or legacy non-failure edges)
+  let mainStepCounter = 0;
+  let hasInferredEdges = false;
+
+  const layoutEdgesInput: RawLayoutEdge[] = rawSourceEdges.map((edge) => {
     const labelText = edge.label ?? "";
-    const isHardError = /429|blocked|secret|unauthorized|forbidden/i.test(
-      labelText,
-    );
+    const isUnverified = edge.verified === false;
+    if (isUnverified) {
+      hasInferredEdges = true;
+    }
+
+    const isHardError =
+      edge.edgeType === "error" ||
+      /429|blocked|secret|unauthorized|forbidden/i.test(labelText);
     const isRetry =
       !isHardError && /retry|dlq|fail|fallback|error/i.test(labelText);
-    const errorTag = isHardError
-      ? /429/.test(labelText)
-        ? "429"
-        : "Blocked"
-      : undefined;
+    const isBranch = edge.edgeType === "branch";
+
+    const isMainPath = edge.edgeType
+      ? edge.edgeType === "main"
+      : !isHardError && !isRetry;
+
+    if (isMainPath) {
+      mainStepCounter += 1;
+    }
+
+    const kind: ExplorerEdgeKind = isUnverified
+      ? "inferred"
+      : isHardError
+        ? "error"
+        : isRetry
+          ? "retry"
+          : isBranch
+            ? "branch"
+            : "flow";
+
+    const errorTag =
+      isHardError && !isUnverified
+        ? /429/.test(labelText)
+          ? "429"
+          : "Error"
+        : undefined;
 
     return {
       id: edge.id,
       source: edge.source,
       target: edge.target,
-      kind: isHardError ? "error" : isRetry ? "retry" : "flow",
-      stepNumber: idx + 1,
+      kind,
+      stepNumber: isMainPath ? mainStepCounter : undefined,
       label: edge.label,
       errorTag,
+      isInferred: isUnverified,
+      alwaysShowVerb: isBranch || isHardError || isRetry,
     };
   });
 
   const { nodes, edges, groups } = layoutExplorerGraph(
     layoutNodesInput,
     layoutEdgesInput,
-    LANE_ORDER,
+    hasDynamicLanes ? dynamicLanes : LEGACY_LANE_ORDER,
   );
 
   const normalizedSteps: ExplorerStep[] = (activeStory?.steps ?? []).map(
@@ -196,15 +297,16 @@ export const buildRequestFlowAdapter = (
         input.defaultBranch,
         node.fileRef,
       ),
-      crossLinks: hasFileMapTarget && node.fileRef
-        ? [
-            {
-              targetAdapter: "file_map",
-              targetNodeId: node.fileRef,
-              label: `Where in the code? (${node.fileRef})`,
-            },
-          ]
-        : undefined,
+      crossLinks:
+        hasFileMapTarget && node.fileRef
+          ? [
+              {
+                targetAdapter: "file_map",
+                targetNodeId: node.fileRef,
+                label: `Where in the code? (${node.fileRef})`,
+              },
+            ]
+          : undefined,
     };
   }
 
@@ -220,9 +322,12 @@ export const buildRequestFlowAdapter = (
     steps: normalizedSteps,
     nodeDetails,
     legend: [
-      { id: "flow", label: "Request step", style: "solid" },
-      { id: "retry", label: "Retry / fallback", style: "dashed-amber" },
-      { id: "error", label: "Blocked / error", style: "dashed-red" },
+      { id: "flow", label: "Main path (verified)", style: "solid" },
+      { id: "retry", label: "Branch / retry", style: "dashed-amber" },
+      { id: "error", label: "Failure / error", style: "dashed-red" },
+      ...(hasInferredEdges
+        ? [{ id: "inferred", label: "Inferred", style: "dashed-neutral" as const }]
+        : []),
     ],
     modes: {
       supportsReadingLevel: true,

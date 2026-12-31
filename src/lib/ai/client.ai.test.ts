@@ -457,4 +457,44 @@ describe("client.ai", () => {
     expect(notes.sections[0].items[0].tag).toBe("inferred");
     expect(notes.sections[0].items[0].fileRef).toBeUndefined();
   });
+
+  it("parses compact index-grounded dataFlow schema, drops invalid f indices & orphans, and verifies edge quotes", () => {
+    const compactPayload = JSON.stringify({
+      sections: [
+        DEMO_NOTES.sections[0],
+        DEMO_NOTES.sections[1],
+        {
+          key: "data_flow",
+          title: "How — Core Data Flow",
+          summary: "Compact flow",
+          items: DEMO_NOTES.sections[2].items,
+          dataFlow: {
+            lanes: ["Intake", "Processing", "External"],
+            nodes: [
+              { id: "n1", l: 0, k: "actor", t: "User", d: "Submits job" },
+              { id: "n2", l: 1, k: "logic", t: "Worker", f: 3, d: "Claims pending job" },
+              { id: "n3", l: 2, k: "external", t: "Postgres", d: "Persists queue" },
+              { id: "n-bad-f", l: 1, k: "logic", t: "Invalid Ref", f: 99, d: "Out of bounds" },
+              { id: "n-orphan", l: 0, k: "external", t: "Orphan", d: "No edges" },
+            ],
+            edges: [
+              { a: "n1", b: "n2", v: "claims job", type: "main", q: "FOR UPDATE SKIP LOCKED" },
+              { a: "n2", b: "n3", v: "retries on fail", type: "branch", q: "nonexistent_symbol()" },
+            ],
+          },
+        },
+        DEMO_NOTES.sections[3],
+      ],
+      qas: DEMO_NOTES.qas,
+    });
+
+    const parsed = parseAndValidateNotesJson(compactPayload, DEMO_REPO, "gemini");
+    const df = parsed.sections.find((s) => s.key === "data_flow")?.dataFlow;
+    expect(df?.lanes).toEqual(["Intake", "Processing", "External"]);
+    expect(df?.nodes.map((n) => n.id)).toEqual(["n1", "n2", "n3"]);
+    expect(df?.nodes[1].fileRef).toBe(DEMO_REPO.highSignalFiles[3].path);
+    expect(df?.edges).toHaveLength(2);
+    expect(df?.edges[0].edgeType).toBe("main");
+    expect(df?.edges[1].edgeType).toBe("branch");
+  });
 });

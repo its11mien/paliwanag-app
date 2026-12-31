@@ -21,6 +21,7 @@ import type {
   ArchitectureFolderEntry,
   ConfidenceTag,
   DataFlowEdgeItem,
+  DataFlowEdgeType,
   DataFlowGraph,
   DataFlowNodeItem,
   DataFlowNodeKind,
@@ -125,8 +126,8 @@ export const buildSynthesisSystemPrompt = (): string =>
     '1. Every claim and Q&A MUST carry a "tag" of either "found_in_code" (directly supported by a supplied file; include exact "fileRef" and an exact verbatim snippet in "evidence.snippet" when possible) or "inferred" (reasonable engineering deduction not explicitly proven in the files).',
     "2. Never fabricate files, snippets, metrics, or behavior that contradict the code.",
     "3. Return ONLY valid JSON (no markdown commentary) with this shape:",
-    '{ "tldr": { "oneLiner": string, "pitch30s": string }, "architecture": { "folderTree": [ { "path": string, "purpose": string } ], "requestLifecycle": string }, "readFirst": [ { "path": string, "why": string, "readTime": string } ], "glossary": [ { "term": string, "definition": string } ], "gaps": [ string ], "sections": [ { "key": "overview" | "stack" | "data_flow" | "trade_offs", "title": string, "summary": string, "items": [ { "title": string, "detail": string, "fileRef"?: string, "tag": "found_in_code" | "inferred", "alternativeConsidered"?: string, "whatYouGiveUp"?: string, "whatWouldChangeNext"?: string, "evidence"?: { "fileRef": string, "lineStart"?: number, "lineEnd"?: number, "snippet"?: string } } ], "dataFlow"?: { "nodes": [ { "id": string, "title": string, "subtitle"?: string, "kind"?: "client" | "api" | "database" | "worker" | "queue" | "retry" | "service", "summary": string, "explanation": string, "codeSnippet"?: string, "codeLanguage"?: string, "interviewTakeaway": string, "fileRef"?: string, "tag"?: "found_in_code" | "inferred" } ], "edges": [ { "id": string, "source": string, "target": string, "label"?: string } ] } } ], "qas": [ { "id": string, "question": string, "shortAnswer30s"?: string, "answer": string, "followUp"?: string, "difficulty"?: "Foundational" | "Intermediate" | "Deep-dive", "fileRef"?: string, "tag": "found_in_code" | "inferred", "evidence"?: { "fileRef": string, "lineStart"?: number, "lineEnd"?: number, "snippet"?: string } } ] }',
-    '4. Include all 4 sections ("overview", "stack", "data_flow", "trade_offs") and 10 high-signal interview Q&As in "qas". For "overview", provide 3 items in order (WHAT, HOW, WHY): the 3rd item (WHY) MUST state a genuine engineering rationale (1-2 sentences from an engineer\'s point of view explaining why this design/decision is right or what problem it avoids—never start with "What" and never repeat the overview summary). For "data_flow", also include a concise "dataFlow" directed acyclic graph (DAG) of 3-5 nodes ordered in execution order from Entry / Source -> Transform / Validation -> Processing / Logic -> Storage / Output. Do NOT emit circular or bidirectional edges (never emit both A -> B and B -> A). Every edge MUST have a concise directional label describing what data moves (e.g., "validated payload", "SQL query", "JSON response").',
+    '{ "tldr": { "oneLiner": string, "pitch30s": string }, "architecture": { "folderTree": [ { "path": string, "purpose": string } ], "requestLifecycle": string }, "readFirst": [ { "path": string, "why": string, "readTime": string } ], "glossary": [ { "term": string, "definition": string } ], "gaps": [ string ], "sections": [ { "key": "overview" | "stack" | "data_flow" | "trade_offs", "title": string, "summary": string, "items": [ { "title": string, "detail": string, "fileRef"?: string, "tag": "found_in_code" | "inferred", "alternativeConsidered"?: string, "whatYouGiveUp"?: string, "whatWouldChangeNext"?: string, "evidence"?: { "fileRef": string, "lineStart"?: number, "lineEnd"?: number, "snippet"?: string } } ], "dataFlow"?: { "lanes": [ string ], "nodes": [ { "id": string, "l": number, "k": "actor" | "ui" | "logic" | "store" | "external", "t": string, "f"?: number, "d": string } ], "edges": [ { "a": string, "b": string, "v": string, "type": "main" | "branch" | "error", "q": string } ] } } ], "qas": [ { "id": string, "question": string, "shortAnswer30s"?: string, "answer": string, "followUp"?: string, "difficulty"?: "Foundational" | "Intermediate" | "Deep-dive", "fileRef"?: string, "tag": "found_in_code" | "inferred", "evidence"?: { "fileRef": string, "lineStart"?: number, "lineEnd"?: number, "snippet"?: string } } ] }',
+    '4. Include all 4 sections ("overview", "stack", "data_flow", "trade_offs") and 10 high-signal interview Q&As in "qas". For "overview", provide 3 items in order (WHAT, HOW, WHY): the 3rd item (WHY) MUST state a genuine engineering rationale (1-2 sentences from an engineer\'s point of view explaining why this design/decision is right or what problem it avoids—never start with "What" and never repeat the overview summary). For "data_flow", emit the compact "dataFlow" graph tracing from a real user action to its outputs, including real branches and failure paths: aim for 8–15 nodes ONLY if the code supports it (never pad or invent nodes); define 3–5 dynamic "lanes" named for this repo\'s actual domains (max 3 words each—never use hardcoded "API / Worker" defaults on static apps); set "f" to the exact 0-based numeric index from the numbered file index (only "actor" and "external" nodes may omit "f"); keep "d" to <=12 words; emit at most 20 edges, each with a concise verb "v", "type" ("main" | "branch" | "error"), and a short exact code quote "q" from the file that makes the call or navigation.',
   ].join("\n");
 
 export const buildRepoContextPrompt = (repo: ScannedRepo): string =>
@@ -172,11 +173,28 @@ const VALID_NODE_KINDS: readonly DataFlowNodeKind[] = [
   "queue",
   "retry",
   "service",
+  "actor",
+  "ui",
+  "logic",
+  "store",
+  "external",
+];
+
+const VALID_EDGE_TYPES: readonly DataFlowEdgeType[] = [
+  "main",
+  "branch",
+  "error",
 ];
 
 const isDataFlowNodeKind = (value: unknown): value is DataFlowNodeKind =>
   typeof value === "string" &&
   VALID_NODE_KINDS.includes(value as DataFlowNodeKind);
+
+const isDataFlowEdgeType = (value: unknown): value is DataFlowEdgeType =>
+  typeof value === "string" &&
+  VALID_EDGE_TYPES.includes(value as DataFlowEdgeType);
+
+const MAX_DATA_FLOW_EDGES = 20;
 
 const parseEvidenceRef = (raw: unknown): EvidenceRef | undefined => {
   if (!isRecord(raw)) {
@@ -280,12 +298,71 @@ const parseGaps = (raw: unknown): readonly string[] | undefined => {
   return entries.length > 0 ? entries : undefined;
 };
 
-const parseDataFlowNode = (raw: unknown): DataFlowNodeItem | null => {
+const parseDataFlowNode = (
+  raw: unknown,
+  lanes: readonly string[],
+  indexedFilePaths: readonly string[],
+): DataFlowNodeItem | null => {
   if (!isRecord(raw)) {
     return null;
   }
 
   const id = nonEmptyString(raw.id) ?? "";
+  // Support both compact schema ({ t, d, k, l, f }) and legacy schema ({ title, summary, kind, fileRef })
+  const isCompact =
+    typeof raw.t === "string" ||
+    typeof raw.k === "string" ||
+    typeof raw.l === "number";
+
+  if (isCompact) {
+    const title = nonEmptyString(raw.t) ?? "";
+    const summary = nonEmptyString(raw.d) ?? "";
+    const kind = isDataFlowNodeKind(raw.k) ? raw.k : "logic";
+    if (!id || !title || !summary) {
+      return null;
+    }
+
+    const canOmitFile = kind === "actor" || kind === "external";
+    let fileRef: string | undefined;
+
+    if (typeof raw.f === "number") {
+      if (
+        !Number.isInteger(raw.f) ||
+        raw.f < 0 ||
+        raw.f >= indexedFilePaths.length
+      ) {
+        // Drop invalid `f` references
+        return null;
+      }
+      fileRef = indexedFilePaths[raw.f];
+    } else if (!canOmitFile && indexedFilePaths.length > 0) {
+      // Only actor and external nodes may omit `f`
+      return null;
+    }
+
+    const laneIdx =
+      typeof raw.l === "number" &&
+      Number.isInteger(raw.l) &&
+      raw.l >= 0 &&
+      raw.l < lanes.length
+        ? raw.l
+        : 0;
+    const lane = lanes[laneIdx];
+
+    return {
+      id,
+      title,
+      subtitle: fileRef ?? (kind === "external" ? "External service" : kind === "actor" ? "User" : undefined),
+      kind,
+      ...(lane ? { lane } : {}),
+      summary,
+      explanation: summary,
+      interviewTakeaway: "",
+      ...(fileRef ? { fileRef } : {}),
+      tag: fileRef ? "found_in_code" : "inferred",
+    };
+  }
+
   const title = nonEmptyString(raw.title) ?? "";
   const summary = nonEmptyString(raw.summary) ?? "";
   const explanation = nonEmptyString(raw.explanation) ?? summary;
@@ -297,6 +374,7 @@ const parseDataFlowNode = (raw: unknown): DataFlowNodeItem | null => {
 
   const subtitle = nonEmptyString(raw.subtitle);
   const kind = isDataFlowNodeKind(raw.kind) ? raw.kind : undefined;
+  const lane = nonEmptyString(raw.lane);
   const codeSnippet = nonEmptyString(raw.codeSnippet);
   const codeLanguage = nonEmptyString(raw.codeLanguage);
   const fileRef = nonEmptyString(raw.fileRef);
@@ -307,6 +385,7 @@ const parseDataFlowNode = (raw: unknown): DataFlowNodeItem | null => {
     title,
     ...(subtitle ? { subtitle } : {}),
     ...(kind ? { kind } : {}),
+    ...(lane ? { lane } : {}),
     summary,
     explanation,
     ...(codeSnippet ? { codeSnippet } : {}),
@@ -326,39 +405,93 @@ const parseDataFlowEdge = (
     return null;
   }
 
-  const source = nonEmptyString(raw.source) ?? "";
-  const target = nonEmptyString(raw.target) ?? "";
-  if (!source || !target || !nodeIds.has(source) || !nodeIds.has(target)) {
+  const source = nonEmptyString(raw.a) ?? nonEmptyString(raw.source) ?? "";
+  const target = nonEmptyString(raw.b) ?? nonEmptyString(raw.target) ?? "";
+  if (
+    !source ||
+    !target ||
+    source === target ||
+    !nodeIds.has(source) ||
+    !nodeIds.has(target)
+  ) {
     return null;
   }
 
   const id = nonEmptyString(raw.id) ?? `edge-${index + 1}`;
-  const label = nonEmptyString(raw.label);
+  const label = nonEmptyString(raw.v) ?? nonEmptyString(raw.label);
+  const edgeType = isDataFlowEdgeType(raw.type)
+    ? raw.type
+    : isDataFlowEdgeType(raw.edgeType)
+      ? raw.edgeType
+      : undefined;
+  const quote = nonEmptyString(raw.q) ?? nonEmptyString(raw.quote);
 
-  return label ? { id, source, target, label } : { id, source, target };
+  return {
+    id,
+    source,
+    target,
+    ...(label ? { label } : {}),
+    ...(edgeType ? { edgeType } : {}),
+    ...(quote ? { quote } : {}),
+  };
 };
 
-const parseDataFlowGraph = (raw: unknown): DataFlowGraph | undefined => {
+const parseDataFlowGraph = (
+  raw: unknown,
+  indexedFilePaths: readonly string[] = [],
+): DataFlowGraph | undefined => {
   if (!isRecord(raw) || !Array.isArray(raw.nodes)) {
     return undefined;
   }
 
-  const nodes = raw.nodes
-    .map(parseDataFlowNode)
+  const lanes = Array.isArray(raw.lanes)
+    ? raw.lanes
+        .map((entry) => nonEmptyString(entry))
+        .filter((entry): entry is string => Boolean(entry))
+        .slice(0, 5)
+    : [];
+
+  const parsedNodes = raw.nodes
+    .map((node) => parseDataFlowNode(node, lanes, indexedFilePaths))
     .filter((node): node is DataFlowNodeItem => node !== null);
+
+  if (parsedNodes.length === 0) {
+    return undefined;
+  }
+
+  const nodeIds = new Set(parsedNodes.map((node) => node.id));
+  const edges = Array.isArray(raw.edges)
+    ? raw.edges
+        .map((edge, index) => parseDataFlowEdge(edge, nodeIds, index))
+        .filter((edge): edge is DataFlowEdgeItem => edge !== null)
+        .slice(0, MAX_DATA_FLOW_EDGES)
+    : [];
+
+  // Drop orphan nodes whenever edges exist
+  const connectedIds = new Set<string>();
+  for (const edge of edges) {
+    connectedIds.add(edge.source);
+    connectedIds.add(edge.target);
+  }
+  const nodes =
+    edges.length > 0
+      ? parsedNodes.filter((node) => connectedIds.has(node.id))
+      : parsedNodes;
 
   if (nodes.length === 0) {
     return undefined;
   }
 
-  const nodeIds = new Set(nodes.map((node) => node.id));
-  const edges = Array.isArray(raw.edges)
-    ? raw.edges
-        .map((edge, index) => parseDataFlowEdge(edge, nodeIds, index))
-        .filter((edge): edge is DataFlowEdgeItem => edge !== null)
-    : [];
+  const activeLanes =
+    lanes.length > 0
+      ? lanes.filter((lane) => nodes.some((n) => n.lane === lane))
+      : undefined;
 
-  return { nodes, edges };
+  return {
+    ...(activeLanes && activeLanes.length > 0 ? { lanes: activeLanes } : {}),
+    nodes,
+    edges,
+  };
 };
 
 const parseNoteItem = (raw: unknown): NoteItem | null => {
@@ -425,6 +558,7 @@ const parseInterviewQA = (raw: unknown, index: number): InterviewQA | null => {
 
 const extractSectionsAndQAs = (
   parsed: Record<string, unknown>,
+  indexedFilePaths: readonly string[] = [],
 ): {
   readonly sections: readonly NoteSection[];
   readonly qas: readonly InterviewQA[];
@@ -457,7 +591,7 @@ const extractSectionsAndQAs = (
       if (items.length > 0) {
         const dataFlow =
           typedKey === "data_flow"
-            ? parseDataFlowGraph(rawSection.dataFlow)
+            ? parseDataFlowGraph(rawSection.dataFlow, indexedFilePaths)
             : undefined;
 
         sectionMap.set(typedKey, {
@@ -525,6 +659,7 @@ export const parseAndValidateNotesJson = (
   repo: ScannedRepo,
   provider: AiProvider,
   modelOverride?: string,
+  indexedFilePaths?: readonly string[],
 ): GeneratedNotes => {
   let parsed: unknown;
   try {
@@ -549,7 +684,9 @@ export const parseAndValidateNotesJson = (
     });
   }
 
-  const { sections, qas } = extractSectionsAndQAs(parsed);
+  const resolvedFilePaths =
+    indexedFilePaths ?? repo.highSignalFiles.map((f) => f.path);
+  const { sections, qas } = extractSectionsAndQAs(parsed, resolvedFilePaths);
 
   if (sections.length !== REQUIRED_SECTION_KEYS.length) {
     throw createLibError({
@@ -576,6 +713,7 @@ export const trySalvagePartialNotes = (
   repo: ScannedRepo,
   provider: AiProvider,
   modelOverride?: string,
+  indexedFilePaths?: readonly string[],
 ): GeneratedNotes | null => {
   let parsed: unknown;
   try {
@@ -588,7 +726,9 @@ export const trySalvagePartialNotes = (
     return null;
   }
 
-  const { sections, qas } = extractSectionsAndQAs(parsed);
+  const resolvedFilePaths =
+    indexedFilePaths ?? repo.highSignalFiles.map((f) => f.path);
+  const { sections, qas } = extractSectionsAndQAs(parsed, resolvedFilePaths);
   if (sections.length === 0 && qas.length === 0) {
     return null;
   }
@@ -1100,6 +1240,7 @@ export const generateInterviewNotes = async ({
       repo,
       provider,
       modelOverride,
+      preparedPayload.includedPaths,
     );
     return validateNotesEvidence(parsed, repo, preparedPayload.transformedByPath);
   };
@@ -1205,8 +1346,20 @@ export const generateInterviewNotes = async ({
       return finalNotes;
     } catch (retryError) {
       const salvaged =
-        trySalvagePartialNotes(retryRaw, repo, provider, modelOverride) ??
-        trySalvagePartialNotes(firstRaw, repo, provider, modelOverride);
+        trySalvagePartialNotes(
+          retryRaw,
+          repo,
+          provider,
+          modelOverride,
+          preparedPayload.includedPaths,
+        ) ??
+        trySalvagePartialNotes(
+          firstRaw,
+          repo,
+          provider,
+          modelOverride,
+          preparedPayload.includedPaths,
+        );
 
       if (salvaged) {
         return validateNotesEvidence(

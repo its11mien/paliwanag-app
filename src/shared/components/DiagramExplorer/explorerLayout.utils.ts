@@ -60,6 +60,8 @@ export interface RawLayoutEdge {
   readonly label?: string;
   readonly errorTag?: string;
   readonly isCycle?: boolean;
+  readonly isInferred?: boolean;
+  readonly alwaysShowVerb?: boolean;
 }
 
 export interface Segment {
@@ -622,6 +624,8 @@ export const routeExplorerEdges = (
       label: edge.label,
       errorTag: edge.errorTag,
       isCycle: edge.isCycle,
+      isInferred: edge.isInferred,
+      alwaysShowVerb: edge.alwaysShowVerb,
       channelOffset: chosenOffset,
       waypoints: chosenPoints,
       ...(pill ? { pill } : {}),

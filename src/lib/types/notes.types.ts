@@ -19,7 +19,14 @@ export type DataFlowNodeKind =
   | "worker"
   | "queue"
   | "retry"
-  | "service";
+  | "service"
+  | "actor"
+  | "ui"
+  | "logic"
+  | "store"
+  | "external";
+
+export type DataFlowEdgeType = "main" | "branch" | "error";
 
 export interface DataFlowNodePosition {
   readonly x: number;
@@ -31,6 +38,7 @@ export interface DataFlowNodeItem {
   readonly title: string;
   readonly subtitle?: string;
   readonly kind?: DataFlowNodeKind;
+  readonly lane?: string;
   readonly summary: string;
   readonly explanation: string;
   readonly codeSnippet?: string;
@@ -46,6 +54,9 @@ export interface DataFlowEdgeItem {
   readonly source: string;
   readonly target: string;
   readonly label?: string;
+  readonly edgeType?: DataFlowEdgeType;
+  readonly quote?: string;
+  readonly verified?: boolean;
   readonly animated?: boolean;
 }
 
@@ -74,6 +85,7 @@ export interface DataFlowStory {
 }
 
 export interface DataFlowGraph {
+  readonly lanes?: readonly string[];
   readonly nodes: readonly DataFlowNodeItem[];
   readonly edges: readonly DataFlowEdgeItem[];
   readonly flows?: readonly DataFlowStory[];

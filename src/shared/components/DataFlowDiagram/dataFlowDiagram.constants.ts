@@ -22,6 +22,11 @@ export const DATA_FLOW_NODE_ICONS: Record<DataFlowNodeKind, IconType> = {
   queue: FiLayers,
   retry: FiRefreshCw,
   service: FiGlobe,
+  actor: FiMonitor,
+  ui: FiMonitor,
+  logic: FiServer,
+  store: FiDatabase,
+  external: FiCloud,
 };
 
 export interface SwimlaneVisualMeta {

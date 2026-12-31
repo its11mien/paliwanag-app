@@ -204,4 +204,70 @@ describe("validateNotesEvidence", () => {
     expect(items[2].tag).toBe("inferred");
     expect(items[3].tag).toBe("inferred");
   });
+
+  it("verifies compact dataFlow edge quotes and marks unverified edges as verified: false", () => {
+    const notes: GeneratedNotes = {
+      repoFullName: "sample-dev/task-queue",
+      generatedAt: "2026-12-28T00:00:00.000Z",
+      provider: "gemini",
+      source: "live",
+      sections: [
+        {
+          key: "data_flow",
+          title: "Data Flow",
+          summary: "Flow",
+          items: [],
+          dataFlow: {
+            lanes: ["Intake", "Processing"],
+            nodes: [
+              {
+                id: "n1",
+                title: "User",
+                kind: "actor",
+                lane: "Intake",
+                summary: "Starts flow",
+                explanation: "Starts flow",
+                interviewTakeaway: "",
+              },
+              {
+                id: "n2",
+                title: "Worker",
+                kind: "logic",
+                lane: "Processing",
+                fileRef: "src/queue/worker.ts",
+                summary: "Claims job",
+                explanation: "Claims job",
+                interviewTakeaway: "",
+                tag: "found_in_code",
+              },
+            ],
+            edges: [
+              {
+                id: "e1",
+                source: "n1",
+                target: "n2",
+                label: "claims job",
+                edgeType: "main",
+                quote: "FOR UPDATE SKIP LOCKED",
+              },
+              {
+                id: "e2",
+                source: "n2",
+                target: "n1",
+                label: "hallucinated edge",
+                edgeType: "branch",
+                quote: "completelyFakeFunction()",
+              },
+            ],
+          },
+        },
+      ],
+      qas: [],
+    };
+
+    const validated = validateNotesEvidence(notes, DEMO_REPO);
+    const edges = validated.sections[0].dataFlow?.edges ?? [];
+    expect(edges[0].verified).toBe(true);
+    expect(edges[1].verified).toBe(false);
+  });
 });

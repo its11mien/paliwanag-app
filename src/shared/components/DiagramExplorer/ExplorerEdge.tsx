@@ -25,12 +25,18 @@ function ExplorerEdgeInner({ id, markerEnd, data }: EdgeProps) {
   const hasTrace = snap.tracedEdgeIds.size > 0 || snap.tracedNodeIds.size > 0;
   const isDimmed = hasTrace && !isHighlighted;
 
+  const isDotted =
+    edge.kind === "inferred" || Boolean(edge.isInferred);
   const isDashed =
-    edge.kind === "retry" ||
-    edge.kind === "error" ||
-    edge.kind === "type_import" ||
-    edge.kind === "shares_table" ||
-    Boolean(edge.isCycle);
+    !isDotted &&
+    (edge.kind === "retry" ||
+      edge.kind === "error" ||
+      edge.kind === "branch" ||
+      edge.kind === "type_import" ||
+      edge.kind === "shares_table" ||
+      edge.kind === "framework" ||
+      edge.kind === "navigates" ||
+      Boolean(edge.isCycle));
 
   const stroke =
     edge.kind === "error"
@@ -39,9 +45,16 @@ function ExplorerEdgeInner({ id, markerEnd, data }: EdgeProps) {
         ? EXPLORER_EDGE_COLORS.RETRY
         : edge.kind === "shares_table"
           ? EXPLORER_EDGE_COLORS.TABLE
-          : isHighlighted
-            ? EXPLORER_EDGE_COLORS.ACTIVE
-            : EXPLORER_EDGE_COLORS.DEFAULT;
+          : edge.kind === "inferred" || edge.kind === "branch" || edge.kind === "framework"
+            ? EXPLORER_EDGE_COLORS.MUTED
+            : isHighlighted
+              ? EXPLORER_EDGE_COLORS.ACTIVE
+              : EXPLORER_EDGE_COLORS.DEFAULT;
+
+  const isQuietEdge =
+    edge.kind === "branch" || edge.kind === "inferred" || edge.kind === "framework";
+  const showVerbChip =
+    Boolean(edge.label) && (Boolean(edge.alwaysShowVerb) || isHighlighted);
 
   const path = buildRoundedOrthogonalPath(edge.waypoints, 8);
   const AlertIcon = EXPLORER_ICONS.ALERT;
@@ -65,9 +78,13 @@ function ExplorerEdgeInner({ id, markerEnd, data }: EdgeProps) {
         interactionWidth={22}
         style={{
           stroke,
-          strokeWidth: isHighlighted ? 2.25 : 1.5,
-          strokeDasharray: isDashed ? "6 4" : undefined,
-          opacity: isDimmed ? 0.3 : 1,
+          strokeWidth: isHighlighted ? 2.25 : isQuietEdge ? 1.25 : 1.75,
+          strokeDasharray: isDotted
+            ? "2 4"
+            : isDashed
+              ? "6 4"
+              : undefined,
+          opacity: isDimmed ? 0.3 : isQuietEdge && !isHighlighted ? 0.78 : 1,
           transition: "opacity 200ms ease",
         }}
       />
@@ -111,6 +128,34 @@ function ExplorerEdgeInner({ id, markerEnd, data }: EdgeProps) {
               <ErrorIcon aria-hidden="true" className="h-3 w-3 shrink-0" />
             )}
             <span>{edge.errorTag ?? edge.stepNumber}</span>
+          </div>
+        </EdgeLabelRenderer>
+      )}
+
+      {showVerbChip && edge.waypoints.length >= 2 && (
+        <EdgeLabelRenderer>
+          <div
+            style={{
+              position: "absolute",
+              transform: `translate(-50%, -50%) translate(${
+                edge.pill
+                  ? edge.pill.x
+                  : (edge.waypoints[0].x +
+                      edge.waypoints[edge.waypoints.length - 1].x) /
+                    2
+              }px, ${
+                edge.pill
+                  ? edge.pill.y - 22
+                  : (edge.waypoints[0].y +
+                      edge.waypoints[edge.waypoints.length - 1].y) /
+                    2
+              }px)`,
+              pointerEvents: "none",
+              opacity: isDimmed ? 0.3 : 1,
+            }}
+            className="rounded border border-line bg-surface/95 px-1.5 py-0.5 font-mono text-[11px] font-medium text-text-2 whitespace-nowrap"
+          >
+            {edge.isInferred ? `Inferred: ${edge.label}` : edge.label}
           </div>
         </EdgeLabelRenderer>
       )}
