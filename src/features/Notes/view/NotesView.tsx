@@ -10,6 +10,10 @@ import {
 } from "@/features/Notes/model/utils/notesView.utils";
 import { useNotes } from "@/features/Notes/viewmodel/useNotes";
 import { useNotesPage } from "@/features/Notes/viewmodel/useNotesPage";
+import {
+  AI_PROVIDER_MODELS,
+  getModelDisplayLabel,
+} from "@/lib/ai/models.ai";
 import { DEMO_NOTES } from "@/lib/demo/note.demo";
 import { DEMO_REPO } from "@/lib/demo/repo.demo";
 import { Alert } from "@/shared/components/Alert/Alert";
@@ -17,12 +21,14 @@ import { Button } from "@/shared/components/Button/Button";
 import { DemoTour } from "@/shared/components/DemoTour/DemoTour";
 import { InlineCodeText } from "@/shared/components/InlineCodeText/InlineCodeText";
 import { LoadingOverlay } from "@/shared/components/LoadingOverlay/LoadingOverlay";
+import { SemanticCallout } from "@/shared/components/SemanticCallout/SemanticCallout";
 import { WorkflowStepper } from "@/shared/components/WorkflowStepper/WorkflowStepper";
 import { getStorageItem, setStorageItem } from "@/shared/utils/storage.utils";
 import { CollapsibleSectionCard } from "./components/CollapsibleSectionCard";
 import { DataFlowSectionContent } from "./components/DataFlowSectionContent";
 import { EvidencePanel } from "./components/EvidencePanel";
 import { InterviewQAsSectionContent } from "./components/InterviewQAsSectionContent";
+import { NotesErrorCard } from "./components/NotesErrorCard";
 import { NotesHeaderCard } from "./components/NotesHeaderCard";
 import { NotesSidebarNav } from "./components/NotesSidebarNav";
 import { OverviewSectionContent } from "./components/OverviewSectionContent";
@@ -88,7 +94,7 @@ export function NotesView({
     selectEvidence,
     handleCopyGoogleDocs,
     handleDownloadDocx,
-  } = useNotes(resolvedNotes);
+  } = useNotes(resolvedNotes, resolvedRepo);
 
   const overviewSection = useMemo(
     () => findNoteSection(resolvedNotes, "overview"),
@@ -128,6 +134,13 @@ export function NotesView({
   }, [resolvedNotes]);
 
   if (!hasExplicitData && page.isLoading) {
+    const attemptSubtitle = page.attemptInfo
+      ? `${NOTES_CONSTANTS.ERROR_CARD.formatAttemptStatus(
+          page.attemptInfo.attempt,
+          page.attemptInfo.maxAttempts,
+        )} · ${NOTES_CONSTANTS.LOADING_OVERLAY.SUBTITLE}`
+      : NOTES_CONSTANTS.LOADING_OVERLAY.SUBTITLE;
+
     return (
       <div className="min-h-[calc(100svh-4rem)] w-full bg-background">
         <WorkflowStepper
@@ -138,32 +151,54 @@ export function NotesView({
         <LoadingOverlay
           isOpen={true}
           title={NOTES_CONSTANTS.LOADING_OVERLAY.TITLE}
-          subtitle={NOTES_CONSTANTS.LOADING_OVERLAY.SUBTITLE}
+          subtitle={attemptSubtitle}
           steps={NOTES_CONSTANTS.LOADING_OVERLAY.STEPS}
           currentStepIndex={page.generationStepIndex}
-          onCancel={page.handleBackToKey}
+          cancelLabel={NOTES_CONSTANTS.ERROR_CARD.CANCEL_LABEL}
+          onCancel={page.handleCancelGeneration}
         />
       </div>
     );
   }
 
   if (!hasExplicitData && (page.error || !page.repo || !page.notes)) {
+    const resolvedErrorInfo = page.errorInfo ?? {
+      kind: "bad_request" as const,
+      message: page.error ?? "No generated notes are available.",
+      provider: page.activeProvider,
+      model:
+        page.activeModelOverride ??
+        AI_PROVIDER_MODELS[page.activeProvider].primaryModel,
+    };
+
     return (
       <div className="min-h-[calc(100svh-4rem)] w-full bg-background">
         <WorkflowStepper
           currentStep="notes"
-          repoLabel="Generation failed"
+          repoLabel={
+            page.repo
+              ? `${page.repo.owner}/${page.repo.name}`
+              : "Generation failed"
+          }
           onStepClick={resolvedOnStepClick}
         />
         <div className="mx-auto flex max-w-xl flex-col gap-4 px-5 py-16 md:px-8">
-          <Alert tone="danger" title="Unable to generate interview notes">
-            {page.error ?? "No generated notes are available."}
-          </Alert>
-          <div>
-            <Button variant="outline" onClick={page.handleBackToKey}>
-              Back to AI key setup
-            </Button>
-          </div>
+          <NotesErrorCard
+            key={`${resolvedErrorInfo.provider}:${resolvedErrorInfo.model}:${resolvedErrorInfo.kind}:${resolvedErrorInfo.retryAfterMs ?? 0}`}
+            errorInfo={resolvedErrorInfo}
+            scannedRepo={page.repo}
+            storedProviders={page.storedProviders}
+            ErrorIcon={NOTES_CONSTANTS.ICONS.ERROR}
+            CopyIcon={NOTES_CONSTANTS.ICONS.COPY}
+            CheckIcon={NOTES_CONSTANTS.ICONS.CHECK}
+            DownloadIcon={NOTES_CONSTANTS.ICONS.DOWNLOAD}
+            ExternalLinkIcon={NOTES_CONSTANTS.ICONS.EXTERNAL_LINK}
+            RefreshIcon={NOTES_CONSTANTS.ICONS.REFRESH}
+            onRetry={page.handleRetry}
+            onTryFallbackModel={page.handleTryFallbackModel}
+            onSwitchProvider={page.handleSwitchProvider}
+            onBackToKey={page.handleBackToKey}
+          />
         </div>
       </div>
     );
@@ -183,6 +218,21 @@ export function NotesView({
     ? resolvedNotes.generatedAt.slice(0, 10)
     : undefined;
 
+  const providerLabel = (() => {
+    if (resolvedNotes.provider === "demo") {
+      return resolvedNotes.model ?? resolvedNotes.provider;
+    }
+    const cfg = AI_PROVIDER_MODELS[resolvedNotes.provider];
+    const displayModel = getModelDisplayLabel(
+      resolvedNotes.provider,
+      resolvedNotes.model,
+    );
+    if (resolvedNotes.model === cfg.fallbackModel) {
+      return NOTES_CONSTANTS.HEADER.formatFallbackModelLabel(displayModel);
+    }
+    return displayModel;
+  })();
+
   return (
     <div className="min-h-[calc(100svh-4rem)] w-full bg-background pb-16">
       <WorkflowStepper
@@ -196,11 +246,12 @@ export function NotesView({
         repoLabel={repoLabel}
         commitSha={resolvedNotes.commitSha ?? resolvedRepo.commitSha}
         branch={resolvedNotes.branch ?? resolvedRepo.defaultBranch}
-        providerLabel={resolvedNotes.model ?? resolvedNotes.provider}
+        providerLabel={providerLabel}
         generatedDateLabel={generatedDateLabel}
         evidenceSummaryLabel={evidenceSummaryLabel}
         isSample={isSample}
         startTourLabel={NOTES_CONSTANTS.HEADER.START_TOUR_LABEL}
+        regenerateLabel={NOTES_CONSTANTS.HEADER.REGENERATE_LABEL}
         basedOnLabel={basedOnLabel}
         title={NOTES_CONSTANTS.HEADER.TITLE}
         allExpanded={allExpanded}
@@ -223,7 +274,9 @@ export function NotesView({
         DownloadIcon={NOTES_CONSTANTS.ICONS.DOWNLOAD}
         GithubIcon={NOTES_CONSTANTS.ICONS.GITHUB}
         PracticeIcon={NOTES_CONSTANTS.ICONS.PRACTICE}
+        RefreshIcon={NOTES_CONSTANTS.ICONS.REFRESH}
         onStartTour={() => setIsTourOpen(true)}
+        onRegenerate={hasExplicitData ? undefined : page.handleRegenerate}
         onToggleExpandAll={toggleExpandAll}
         onTogglePracticeMode={togglePracticeMode}
         onCopyGoogleDocs={handleCopyGoogleDocs}
@@ -312,20 +365,23 @@ export function NotesView({
             <section
               id="tldr"
               aria-label={NOTES_CONSTANTS.SECTIONS.TLDR_ARIA_LABEL}
-              className="space-y-3 rounded-lg border border-line bg-surface p-6"
             >
-              <p className="text-xs font-medium uppercase tracking-wider text-primary">
-                {NOTES_CONSTANTS.SECTIONS.TLDR_EYEBROW}
-              </p>
-              <p className="text-base leading-relaxed text-foreground">
-                <InlineCodeText text={resolvedNotes.tldr.pitch30s} />
-              </p>
-              <p className="border-t border-line pt-3 text-sm text-tertiary">
-                <span className="font-semibold text-foreground">
-                  {NOTES_CONSTANTS.SECTIONS.TLDR_ONE_LINER_PREFIX}
-                </span>
-                <InlineCodeText text={resolvedNotes.tldr.oneLiner} />
-              </p>
+              <SemanticCallout
+                tone="say"
+                label={NOTES_CONSTANTS.SECTIONS.TLDR_EYEBROW}
+                Icon={NOTES_CONSTANTS.ICONS.CHECK}
+                className="p-6"
+              >
+                <p className="text-base leading-relaxed text-text-1">
+                  <InlineCodeText text={resolvedNotes.tldr.pitch30s} />
+                </p>
+                <p className="mt-3 border-t border-line pt-3 text-sm text-text-2">
+                  <span className="font-semibold text-text-1">
+                    {NOTES_CONSTANTS.SECTIONS.TLDR_ONE_LINER_PREFIX}
+                  </span>
+                  <InlineCodeText text={resolvedNotes.tldr.oneLiner} />
+                </p>
+              </SemanticCallout>
             </section>
           )}
 
@@ -343,6 +399,21 @@ export function NotesView({
             <OverviewSectionContent
               summary={overviewSection?.summary}
               pillars={overviewPillars}
+              markerKind={
+                overviewSection?.items.some((i) => i.tag === "found_in_code")
+                  ? "found_in_code"
+                  : "inferred"
+              }
+              markerLabel={
+                overviewSection?.items.some((i) => i.tag === "found_in_code")
+                  ? NOTES_CONSTANTS.EVIDENCE_BADGES.FOUND_IN_CODE
+                  : NOTES_CONSTANTS.EVIDENCE_BADGES.INFERRED
+              }
+              MarkerIcon={
+                overviewSection?.items.some((i) => i.tag === "found_in_code")
+                  ? NOTES_CONSTANTS.ICONS.CHECK
+                  : NOTES_CONSTANTS.ICONS.ALERT
+              }
             />
           </CollapsibleSectionCard>
 
@@ -410,6 +481,12 @@ export function NotesView({
               <DataFlowSectionContent
                 items={dataFlowSection.items}
                 dataFlow={dataFlowSection.dataFlow}
+                repoFiles={resolvedRepo.highSignalFiles}
+                repoKey={repoLabel}
+                repoUrl={resolvedRepo.url}
+                commitSha={resolvedNotes.commitSha ?? resolvedRepo.commitSha}
+                defaultBranch={resolvedNotes.branch ?? resolvedRepo.defaultBranch}
+                readFirst={resolvedNotes.readFirst}
                 onSelectEvidence={selectEvidence}
                 labels={{
                   hintText: NOTES_CONSTANTS.DATA_FLOW.HINT_TEXT,
@@ -487,6 +564,9 @@ export function NotesView({
                 howLabel={NOTES_CONSTANTS.TRADE_OFFS_LABELS.HOW}
                 whyLabel={NOTES_CONSTANTS.TRADE_OFFS_LABELS.WHY}
                 CodeIcon={NOTES_CONSTANTS.ICONS.CODE}
+                CheckIcon={NOTES_CONSTANTS.ICONS.CHECK}
+                AlertIcon={NOTES_CONSTANTS.ICONS.ALERT}
+                ArrowRightIcon={NOTES_CONSTANTS.ICONS.ARROW_RIGHT}
                 onSelectEvidence={selectEvidence}
               />
             </CollapsibleSectionCard>
@@ -521,6 +601,8 @@ export function NotesView({
                 masteredLabel={NOTES_CONSTANTS.QA.MASTERED_LABEL}
                 progressAriaLabel={NOTES_CONSTANTS.QA.PROGRESS_ARIA_LABEL}
                 CheckIcon={NOTES_CONSTANTS.ICONS.CHECK}
+                AlertIcon={NOTES_CONSTANTS.ICONS.ALERT}
+                HelpIcon={NOTES_CONSTANTS.ICONS.HELP}
                 ChevronDownIcon={NOTES_CONSTANTS.ICONS.CHEVRON_DOWN}
                 ChevronUpIcon={NOTES_CONSTANTS.ICONS.CHEVRON_UP}
                 CodeIcon={NOTES_CONSTANTS.ICONS.CODE}
@@ -563,18 +645,21 @@ export function NotesView({
             <section
               id="gaps"
               aria-label={NOTES_CONSTANTS.SECTIONS.GAPS_HEADING}
-              className="space-y-3 rounded-lg border border-line bg-surface p-6"
             >
-              <h2 className="font-serif text-xl font-medium tracking-tight text-foreground">
-                {NOTES_CONSTANTS.SECTIONS.GAPS_HEADING}
-              </h2>
-              <ul className="list-disc space-y-2 pl-5 text-sm leading-relaxed text-tertiary">
-                {resolvedNotes.gaps.map((gap) => (
-                  <li key={gap}>
-                    <InlineCodeText text={gap} />
-                  </li>
-                ))}
-              </ul>
+              <SemanticCallout
+                tone="caution"
+                label={NOTES_CONSTANTS.SECTIONS.GAPS_HEADING}
+                Icon={NOTES_CONSTANTS.ICONS.ALERT}
+                className="p-6"
+              >
+                <ul className="list-disc space-y-2 pl-5 text-sm leading-relaxed text-text-2">
+                  {resolvedNotes.gaps.map((gap) => (
+                    <li key={gap}>
+                      <InlineCodeText text={gap} />
+                    </li>
+                  ))}
+                </ul>
+              </SemanticCallout>
             </section>
           )}
         </div>

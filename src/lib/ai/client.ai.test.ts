@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEMO_NOTES } from "@/lib/demo/note.demo";
 import { DEMO_REPO } from "@/lib/demo/repo.demo";
+import { clearNotesCache } from "./cache.ai";
 import {
   generateInterviewNotes,
   parseAndValidateNotesJson,
@@ -13,6 +14,8 @@ const validPayloadJson = JSON.stringify({
 
 describe("client.ai", () => {
   afterEach(() => {
+    clearNotesCache();
+    window.sessionStorage.clear();
     vi.restoreAllMocks();
   });
 
@@ -99,9 +102,17 @@ describe("client.ai", () => {
     expect(geminiNotes.provider).toBe("gemini");
   });
 
-  it("maps 401 and 429 provider responses cleanly", async () => {
-    vi.spyOn(globalThis, "fetch")
+  it("maps 401 without retrying and retries temporary 429 up to 3 attempts", async () => {
+    const noSleep = vi.fn(async () => {});
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(new Response(null, { status: 401 }))
+      .mockResolvedValueOnce(
+        new Response(null, { status: 429, headers: { "retry-after": "2" } }),
+      )
+      .mockResolvedValueOnce(
+        new Response(null, { status: 429, headers: { "retry-after-ms": "1500" } }),
+      )
       .mockResolvedValueOnce(new Response(null, { status: 429 }));
 
     await expect(
@@ -109,25 +120,91 @@ describe("client.ai", () => {
         repo: DEMO_REPO,
         provider: "openai",
         apiKey: "bad-key",
+        sleep: noSleep,
       }),
-    ).rejects.toMatchObject({ code: "INVALID_API_KEY", retryable: false });
+    ).rejects.toMatchObject({
+      code: "INVALID_API_KEY",
+      errorKind: "auth",
+      retryable: false,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
 
+    const attempts: number[] = [];
     await expect(
       generateInterviewNotes({
         repo: DEMO_REPO,
         provider: "gemini",
         apiKey: "rate-limited-key",
+        onAttempt: (attempt) => attempts.push(attempt),
+        sleep: noSleep,
       }),
-    ).rejects.toMatchObject({ code: "RATE_LIMITED", retryable: true });
+    ).rejects.toMatchObject({
+      code: "RATE_LIMITED",
+      errorKind: "rate_limit_temp",
+      retryable: true,
+    });
+    expect(attempts).toEqual([1, 2, 3]);
+    expect(noSleep).toHaveBeenCalledWith(2000, undefined);
+    expect(noSleep).toHaveBeenCalledWith(1500, undefined);
   });
 
-  it("surfaces provider HTTP 404 error.message safely while redacting the API key", async () => {
+  it("stops immediately on 429 with Retry-After > 30s and never retries 429 quota/billing errors", async () => {
+    const noSleep = vi.fn(async () => {});
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        new Response("Too many requests", {
+          status: 429,
+          headers: { "retry-after": "45" },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            error: { message: "You exceeded your current quota (insufficient_quota)." },
+          }),
+          { status: 429 },
+        ),
+      );
+
+    await expect(
+      generateInterviewNotes({
+        repo: DEMO_REPO,
+        provider: "openai",
+        apiKey: "dummy-openai-key",
+        sleep: noSleep,
+      }),
+    ).rejects.toMatchObject({
+      code: "RATE_LIMITED",
+      errorKind: "rate_limit_temp",
+      retryAfterMs: 45_000,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(noSleep).not.toHaveBeenCalled();
+
+    await expect(
+      generateInterviewNotes({
+        repo: DEMO_REPO,
+        provider: "openai",
+        apiKey: "dummy-openai-key",
+        sleep: noSleep,
+      }),
+    ).rejects.toMatchObject({
+      code: "RATE_LIMITED",
+      errorKind: "quota_billing",
+      retryable: false,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(noSleep).not.toHaveBeenCalled();
+  });
+
+  it("surfaces provider HTTP 404 error.message safely while redacting the API key and does not retry", async () => {
     const mockKey = "dummy-test-key";
-    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
       new Response(
         JSON.stringify({
           error: {
-            message: `models/gemini-3.5-flash-lite is not found for key ${mockKey}`,
+            message: `models/gemini-3.8-flash is not found for key ${mockKey}`,
           },
         }),
         { status: 404 },
@@ -141,52 +218,166 @@ describe("client.ai", () => {
         apiKey: mockKey,
       }),
     ).rejects.toThrow(
-      /gemini API returned HTTP 404: models\/gemini-3\.5-flash-lite is not found for key \[redacted\]/,
+      /gemini API returned HTTP 404: models\/gemini-3\.8-flash is not found for key \[redacted\]/,
     );
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it("handles 402 billing quota, 500 plain-text errors, AbortError, and network failures", async () => {
-    vi.spyOn(globalThis, "fetch")
+  it("retries 503/529 up to 3 attempts, retries TypeError once, and never retries 402, AbortError, or TimeoutError", async () => {
+    const noSleep = vi.fn(async () => {});
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(new Response("Billing exhausted", { status: 402 }))
-      .mockResolvedValueOnce(new Response("Internal upstream error", { status: 500 }));
+      .mockResolvedValueOnce(new Response("Overloaded", { status: 529 }))
+      .mockResolvedValueOnce(new Response("Service unavailable", { status: 503 }))
+      .mockResolvedValueOnce(new Response("Overloaded again", { status: 529 }));
 
     await expect(
       generateInterviewNotes({
         repo: DEMO_REPO,
         provider: "openai",
         apiKey: "dummy-openai-key",
+        sleep: noSleep,
       }),
-    ).rejects.toMatchObject({ code: "RATE_LIMITED", retryable: true });
+    ).rejects.toMatchObject({
+      code: "RATE_LIMITED",
+      errorKind: "quota_billing",
+      retryable: false,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
 
     await expect(
       generateInterviewNotes({
         repo: DEMO_REPO,
         provider: "anthropic",
         apiKey: "dummy-anthropic-key",
+        sleep: noSleep,
       }),
-    ).rejects.toMatchObject({ code: "AI_PROVIDER_ERROR", retryable: true });
+    ).rejects.toMatchObject({
+      code: "AI_PROVIDER_ERROR",
+      errorKind: "busy",
+      status: 529,
+      retryable: true,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(4);
 
     const abortErr = new Error("Aborted");
     abortErr.name = "AbortError";
-    vi.spyOn(globalThis, "fetch").mockRejectedValueOnce(abortErr);
+    fetchMock.mockRejectedValueOnce(abortErr);
 
     await expect(
       generateInterviewNotes({
         repo: DEMO_REPO,
         provider: "gemini",
         apiKey: "dummy-gemini-key",
+        sleep: noSleep,
       }),
-    ).rejects.toMatchObject({ code: "ABORTED", retryable: true });
+    ).rejects.toMatchObject({
+      code: "ABORTED",
+      errorKind: "aborted",
+      retryable: false,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(5);
 
-    vi.spyOn(globalThis, "fetch").mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    const timeoutErr = new Error("Timed out");
+    timeoutErr.name = "TimeoutError";
+    fetchMock.mockRejectedValueOnce(timeoutErr);
+
+    await expect(
+      generateInterviewNotes({
+        repo: DEMO_REPO,
+        provider: "gemini",
+        apiKey: "dummy-gemini-key",
+        sleep: noSleep,
+      }),
+    ).rejects.toMatchObject({
+      code: "AI_PROVIDER_ERROR",
+      errorKind: "timeout",
+      retryable: false,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(6);
+
+    // Network TypeError retries once (2 total attempts)
+    fetchMock
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"));
 
     await expect(
       generateInterviewNotes({
         repo: DEMO_REPO,
         provider: "openai",
         apiKey: "dummy-openai-key",
+        sleep: noSleep,
       }),
-    ).rejects.toMatchObject({ code: "NETWORK_ERROR", retryable: true });
+    ).rejects.toMatchObject({
+      code: "NETWORK_ERROR",
+      errorKind: "network",
+      retryable: true,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(8);
+  });
+
+  it("sends required browser headers for Anthropic, Gemini (header only, never ?key=), and OpenAI", async () => {
+    const capturedCalls: Array<{ url: string; headers: Record<string, string> }> = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = typeof input === "string" ? input : input.toString();
+      capturedCalls.push({
+        url,
+        headers: (init?.headers ?? {}) as Record<string, string>,
+      });
+      if (url.includes("anthropic")) {
+        return new Response(
+          JSON.stringify({ content: [{ type: "text", text: validPayloadJson }] }),
+          { status: 200 },
+        );
+      }
+      if (url.includes("googleapis")) {
+        return new Response(
+          JSON.stringify({
+            candidates: [{ content: { parts: [{ text: validPayloadJson }] } }],
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          choices: [{ message: { content: validPayloadJson } }],
+        }),
+        { status: 200 },
+      );
+    });
+
+    await generateInterviewNotes({
+      repo: DEMO_REPO,
+      provider: "anthropic",
+      apiKey: "dummy-ant",
+      bypassCache: true,
+    });
+    await generateInterviewNotes({
+      repo: DEMO_REPO,
+      provider: "gemini",
+      apiKey: "dummy-gem",
+      bypassCache: true,
+    });
+    await generateInterviewNotes({
+      repo: DEMO_REPO,
+      provider: "openai",
+      apiKey: "dummy-oai",
+      bypassCache: true,
+    });
+
+    expect(capturedCalls[0].headers).toMatchObject({
+      "x-api-key": "dummy-ant",
+      "anthropic-version": "2023-06-01",
+      "anthropic-dangerous-direct-browser-access": "true",
+    });
+    expect(capturedCalls[1].url).not.toContain("?key=");
+    expect(capturedCalls[1].headers).toMatchObject({
+      "x-goog-api-key": "dummy-gem",
+    });
+    expect(capturedCalls[2].headers).toMatchObject({
+      Authorization: "Bearer dummy-oai",
+    });
   });
 
   it("retries once on malformed JSON and salvages partial sections if retry is still incomplete", async () => {
@@ -260,6 +451,7 @@ describe("client.ai", () => {
       repo: DEMO_REPO,
       provider: "openai",
       apiKey: "sk-evidence-test",
+      sleep: async () => {},
     });
 
     expect(notes.sections[0].items[0].tag).toBe("inferred");

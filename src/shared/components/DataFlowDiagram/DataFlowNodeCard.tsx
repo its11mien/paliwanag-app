@@ -6,9 +6,10 @@ import { Handle, Position } from "@xyflow/react";
 import type { NodeProps } from "@xyflow/react";
 import type { DataFlowNodeKind } from "@/lib/types/notes.types";
 import { cn } from "@/shared/utils/cn.utils";
-import { DATA_FLOW_NODE_ICONS } from "./dataFlowDiagram.constants";
+import { DATA_FLOW_NODE_ICONS, SWIMLANE_VISUALS } from "./dataFlowDiagram.constants";
 import { DATA_FLOW_DIAGRAM_STYLES } from "./dataFlowDiagram.styles";
 import type { DataFlowFlowNode } from "./dataFlowDiagram.utils";
+import { getNodeLane } from "./dataFlowLayout.utils";
 import { useDataFlowStoreState } from "./dataFlowStore";
 
 export interface DataFlowNodeIconProps {
@@ -45,6 +46,8 @@ function DataFlowNodeCardInner({ data }: NodeProps<DataFlowFlowNode>) {
     }
   };
 
+  const laneVisual = SWIMLANE_VISUALS[getNodeLane(item.kind, item)];
+
   return (
     <div
       role="button"
@@ -78,14 +81,19 @@ function DataFlowNodeCardInner({ data }: NodeProps<DataFlowFlowNode>) {
         className={DATA_FLOW_DIAGRAM_STYLES.HANDLE}
       />
 
-      <span className={DATA_FLOW_DIAGRAM_STYLES.NODE_ICON_WRAP}>
+      <span
+        className={cn(
+          DATA_FLOW_DIAGRAM_STYLES.NODE_ICON_WRAP,
+          laneVisual.iconChipClass,
+        )}
+      >
         <DataFlowNodeIcon kind={item.kind} />
       </span>
 
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5">
           {stepNumber !== undefined && (
-            <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded bg-primary/15 font-mono text-xs font-semibold text-primary">
+            <span className="inline-flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded border border-line bg-surface-1 px-1 font-mono text-xs font-semibold text-text-2">
               {stepNumber}
             </span>
           )}

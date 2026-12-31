@@ -4,9 +4,11 @@ import type {
   RepoFile,
 } from "@/lib/types/repo.types";
 
-export const DEFAULT_TOKEN_BUDGET_CAP = 32_000;
+export const DEFAULT_TOKEN_BUDGET_CAP = 15_000;
 export const MAX_SELECTED_FILES = 25;
-export const MAX_TOKENS_PER_FILE = 4_000;
+export const MAX_TOKENS_PER_FILE = 3_500;
+export const MAX_PAYLOAD_TOKENS_PER_FILE = 1_200;
+const HIGH_PRIORITY_OVERSIZED_THRESHOLD = 80;
 
 const DEFAULT_MAX_SAMPLE_PATHS = 5;
 const CHARS_PER_TOKEN = 4;
@@ -32,6 +34,7 @@ export interface FilterGitHubTreeResult {
   readonly tokenBudgetCap: number;
   readonly maxSelectedFiles: number;
   readonly budgetSkippedCount: number;
+  readonly budgetSkippedPaths: readonly string[];
   readonly oversizedSkippedCount: number;
   readonly oversizedSkippedPaths: readonly string[];
   readonly isTruncated: boolean;
@@ -239,12 +242,21 @@ const TEST_FILENAME_PATTERNS = [
   /\.test\.[^./]+$/i,
   /\.spec\.[^./]+$/i,
   /\.stories\.[^./]+$/i,
+  /^setupTests\.[jt]sx?$/i,
+  /^(?:vitest|jest)\.setup\.[^./]+$/i,
   /_test\.go$/i,
   /^test_.*\.py$/i,
   /_test\.py$/i,
   /_spec\.rb$/i,
   /Test\.java$/,
   /Tests\.cs$/,
+];
+
+const FRAMEWORK_BOILERPLATE_FILENAME_PATTERNS = [
+  /^(?:robots|sitemap)\.[jt]s$/i,
+  /^(?:loading|not-found|error|global-error)\.[jt]sx?$/i,
+  /^cn\.utils\.[jt]s$/i,
+  /^ui\.types\.ts$/i,
 ];
 
 const GENERATED_FILENAME_PATTERNS = [
@@ -258,8 +270,7 @@ const GENERATED_FILENAME_PATTERNS = [
 ];
 
 const SECRET_FILENAME_PATTERNS = [
-  /^\.env$/i,
-  /^\.env\.(?!example$|sample$|template$).+/i,
+  /^\.env(\..+)?$/i,
   /\.pem$/i,
   /\.key$/i,
   /^id_(rsa|dsa|ecdsa|ed25519)(\.pub)?$/i,
@@ -268,21 +279,19 @@ const SECRET_FILENAME_PATTERNS = [
   /^\.netrc$/i,
 ];
 
+const LICENSE_FILENAME_PATTERN = /^license(\.[^./]+)?$/i;
+const WORKFLOW_PATH_PATTERN = /^\.github\/workflows\/.+\.ya?ml$/i;
+
 const BOILERPLATE_FILENAME_PATTERNS = [
   /\.constants\.ts$/i,
   /\.styles\.ts$/i,
 ];
 
-const ENTRY_OR_CONFIG_FILENAME_PATTERNS = [
-  // JS/TS entry points & core config
+const ENTRY_POINT_FILENAME_PATTERNS = [
+  // JS/TS entry points
   /^(page|layout|route|main|app|server|index|worker)\.(ts|tsx|js|jsx|mts|cts|mjs|cjs)$/i,
-  /^next\.config\./i,
-  /^vite\.config\./i,
-  /^tsconfig.*\.json$/i,
-  /^wrangler\.(toml|json|jsonc)$/i,
   // Python
   /^(main|app|wsgi|asgi|manage)\.py$/i,
-  /^alembic\.ini$/i,
   // Go
   /^main\.go$/i,
   // Java / Kotlin
@@ -291,17 +300,23 @@ const ENTRY_OR_CONFIG_FILENAME_PATTERNS = [
   /^(Program|Startup)\.cs$/,
   // PHP
   /^artisan$/i,
-  // Containers
-  /^dockerfile$/i,
-  /^docker-compose.*\.ya?ml$/i,
 ];
 
-const ENTRY_OR_CONFIG_PATH_PATTERNS = [
+const ENTRY_POINT_PATH_PATTERNS = [
   /^cmd\/[^/]+\/main\.go$/i,
   /^src\/(main|lib)\.rs$/i,
   /^config\/routes\.rb$/i,
   /^routes\/[^/]+\.php$/i,
-  /^\.github\/workflows\/.+\.ya?ml$/i,
+];
+
+const CONFIG_FILENAME_PATTERNS = [
+  /^next\.config\./i,
+  /^vite\.config\./i,
+  /^tsconfig.*\.json$/i,
+  /^wrangler\.(toml|json|jsonc)$/i,
+  /^alembic\.ini$/i,
+  /^dockerfile$/i,
+  /^docker-compose.*\.ya?ml$/i,
 ];
 
 export const estimateTokens = (sizeInBytes: number): number =>
@@ -326,8 +341,16 @@ const isDemoOrSamplePath = (lowerPath: string): boolean =>
   lowerPath.includes("/demo/") ||
   lowerPath.includes("/samples/");
 
+const isTestPath = (
+  dirSegments: readonly string[],
+  fileName: string,
+): boolean =>
+  dirSegments.some((segment) => TEST_OR_FIXTURE_DIRS.has(segment)) ||
+  TEST_FILENAME_PATTERNS.some((pattern) => pattern.test(fileName));
+
 const classifyExcludedNoise = (
   normalizedPath: string,
+  options: { readonly keepTests?: boolean; readonly keepWorkflows?: boolean } = {},
 ): ExcludedNoiseCategory | null => {
   const segments = normalizedPath.split("/").filter(Boolean);
   const lowerSegments = segments.map((segment) => segment.toLowerCase());
@@ -366,6 +389,17 @@ const classifyExcludedNoise = (
     return "low_signal";
   }
 
+  if (LICENSE_FILENAME_PATTERN.test(fileName)) {
+    return "low_signal";
+  }
+
+  if (
+    !options.keepWorkflows &&
+    WORKFLOW_PATH_PATTERN.test(normalizedPath)
+  ) {
+    return "low_signal";
+  }
+
   if (
     lowerName === ".ds_store" ||
     BINARY_EXTENSIONS.has(ext) ||
@@ -374,11 +408,8 @@ const classifyExcludedNoise = (
     return "binary_or_minified";
   }
 
-  // Tests, specs, fixtures, mocks, stories
-  if (
-    dirSegments.some((segment) => TEST_OR_FIXTURE_DIRS.has(segment)) ||
-    TEST_FILENAME_PATTERNS.some((pattern) => pattern.test(fileName))
-  ) {
+  // Tests, specs, fixtures, mocks, stories (kept only if repo is mainly tests)
+  if (!options.keepTests && isTestPath(dirSegments, fileName)) {
     return "low_signal";
   }
 
@@ -419,17 +450,25 @@ export const scoreHighSignalFile = (
   let priority = 0;
   let signalReason = "";
 
-  // Tier 1 (100): Documentation
-  if (/^(readme|architecture)(\.[a-z0-9]+)?$/i.test(fileName)) {
+  // Tier 1 (100): Ecosystem Manifests
+  if (MANIFEST_NAMES.has(lowerName) || ext === ".csproj") {
     priority = 100;
-    signalReason = "Project overview documentation";
-  }
-  // Tier 2 (90): Ecosystem Manifests
-  else if (MANIFEST_NAMES.has(lowerName) || ext === ".csproj") {
-    priority = 90;
     signalReason = "Package manifest and dependency graph";
   }
-  // Tier 3 (85): Data Schemas & Migrations (strict — no broad models/types match)
+  // Tier 2 (95): Documentation (README first section only when sent to AI)
+  else if (/^(readme|architecture)(\.[a-z0-9]+)?$/i.test(fileName)) {
+    priority = 95;
+    signalReason = "Project overview documentation";
+  }
+  // Tier 3 (90): Entry Points
+  else if (
+    ENTRY_POINT_FILENAME_PATTERNS.some((pattern) => pattern.test(fileName)) ||
+    ENTRY_POINT_PATH_PATTERNS.some((pattern) => pattern.test(normalizedPath))
+  ) {
+    priority = 90;
+    signalReason = "Entry point or application bootstrap";
+  }
+  // Tier 4 (85): Data Schemas & Migrations
   else if (
     SCHEMA_EXTENSIONS.has(ext) ||
     dirSegments.some((segment) => SCHEMA_DIRS.has(segment))
@@ -437,15 +476,16 @@ export const scoreHighSignalFile = (
     priority = 85;
     signalReason = "Data schema or migration";
   }
-  // Tier 4 (80): Entry Points, Routes & Core Config
+  // Tier 9 (20): Framework boilerplate & tiny utility/type files (demoted below core logic)
   else if (
-    ENTRY_OR_CONFIG_FILENAME_PATTERNS.some((pattern) => pattern.test(fileName)) ||
-    ENTRY_OR_CONFIG_PATH_PATTERNS.some((pattern) => pattern.test(normalizedPath))
+    FRAMEWORK_BOILERPLATE_FILENAME_PATTERNS.some((pattern) =>
+      pattern.test(fileName),
+    )
   ) {
-    priority = 80;
-    signalReason = "Entry point, route, or core configuration";
+    priority = 20;
+    signalReason = "Framework boilerplate or utility";
   }
-  // Tier 7 (30): Small UI-only types or presentational components
+  // Tier 8 (30): Small UI-only types or presentational components
   else if (
     /\.types\.ts$/i.test(lowerName) &&
     !dirSegments.includes("lib")
@@ -459,21 +499,29 @@ export const scoreHighSignalFile = (
     priority = 30;
     signalReason = "Presentational UI component";
   }
-  // Tier 5 (70): Core Architecture & Business Logic
+  // Tier 5 (80): Core Architecture & Business Logic (lib/, viewmodel/, services/, api/, etc.)
   else if (
     dirSegments.some((segment) => CORE_LOGIC_DIRS.has(segment)) &&
     (PRODUCTION_SOURCE_EXTENSIONS.has(ext) ||
       READABLE_DOC_OR_CONFIG_EXTENSIONS.has(ext))
   ) {
-    priority = 70;
+    priority = 80;
     signalReason = "Core architecture or business logic";
   }
-  // Tier 6 (50): General Production Source
+  // Tier 6 (55): Core Config & Workflows (when kept)
+  else if (
+    CONFIG_FILENAME_PATTERNS.some((pattern) => pattern.test(fileName)) ||
+    WORKFLOW_PATH_PATTERN.test(normalizedPath)
+  ) {
+    priority = 55;
+    signalReason = "Core configuration";
+  }
+  // Tier 7 (45): General Production Source (views, hooks, helpers)
   else if (
     PRODUCTION_SOURCE_EXTENSIONS.has(ext) ||
     READABLE_DOC_OR_CONFIG_EXTENSIONS.has(ext)
   ) {
-    priority = 50;
+    priority = 45;
     signalReason = "Production source implementation";
   } else {
     return null;
@@ -592,9 +640,37 @@ export const filterGitHubTree = (
     noiseBuckets.set(category, { count: 1, samplePaths: [filePath] });
   };
 
+  // Detect whether this repository is primarily workflows or tests so we don't
+  // discard the actual subject of a CI-action or test-suite repo.
+  let prodSourceCount = 0;
+  let workflowFileCount = 0;
+  let testFileCount = 0;
+  for (const entry of entries) {
+    if (entry.type && entry.type !== "blob") {
+      continue;
+    }
+    const norm = normalizeRepoPath(entry.path);
+    if (!norm) {
+      continue;
+    }
+    const segs = norm.split("/").filter(Boolean);
+    const fname = segs[segs.length - 1] ?? "";
+    const lowerDirs = segs.slice(0, -1).map((s) => s.toLowerCase());
+    if (WORKFLOW_PATH_PATTERN.test(norm)) {
+      workflowFileCount += 1;
+    } else if (isTestPath(lowerDirs, fname)) {
+      testFileCount += 1;
+    } else if (PRODUCTION_SOURCE_EXTENSIONS.has(getExtension(fname.toLowerCase()))) {
+      prodSourceCount += 1;
+    }
+  }
+  const keepWorkflows = prodSourceCount < 2 && workflowFileCount > 0;
+  const keepTests = prodSourceCount < 2 && testFileCount > 0 && workflowFileCount === 0;
+
   const seenPaths = new Set<string>();
   const candidates: ScoredCandidate[] = [];
   const oversizedSkippedPaths: string[] = [];
+  const budgetSkippedPaths: string[] = [];
   let totalFilesScanned = 0;
 
   for (const entry of entries) {
@@ -609,7 +685,10 @@ export const filterGitHubTree = (
     seenPaths.add(normalizedPath);
 
     totalFilesScanned += 1;
-    const noiseCategory = classifyExcludedNoise(normalizedPath);
+    const noiseCategory = classifyExcludedNoise(normalizedPath, {
+      keepTests,
+      keepWorkflows,
+    });
     if (noiseCategory) {
       recordNoise(noiseCategory, normalizedPath);
       continue;
@@ -621,7 +700,10 @@ export const filterGitHubTree = (
       continue;
     }
 
-    if (candidate.file.estimatedTokens > maxTokensPerFile) {
+    if (
+      candidate.priority < HIGH_PRIORITY_OVERSIZED_THRESHOLD &&
+      candidate.file.estimatedTokens > maxTokensPerFile
+    ) {
       oversizedSkippedPaths.push(normalizedPath);
       recordNoise("low_signal", normalizedPath);
       continue;
@@ -639,18 +721,23 @@ export const filterGitHubTree = (
   let isTruncated = oversizedSkippedPaths.length > 0;
 
   for (const candidate of orderedCandidates) {
+    const budgetedTokens = Math.min(
+      candidate.file.estimatedTokens,
+      MAX_PAYLOAD_TOKENS_PER_FILE,
+    );
     if (
       highSignalFiles.length >= maxSelectedFiles ||
-      queuedTokens + candidate.file.estimatedTokens > tokenBudgetCap
+      queuedTokens + budgetedTokens > tokenBudgetCap
     ) {
       isTruncated = true;
       budgetSkippedCount += 1;
+      budgetSkippedPaths.push(candidate.file.path);
       recordNoise("low_signal", candidate.file.path);
       continue;
     }
 
     highSignalFiles.push(candidate.file);
-    queuedTokens += candidate.file.estimatedTokens;
+    queuedTokens += budgetedTokens;
   }
 
   const excludedNoise: ExcludedNoiseGroup[] = Array.from(
@@ -671,6 +758,7 @@ export const filterGitHubTree = (
     tokenBudgetCap,
     maxSelectedFiles,
     budgetSkippedCount,
+    budgetSkippedPaths,
     oversizedSkippedCount: oversizedSkippedPaths.length,
     oversizedSkippedPaths,
     isTruncated,

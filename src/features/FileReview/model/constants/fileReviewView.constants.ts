@@ -66,7 +66,8 @@ export const FILE_REVIEW_CONSTANTS = {
     ESTIMATED_TOKENS_LABEL: "Estimated tokens",
     PROGRESS_ARIA_LABEL: "Context token budget usage",
     TRUNCATED_NOTICE:
-      "Large repository trimmed to stay within the token budget cap.",
+      "Large repository trimmed to stay within the 15,000-token budget cap.",
+    SKIPPED_FILES_LABEL: "Skipped due to budget or size",
     CONTINUE_BUTTON_LABEL: "Continue",
     CHANGE_REPO_LABEL: "Change repo",
   },

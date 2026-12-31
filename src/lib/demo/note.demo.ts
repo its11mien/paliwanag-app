@@ -365,13 +365,13 @@ const jitterMs = Math.floor(Math.random() * 250);`,
                 id: "edge-enqueue-jobs",
                 source: "enqueue-api",
                 target: "jobs-table",
-                label: "POST /jobs",
+                label: "POST /jobs -> 202",
               },
               {
                 id: "edge-jobs-worker",
-                source: "jobs-table",
-                target: "worker-claim",
-                label: "SKIP LOCKED",
+                source: "worker-claim",
+                target: "jobs-table",
+                label: "Worker pulls (SKIP LOCKED)",
               },
               {
                 id: "edge-worker-retry",
@@ -450,20 +450,32 @@ const jitterMs = Math.floor(Math.random() * 250);`,
         {
           title: "PostgreSQL instead of Redis / BullMQ",
           detail:
-            "Removes an operational moving part and allows enqueueing jobs inside the same SQL transaction as business writes, trading away sub-millisecond in-memory throughput.",
+            "Removes an operational moving part and allows enqueueing jobs inside the same SQL transaction as business writes.",
+          whatYouGiveUp:
+            "Sub-millisecond in-memory throughput, pub/sub fan-out, and high-frequency write isolation from your primary transactional database.",
+          whatWouldChangeNext:
+            "Move high-volume ephemeral workloads to a dedicated broker once polling load competes with OLTP queries.",
           fileRef: "src/queue/worker.ts",
           tag: "found_in_code",
         },
         {
           title: "Polling vs. LISTEN/NOTIFY",
           detail:
-            "Polling with a partial index is resilient to dropped connections, though adding `LISTEN/NOTIFY` later would lower idle DB queries and tail latency.",
+            "Workers poll the partial index on a fixed interval so dropped connections recover automatically without missed notifications.",
+          whatYouGiveUp:
+            "Instant job pickup latency and idle database quietness—polling adds steady read queries even when the queue is empty.",
+          whatWouldChangeNext:
+            "Pair `LISTEN/NOTIFY` as a wake-up signal with a slower fallback poll to cut idle queries without losing crash resilience.",
           tag: "inferred",
         },
         {
           title: "Stale lock recovery gap",
           detail:
-            "Records `locked_at` when claiming a job, so a sweeper query is needed in production to reclaim jobs stuck in `processing` if a worker crashes mid-flight.",
+            "Records `locked_at` when claiming a job, keeping the claim query minimal inside a single transaction.",
+          whatYouGiveUp:
+            "Automatic recovery if a worker crashes mid-flight—jobs stay stuck in `processing` until manually reset or swept.",
+          whatWouldChangeNext:
+            "Add a periodic visibility-timeout sweeper that resets `processing` rows whose `locked_at` exceeds the job timeout back to `pending`.",
           fileRef: "src/queue/worker.ts",
           tag: "inferred",
         },

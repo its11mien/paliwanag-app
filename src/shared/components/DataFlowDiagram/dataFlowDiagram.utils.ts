@@ -5,6 +5,7 @@ import type {
   DataFlowNodeItem,
 } from "@/lib/types/notes.types";
 import { DATA_FLOW_EDGE_COLORS } from "./dataFlowDiagram.styles";
+import type { EdgePillPlacement } from "./dataFlowLayout.utils";
 import type { DataFlowInteractionStore } from "./dataFlowStore";
 
 export interface DataFlowCustomNodeData extends Record<string, unknown> {
@@ -97,57 +98,69 @@ export const buildFlowNodes = (
 export const buildFlowEdges = (
   items: readonly DataFlowEdgeItem[],
   highlightedEdgeIds: Set<string> = new Set(),
-): Edge[] =>
-  items.map((edge, idx) => {
+  edgePills: readonly EdgePillPlacement[] = [],
+): Edge[] => {
+  const pillByEdgeId = new Map(edgePills.map((pill) => [pill.edgeId, pill]));
+
+  return items.map((edge, idx) => {
     const isHighlighted = highlightedEdgeIds.has(edge.id);
-    const isFailure = /retry|dlq|fail|error/i.test(edge.label ?? "");
-    const stroke = isHighlighted
-      ? DATA_FLOW_EDGE_COLORS.STROKE_HIGHLIGHTED
-      : isFailure
-        ? "#9A5B00"
-        : DATA_FLOW_EDGE_COLORS.STROKE_DEFAULT;
+    const labelText = edge.label ?? "";
+    const isHardError = /429|blocked|secret|unauthorized|forbidden/i.test(
+      labelText,
+    );
+    const isRetry =
+      !isHardError && /retry|dlq|fail|fallback|error/i.test(labelText);
+    const failureKind = isHardError
+      ? "error"
+      : isRetry
+        ? "retry"
+        : undefined;
+    const errorTag = isHardError
+      ? /429/.test(labelText)
+        ? "429"
+        : "Blocked"
+      : undefined;
+
+    const stroke = isHardError
+      ? DATA_FLOW_EDGE_COLORS.STROKE_ERROR
+      : isRetry
+        ? DATA_FLOW_EDGE_COLORS.STROKE_RETRY
+        : isHighlighted
+          ? DATA_FLOW_EDGE_COLORS.STROKE_HIGHLIGHTED
+          : DATA_FLOW_EDGE_COLORS.STROKE_DEFAULT;
+
+    const pill = pillByEdgeId.get(edge.id);
 
     return {
       id: edge.id,
       source: edge.source,
       target: edge.target,
-      label: edge.label ? `${idx + 1} · ${edge.label}` : undefined,
-      type: "smoothstep",
+      type: "numbered",
       animated: isHighlighted || Boolean(edge.animated),
       zIndex: isHighlighted ? 20 : 10,
       markerEnd: {
         type: MarkerType.ArrowClosed,
         color: stroke,
-        width: 18,
-        height: 18,
+        width: 16,
+        height: 16,
       },
       style: {
         stroke,
-        strokeWidth: isHighlighted ? 2.5 : 1.75,
-        strokeDasharray: isFailure ? "6 4" : undefined,
+        strokeWidth: isHighlighted ? 2.25 : 1.5,
+        strokeDasharray: failureKind ? "6 4" : undefined,
       },
-      labelStyle: {
-        fill: isHighlighted
-          ? "#ffffff"
-          : "var(--color-foreground, #14201A)",
-        fontSize: 12,
-        fontWeight: 600,
-        fontFamily: "var(--font-mono), ui-monospace, monospace",
+      data: {
+        stepNumber: idx + 1,
+        fullLabel: labelText || undefined,
+        isActive: isHighlighted,
+        failureKind,
+        errorTag,
+        pillOffsetX: pill?.dx ?? 0,
+        pillOffsetY: pill?.dy ?? 0,
       },
-      labelBgStyle: {
-        fill: isHighlighted
-          ? DATA_FLOW_EDGE_COLORS.LABEL_BG_HIGHLIGHTED
-          : "var(--color-surface, #FBFAF6)",
-        fillOpacity: 1,
-        stroke: isHighlighted
-          ? DATA_FLOW_EDGE_COLORS.STROKE_HIGHLIGHTED
-          : "var(--color-line, rgba(20, 32, 26, 0.22))",
-        strokeWidth: 1,
-      },
-      labelBgPadding: [10, 5],
-      labelBgBorderRadius: 6,
     };
   });
+};
 
 export const stripLeadingStepPrefix = (title: string): string =>
   title.replace(/^\d+\.\s*/, "").trim();

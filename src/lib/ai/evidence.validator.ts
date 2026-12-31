@@ -1,3 +1,4 @@
+import { OMISSION_MARKER } from "@/lib/github/transform.github";
 import type {
   DataFlowNodeItem,
   EvidenceRef,
@@ -13,31 +14,69 @@ const normalizeWhitespace = (value: string): string =>
 const normalizePath = (value: string): string =>
   value.trim().replace(/^\/+/, "");
 
+const splitNormalizedSegments = (value: string): readonly string[] =>
+  value
+    .split(OMISSION_MARKER)
+    .map((segment) => normalizeWhitespace(segment))
+    .filter((segment) => segment.length > 0);
+
+interface IndexedFileEntry {
+  readonly file: RepoFile;
+  readonly originalSegments: readonly string[];
+  readonly transformedSegments: readonly string[];
+}
+
 const buildFileIndex = (
   files: readonly RepoFile[],
-): Map<string, { readonly file: RepoFile; readonly normalizedContent: string }> => {
-  const index = new Map<
-    string,
-    { readonly file: RepoFile; readonly normalizedContent: string }
-  >();
+  transformedByPath?: ReadonlyMap<string, string>,
+): Map<string, IndexedFileEntry> => {
+  const index = new Map<string, IndexedFileEntry>();
   for (const file of files) {
     const key = normalizePath(file.path);
+    const transformedText =
+      transformedByPath?.get(file.path) ?? transformedByPath?.get(key);
     index.set(key, {
       file,
-      normalizedContent: normalizeWhitespace(file.content ?? ""),
+      originalSegments: splitNormalizedSegments(file.content ?? ""),
+      transformedSegments: transformedText
+        ? splitNormalizedSegments(transformedText)
+        : [],
     });
   }
   return index;
+};
+
+const matchesAnySingleSegment = (
+  entry: IndexedFileEntry,
+  normalizedSnippet: string,
+): boolean => {
+  if (
+    !normalizedSnippet ||
+    normalizedSnippet.includes(OMISSION_MARKER)
+  ) {
+    return false;
+  }
+
+  for (const segment of entry.originalSegments) {
+    if (segment.includes(normalizedSnippet)) {
+      return true;
+    }
+  }
+
+  for (const segment of entry.transformedSegments) {
+    if (segment.includes(normalizedSnippet)) {
+      return true;
+    }
+  }
+
+  return false;
 };
 
 const verifyEvidence = (
   fileRef: string | undefined,
   evidence: EvidenceRef | undefined,
   snippetFallback: string | undefined,
-  fileIndex: Map<
-    string,
-    { readonly file: RepoFile; readonly normalizedContent: string }
-  >,
+  fileIndex: Map<string, IndexedFileEntry>,
 ): { readonly verified: boolean; readonly cleanFileRef?: string; readonly cleanEvidence?: EvidenceRef } => {
   const candidatePath = normalizePath(evidence?.fileRef ?? fileRef ?? "");
   if (!candidatePath) {
@@ -52,10 +91,7 @@ const verifyEvidence = (
   const snippet = evidence?.snippet ?? snippetFallback;
   if (snippet && snippet.trim().length > 0) {
     const normalizedSnippet = normalizeWhitespace(snippet);
-    if (
-      !entry.normalizedContent ||
-      !entry.normalizedContent.includes(normalizedSnippet)
-    ) {
+    if (!matchesAnySingleSegment(entry, normalizedSnippet)) {
       return { verified: false, cleanFileRef: candidatePath };
     }
   }
@@ -76,10 +112,7 @@ const verifyEvidence = (
 
 const validateNoteItem = (
   item: NoteItem,
-  fileIndex: Map<
-    string,
-    { readonly file: RepoFile; readonly normalizedContent: string }
-  >,
+  fileIndex: Map<string, IndexedFileEntry>,
 ): NoteItem => {
   const check = verifyEvidence(item.fileRef, item.evidence, undefined, fileIndex);
 
@@ -118,10 +151,7 @@ const validateNoteItem = (
 
 const validateDataFlowNode = (
   node: DataFlowNodeItem,
-  fileIndex: Map<
-    string,
-    { readonly file: RepoFile; readonly normalizedContent: string }
-  >,
+  fileIndex: Map<string, IndexedFileEntry>,
 ): DataFlowNodeItem => {
   if (node.tag !== "found_in_code") {
     return node;
@@ -149,10 +179,7 @@ const validateDataFlowNode = (
 
 const validateInterviewQA = (
   qa: InterviewQA,
-  fileIndex: Map<
-    string,
-    { readonly file: RepoFile; readonly normalizedContent: string }
-  >,
+  fileIndex: Map<string, IndexedFileEntry>,
 ): InterviewQA => {
   const check = verifyEvidence(qa.fileRef, qa.evidence, undefined, fileIndex);
 
@@ -188,15 +215,16 @@ const validateInterviewQA = (
 
 /**
  * Post-processes generated notes against the actually fetched repository files.
- * Any "found_in_code" claim whose fileRef is not in repo.highSignalFiles or
- * whose quoted snippet does not appear in that file (whitespace-normalized)
- * is downgraded to "inferred" and its unverified evidence is dropped.
+ * Accepts a quote if it matches a single non-omitted whitespace-normalized segment
+ * of either the original file content OR the transformed text sent to the AI.
+ * Never allows quotes to match across an `[... omitted ...]` boundary or across files.
  */
 export const validateNotesEvidence = (
   notes: GeneratedNotes,
   repo: ScannedRepo,
+  transformedByPath?: ReadonlyMap<string, string>,
 ): GeneratedNotes => {
-  const fileIndex = buildFileIndex(repo.highSignalFiles);
+  const fileIndex = buildFileIndex(repo.highSignalFiles, transformedByPath);
 
   const sections = notes.sections.map((section) => ({
     ...section,

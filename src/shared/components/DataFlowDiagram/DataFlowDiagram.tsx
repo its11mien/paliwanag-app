@@ -17,9 +17,15 @@ import {
   MiniMap,
   ReactFlow,
   ReactFlowProvider,
+  useNodesInitialized,
   useReactFlow,
 } from "@xyflow/react";
-import type { Edge, NodeTypes, ReactFlowInstance } from "@xyflow/react";
+import type {
+  Edge,
+  EdgeTypes,
+  NodeTypes,
+  ReactFlowInstance,
+} from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import {
   FiChevronLeft,
@@ -41,6 +47,7 @@ import { Button } from "@/shared/components/Button/Button";
 import { useSmoothScroll } from "@/shared/components/SmoothScrollProvider/SmoothScrollProvider";
 import { cn } from "@/shared/utils/cn.utils";
 import { DataFlowDetailPanel } from "./DataFlowDetailPanel";
+import { SWIMLANE_VISUALS } from "./dataFlowDiagram.constants";
 import { DATA_FLOW_DIAGRAM_STYLES } from "./dataFlowDiagram.styles";
 import {
   buildFlowEdges,
@@ -49,12 +56,15 @@ import {
 import type { DataFlowFlowNode } from "./dataFlowDiagram.utils";
 import { DataFlowFallbackFlow } from "./DataFlowFallbackFlow";
 import {
+  computeEdgePillPlacements,
   exportGraphAsMermaid,
+  extractJobLifecycle,
   normalizeDataFlowStories,
   validateAndLayoutDataFlow,
 } from "./dataFlowLayout.utils";
-import type { NormalizedDataFlowStep } from "./dataFlowLayout.utils";
+import type { DataFlowLane, NormalizedDataFlowStep } from "./dataFlowLayout.utils";
 import { DataFlowNodeCard } from "./DataFlowNodeCard";
+import { DataFlowNumberedEdge } from "./DataFlowNumberedEdge";
 import {
   createDataFlowInteractionStore,
   useDataFlowStoreState,
@@ -66,15 +76,23 @@ const NODE_TYPES: NodeTypes = {
   dataFlowNode: DataFlowNodeCard,
 };
 
+const EDGE_TYPES: EdgeTypes = {
+  numbered: DataFlowNumberedEdge,
+};
+
 const PRO_OPTIONS = { hideAttribution: true } as const;
 
 const FIT_VIEW_INIT_OPTIONS = {
-  padding: 0.28,
+  padding: 0.22,
+  minZoom: 0.2,
+  maxZoom: 1.05,
   duration: 0,
 } as const;
 
 const FIT_VIEW_OPTIONS = {
-  padding: 0.28,
+  padding: 0.22,
+  minZoom: 0.2,
+  maxZoom: 1.05,
   duration: 240,
 } as const;
 
@@ -293,7 +311,8 @@ function InteractiveDiagramCanvas({
   onTogglePlay,
   onOpenFullView,
 }: InteractiveDiagramCanvasProps) {
-  const { fitView, setCenter, zoomIn, zoomOut } = useReactFlow();
+  const { fitView, setCenter, getZoom, zoomIn, zoomOut } = useReactFlow();
+  const nodesInitialized = useNodesInitialized();
   const [copiedMermaid, setCopiedMermaid] = useState(false);
   const hasUserMovedRef = useRef(false);
   const prevStepIndexRef = useRef<number>(activeStepIndex);
@@ -319,10 +338,23 @@ function InteractiveDiagramCanvas({
 
   const handleInit = useCallback(
     (instance: ReactFlowInstance<DataFlowFlowNode, Edge>) => {
-      void instance.fitView(FIT_VIEW_INIT_OPTIONS);
+      window.requestAnimationFrame(() => {
+        void instance.fitView(FIT_VIEW_INIT_OPTIONS);
+      });
     },
     [],
   );
+
+  // Re-fit once custom nodes are measured in the DOM so outer nodes never clip
+  useEffect(() => {
+    if (!nodesInitialized || hasUserMovedRef.current) {
+      return;
+    }
+    const rafId = window.requestAnimationFrame(() => {
+      void fitView(FIT_VIEW_INIT_OPTIONS);
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [nodesInitialized, nodes, fitView]);
 
   const handleResetView = useCallback(() => {
     hasUserMovedRef.current = false;
@@ -364,14 +396,15 @@ function InteractiveDiagramCanvas({
       prevStepIndexRef.current = activeStepIndex;
       const targetNode = nodes.find((n) => n.id === step.nodeId);
       if (targetNode?.position) {
+        const currentZoom = Math.min(1, Math.max(0.55, getZoom()));
         void setCenter(
-          targetNode.position.x + 110,
+          targetNode.position.x + 112,
           targetNode.position.y + 36,
-          { zoom: 1, duration: 400 },
+          { zoom: currentZoom, duration: 400 },
         );
       }
     }
-  }, [activeStepIndex, isPlaying, nodes, steps, store, setCenter]);
+  }, [activeStepIndex, isPlaying, nodes, steps, store, setCenter, getZoom]);
 
   const handleCopyMermaid = useCallback(async () => {
     if (typeof navigator === "undefined" || !navigator.clipboard?.writeText) {
@@ -451,9 +484,19 @@ function InteractiveDiagramCanvas({
     [nodes, store, handleSelectNode, handleHoverNode],
   );
 
+  const edgePills = useMemo(
+    () => computeEdgePillPlacements(nodes, visibleEdges),
+    [nodes, visibleEdges],
+  );
+
   const flowEdges = useMemo(
-    () => buildFlowEdges(visibleEdges, activeStepEdgeIds),
-    [visibleEdges, activeStepEdgeIds],
+    () => buildFlowEdges(visibleEdges, activeStepEdgeIds, edgePills),
+    [visibleEdges, activeStepEdgeIds, edgePills],
+  );
+
+  const lifecycle = useMemo(
+    () => extractJobLifecycle(nodes, steps),
+    [nodes, steps],
   );
 
   const currentStep = steps[activeStepIndex] ?? steps[0];
@@ -471,19 +514,15 @@ function InteractiveDiagramCanvas({
         style={{ contain: "layout paint" }}
         className={cn(
           DATA_FLOW_DIAGRAM_STYLES.CANVAS_SHELL,
+          "flex flex-col",
           isFullView && "min-h-0 flex-1 rounded-none border-0 touch-none",
         )}
       >
-        <div className={DATA_FLOW_DIAGRAM_STYLES.TOP_BAR}>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface px-3 py-2">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className={DATA_FLOW_DIAGRAM_STYLES.HINT_PILL}>
               {labels.hintText}
             </span>
-            {lanes.length > 0 && (
-              <span className="hidden rounded-md border border-line bg-surface px-2.5 py-1 font-mono text-xs text-tertiary sm:inline-flex">
-                Lanes: {lanes.join(" → ")}
-              </span>
-            )}
           </div>
 
           <div className="pointer-events-auto flex items-center gap-1.5">
@@ -523,42 +562,78 @@ function InteractiveDiagramCanvas({
           </div>
         </div>
 
-        <ReactFlow
-          nodes={flowNodes}
-          edges={flowEdges}
-          nodeTypes={NODE_TYPES}
-          onInit={handleInit}
-          onMoveStart={(event) => {
-            if (event) {
-              hasUserMovedRef.current = true;
-            }
-          }}
-          nodesDraggable={false}
-          nodesConnectable={false}
-          elementsSelectable={true}
-          panOnDrag={true}
-          zoomOnScroll={isFullView}
-          panOnScroll={false}
-          zoomActivationKeyCode={isFullView ? null : "Control"}
-          zoomOnPinch={isFullView}
-          zoomOnDoubleClick={isFullView}
-          preventScrolling={isFullView}
-          proOptions={PRO_OPTIONS}
-          onPaneClick={() => store.setSelectedNodeId(null)}
-        >
+        {/* Derived lane header strip in normal flow above the canvas so node #1 never overlaps it */}
+        {lanes.length > 0 && (
+          <div
+            aria-label="Architecture swimlanes"
+            className="hidden flex-wrap gap-2 border-b border-line bg-surface-page px-3 py-2 sm:flex"
+          >
+            {(lanes as readonly DataFlowLane[]).map((lane) => {
+              const visual = SWIMLANE_VISUALS[lane];
+              const LaneIcon = visual.Icon;
+              return (
+                <div
+                  key={lane}
+                  className={cn(
+                    "flex flex-1 min-w-[120px] items-center gap-1.5 rounded-md border border-t-[3px] px-2.5 py-1.5 text-xs font-semibold",
+                    visual.borderClass,
+                    visual.topRuleClass,
+                    visual.tintClass,
+                    visual.headerTextClass,
+                  )}
+                >
+                  <LaneIcon aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+                  <span>{visual.label}</span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        <div className="relative min-h-0 flex-1">
+          <ReactFlow
+            nodes={flowNodes}
+            edges={flowEdges}
+            nodeTypes={NODE_TYPES}
+            edgeTypes={EDGE_TYPES}
+            fitView
+            fitViewOptions={FIT_VIEW_INIT_OPTIONS}
+            minZoom={0.2}
+            maxZoom={1.5}
+            onInit={handleInit}
+            className="bg-surface-page"
+            onMoveStart={(event) => {
+              if (event) {
+                hasUserMovedRef.current = true;
+              }
+            }}
+            nodesDraggable={false}
+            nodesConnectable={false}
+            elementsSelectable={true}
+            panOnDrag={true}
+            zoomOnScroll={isFullView}
+            panOnScroll={false}
+            zoomActivationKeyCode={isFullView ? null : "Control"}
+            zoomOnPinch={isFullView}
+            zoomOnDoubleClick={isFullView}
+            preventScrolling={isFullView}
+            proOptions={PRO_OPTIONS}
+            onPaneClick={() => store.setSelectedNodeId(null)}
+          >
           <Background
             variant={BackgroundVariant.Dots}
             gap={20}
             size={1}
-            color="rgba(20, 32, 26, 0.16)"
+            color="var(--line, rgba(20, 32, 26, 0.14))"
           />
           {isFullView && <Controls />}
           {isFullView && nodes.length > 8 && (
             <MiniMap className="hidden md:block" />
           )}
-        </ReactFlow>
+          </ReactFlow>
 
-        <DataFlowHoverTooltip nodes={nodes} store={store} />
+          <DataFlowHoverTooltip nodes={nodes} store={store} />
+        </div>
       </div>
 
       {/* Step Player pinned at bottom */}
@@ -617,6 +692,42 @@ function InteractiveDiagramCanvas({
             >
               <FiChevronRight className="h-4 w-4" />
             </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Job / State lifecycle strip (only shown when code has status values) */}
+      {!isFullView && lifecycle && (
+        <div
+          aria-label="Job state lifecycle"
+          className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-surface-1 px-4 py-2.5 text-xs"
+        >
+          <span className="font-mono font-semibold uppercase tracking-wider text-text-3">
+            Job lifecycle
+          </span>
+          <div className="flex flex-wrap items-center gap-1.5 font-mono">
+            {lifecycle.happyStates.map((state, idx) => (
+              <span key={state} className="inline-flex items-center gap-1.5">
+                <span className="rounded border border-line bg-surface-2 px-2 py-0.5 text-text-1">
+                  {state}
+                </span>
+                {idx < lifecycle.happyStates.length - 1 && (
+                  <span aria-hidden="true" className="text-text-3">
+                    →
+                  </span>
+                )}
+              </span>
+            ))}
+            {lifecycle.retryTarget && (
+              <span className="ml-1 rounded border border-sem-amber-border bg-sem-amber-bg px-2 py-0.5 text-sem-amber-text">
+                retry → {lifecycle.retryTarget}
+              </span>
+            )}
+            {lifecycle.terminalFailure && (
+              <span className="rounded border border-sem-red-border bg-sem-red-bg px-2 py-0.5 text-sem-red-text">
+                {lifecycle.terminalFailure}
+              </span>
+            )}
           </div>
         </div>
       )}

@@ -1,7 +1,22 @@
+import { getCachedNotes, setCachedNotes } from "@/lib/ai/cache.ai";
 import { validateNotesEvidence } from "@/lib/ai/evidence.validator";
-import { redactSecretsInText } from "@/lib/github/secrets.github";
+import {
+  getProviderEndpoint,
+  getProviderModelConfig,
+  PROMPT_VERSION,
+} from "@/lib/ai/models.ai";
+import {
+  isOverviewSectionWhyInvalid,
+  isOverviewWhyValid,
+} from "@/lib/ai/why.validator";
+import { buildTransformedRepoPayload } from "@/lib/github/transform.github";
 import { createLibError, PaliwanagLibError } from "@/lib/types/byok.types";
-import type { AiProvider, GenerationRequest } from "@/lib/types/byok.types";
+import type {
+  AiErrorKind,
+  AiProvider,
+  GenerationRequest,
+  LibErrorCode,
+} from "@/lib/types/byok.types";
 import type {
   ArchitectureFolderEntry,
   ConfidenceTag,
@@ -37,42 +52,70 @@ const DEFAULT_SECTION_TITLES: Record<StructuredNoteSectionKey, string> = {
   trade_offs: "Why — Key Trade-Offs & Decisions",
 };
 
-const OPENAI_ENDPOINT = "https://api.openai.com/v1/chat/completions";
-const OPENAI_MODEL = "gpt-4o-mini";
-
-const ANTHROPIC_ENDPOINT = "https://api.anthropic.com/v1/messages";
-const ANTHROPIC_MODEL = "claude-3-5-sonnet-latest";
-
-const GEMINI_ENDPOINT =
-  "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent";
-const GEMINI_MODEL = "gemini-3.5-flash-lite";
 const AI_FETCH_TIMEOUT_MS = 90_000;
+const MAX_RETRY_ATTEMPTS = 3;
+const MAX_RETRY_AFTER_WAIT_MS = 30_000;
+const RETRYABLE_HTTP_STATUSES = new Set([408, 500, 502, 503, 504, 529]);
+const QUOTA_BILLING_PATTERN =
+  /insufficient_quota|spend\s*limit|spend\s*cap|billing|credit|per[\s-]day|daily\s*quota|quota\s*exceeded|payment\s*required/i;
 
-const combineTimeoutSignal = (
-  signal: AbortSignal | undefined,
-  timeoutMs: number,
-): AbortSignal | undefined => {
-  if (typeof AbortSignal === "undefined" || typeof AbortSignal.timeout !== "function") {
-    return signal;
-  }
-  const timeoutSignal = AbortSignal.timeout(timeoutMs);
-  if (!signal) {
-    return timeoutSignal;
-  }
-  return typeof AbortSignal.any === "function"
-    ? AbortSignal.any([signal, timeoutSignal])
-    : signal;
+const defaultSleep = (ms: number, signal?: AbortSignal): Promise<void> =>
+  new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      const err = new Error("Aborted");
+      err.name = "AbortError";
+      reject(err);
+      return;
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, Math.max(0, ms));
+    const onAbort = () => {
+      clearTimeout(timer);
+      const err = new Error("Aborted");
+      err.name = "AbortError";
+      reject(err);
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+
+export const computeRetryDelayMs = (
+  attemptIndex: number,
+  randomFn: () => number = Math.random,
+): number => {
+  const cap = Math.min(8_000, 1_000 * 2 ** Math.max(0, attemptIndex));
+  return Math.floor(randomFn() * cap);
 };
 
-export const getProviderModelName = (provider: AiProvider): string => {
-  if (provider === "openai") {
-    return OPENAI_MODEL;
+export const parseRetryAfterMs = (headers: Headers): number | undefined => {
+  const msHeader = headers.get("retry-after-ms")?.trim();
+  if (msHeader) {
+    const parsedMs = Number(msHeader);
+    if (Number.isFinite(parsedMs) && parsedMs >= 0) {
+      return Math.ceil(parsedMs);
+    }
   }
-  if (provider === "anthropic") {
-    return ANTHROPIC_MODEL;
+
+  const retryAfter = headers.get("retry-after")?.trim();
+  if (!retryAfter) {
+    return undefined;
   }
-  return GEMINI_MODEL;
+  const numericSeconds = Number(retryAfter);
+  if (Number.isFinite(numericSeconds) && numericSeconds >= 0) {
+    return Math.ceil(numericSeconds * 1_000);
+  }
+  const parsedDate = Date.parse(retryAfter);
+  if (Number.isFinite(parsedDate)) {
+    return Math.max(0, parsedDate - Date.now());
+  }
+  return undefined;
 };
+
+export const getProviderModelName = (
+  provider: AiProvider,
+  modelOverride?: string,
+): string => modelOverride ?? getProviderModelConfig(provider).primaryModel;
 
 export const buildSynthesisSystemPrompt = (): string =>
   [
@@ -82,28 +125,12 @@ export const buildSynthesisSystemPrompt = (): string =>
     '1. Every claim and Q&A MUST carry a "tag" of either "found_in_code" (directly supported by a supplied file; include exact "fileRef" and an exact verbatim snippet in "evidence.snippet" when possible) or "inferred" (reasonable engineering deduction not explicitly proven in the files).',
     "2. Never fabricate files, snippets, metrics, or behavior that contradict the code.",
     "3. Return ONLY valid JSON (no markdown commentary) with this shape:",
-    '{ "tldr": { "oneLiner": string, "pitch30s": string }, "architecture": { "folderTree": [ { "path": string, "purpose": string } ], "requestLifecycle": string }, "readFirst": [ { "path": string, "why": string, "readTime": string } ], "glossary": [ { "term": string, "definition": string } ], "gaps": [ string ], "sections": [ { "key": "overview" | "stack" | "data_flow" | "trade_offs", "title": string, "summary": string, "items": [ { "title": string, "detail": string, "fileRef"?: string, "tag": "found_in_code" | "inferred", "alternativeConsidered"?: string, "whatWouldChangeNext"?: string, "evidence"?: { "fileRef": string, "lineStart"?: number, "lineEnd"?: number, "snippet"?: string } } ], "dataFlow"?: { "nodes": [ { "id": string, "title": string, "subtitle"?: string, "kind"?: "client" | "api" | "database" | "worker" | "queue" | "retry" | "service", "summary": string, "explanation": string, "codeSnippet"?: string, "codeLanguage"?: string, "interviewTakeaway": string, "fileRef"?: string, "tag"?: "found_in_code" | "inferred" } ], "edges": [ { "id": string, "source": string, "target": string, "label"?: string } ] } } ], "qas": [ { "id": string, "question": string, "shortAnswer30s"?: string, "answer": string, "followUp"?: string, "difficulty"?: "Foundational" | "Intermediate" | "Deep-dive", "fileRef"?: string, "tag": "found_in_code" | "inferred", "evidence"?: { "fileRef": string, "lineStart"?: number, "lineEnd"?: number, "snippet"?: string } } ] }',
-    '4. Include all 4 sections ("overview", "stack", "data_flow", "trade_offs") and 10 high-signal interview Q&As in "qas". For "data_flow", also include a concise "dataFlow" directed acyclic graph (DAG) of 3-5 nodes ordered in execution order from Entry / Source -> Transform / Validation -> Processing / Logic -> Storage / Output. Do NOT emit circular or bidirectional edges (never emit both A -> B and B -> A). Every edge MUST have a concise directional label describing what data moves (e.g., "validated payload", "SQL query", "JSON response").',
+    '{ "tldr": { "oneLiner": string, "pitch30s": string }, "architecture": { "folderTree": [ { "path": string, "purpose": string } ], "requestLifecycle": string }, "readFirst": [ { "path": string, "why": string, "readTime": string } ], "glossary": [ { "term": string, "definition": string } ], "gaps": [ string ], "sections": [ { "key": "overview" | "stack" | "data_flow" | "trade_offs", "title": string, "summary": string, "items": [ { "title": string, "detail": string, "fileRef"?: string, "tag": "found_in_code" | "inferred", "alternativeConsidered"?: string, "whatYouGiveUp"?: string, "whatWouldChangeNext"?: string, "evidence"?: { "fileRef": string, "lineStart"?: number, "lineEnd"?: number, "snippet"?: string } } ], "dataFlow"?: { "nodes": [ { "id": string, "title": string, "subtitle"?: string, "kind"?: "client" | "api" | "database" | "worker" | "queue" | "retry" | "service", "summary": string, "explanation": string, "codeSnippet"?: string, "codeLanguage"?: string, "interviewTakeaway": string, "fileRef"?: string, "tag"?: "found_in_code" | "inferred" } ], "edges": [ { "id": string, "source": string, "target": string, "label"?: string } ] } } ], "qas": [ { "id": string, "question": string, "shortAnswer30s"?: string, "answer": string, "followUp"?: string, "difficulty"?: "Foundational" | "Intermediate" | "Deep-dive", "fileRef"?: string, "tag": "found_in_code" | "inferred", "evidence"?: { "fileRef": string, "lineStart"?: number, "lineEnd"?: number, "snippet"?: string } } ] }',
+    '4. Include all 4 sections ("overview", "stack", "data_flow", "trade_offs") and 10 high-signal interview Q&As in "qas". For "overview", provide 3 items in order (WHAT, HOW, WHY): the 3rd item (WHY) MUST state a genuine engineering rationale (1-2 sentences from an engineer\'s point of view explaining why this design/decision is right or what problem it avoids—never start with "What" and never repeat the overview summary). For "data_flow", also include a concise "dataFlow" directed acyclic graph (DAG) of 3-5 nodes ordered in execution order from Entry / Source -> Transform / Validation -> Processing / Logic -> Storage / Output. Do NOT emit circular or bidirectional edges (never emit both A -> B and B -> A). Every edge MUST have a concise directional label describing what data moves (e.g., "validated payload", "SQL query", "JSON response").',
   ].join("\n");
 
-export const buildRepoContextPrompt = (repo: ScannedRepo): string => {
-  const fileBlocks = repo.highSignalFiles.map((file) => {
-    const body = file.content?.trim()
-      ? redactSecretsInText(file.content).text
-      : "[Content omitted or empty]";
-    return `--- FILE: ${file.path} (${file.signalReason}) ---\n${body}`;
-  });
-
-  return [
-    `Repository: ${repo.owner}/${repo.name} (${repo.url})`,
-    `Default branch: ${repo.defaultBranch}`,
-    ...(repo.commitSha ? [`Commit SHA: ${repo.commitSha}`] : []),
-    `High-signal files queued: ${repo.highSignalFiles.length} of ${repo.totalFilesScanned} total files`,
-    `Token budget used: ${repo.queuedTokens} / ${repo.tokenBudgetCap}${repo.isTruncated ? " (truncated)" : ""}`,
-    "",
-    ...fileBlocks,
-  ].join("\n");
-};
+export const buildRepoContextPrompt = (repo: ScannedRepo): string =>
+  buildTransformedRepoPayload(repo).promptText;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -345,6 +372,7 @@ const parseNoteItem = (raw: unknown): NoteItem | null => {
   const fileRef = nonEmptyString(raw.fileRef) ?? evidence?.fileRef;
   const tag: ConfidenceTag = isConfidenceTag(raw.tag) ? raw.tag : "inferred";
   const alternativeConsidered = nonEmptyString(raw.alternativeConsidered);
+  const whatYouGiveUp = nonEmptyString(raw.whatYouGiveUp);
   const whatWouldChangeNext = nonEmptyString(raw.whatWouldChangeNext);
 
   if (!title || !detail) {
@@ -358,6 +386,7 @@ const parseNoteItem = (raw: unknown): NoteItem | null => {
     ...(fileRef ? { fileRef } : {}),
     ...(evidence ? { evidence } : {}),
     ...(alternativeConsidered ? { alternativeConsidered } : {}),
+    ...(whatYouGiveUp ? { whatYouGiveUp } : {}),
     ...(whatWouldChangeNext ? { whatWouldChangeNext } : {}),
   };
 };
@@ -463,6 +492,7 @@ const assembleNotes = (
   repo: ScannedRepo,
   provider: AiProvider,
   partialNote?: string,
+  modelOverride?: string,
 ): GeneratedNotes => {
   const tldr = parseTldr(parsed.tldr);
   const architecture = parseArchitecture(parsed.architecture);
@@ -474,7 +504,7 @@ const assembleNotes = (
     repoFullName: `${repo.owner}/${repo.name}`,
     generatedAt: new Date().toISOString(),
     provider,
-    model: getProviderModelName(provider),
+    model: getProviderModelName(provider, modelOverride),
     branch: repo.defaultBranch,
     ...(repo.commitSha ? { commitSha: repo.commitSha } : {}),
     filesAnalyzed: repo.highSignalFiles.length,
@@ -494,6 +524,7 @@ export const parseAndValidateNotesJson = (
   rawText: string,
   repo: ScannedRepo,
   provider: AiProvider,
+  modelOverride?: string,
 ): GeneratedNotes => {
   let parsed: unknown;
   try {
@@ -537,13 +568,14 @@ export const parseAndValidateNotesJson = (
     });
   }
 
-  return assembleNotes(parsed, sections, qas, repo, provider);
+  return assembleNotes(parsed, sections, qas, repo, provider, undefined, modelOverride);
 };
 
 export const trySalvagePartialNotes = (
   rawText: string,
   repo: ScannedRepo,
   provider: AiProvider,
+  modelOverride?: string,
 ): GeneratedNotes | null => {
   let parsed: unknown;
   try {
@@ -576,7 +608,7 @@ export const trySalvagePartialNotes = (
       ? `Partial generation: ${missingParts.join(" and ")} could not be parsed from the provider response. Review what was recovered or regenerate.`
       : undefined;
 
-  return assembleNotes(parsed, sections, qas, repo, provider, partialNote);
+  return assembleNotes(parsed, sections, qas, repo, provider, partialNote, modelOverride);
 };
 
 const isAbortError = (error: unknown): boolean =>
@@ -618,59 +650,126 @@ const extractProviderErrorDetail = async (
   }
 };
 
-const mapProviderHttpError = (
+export interface ClassifiedProviderError {
+  readonly kind: AiErrorKind;
+  readonly code: LibErrorCode;
+  readonly status?: number;
+  readonly retryAfterMs?: number;
+  readonly message: string;
+  readonly retryable: boolean;
+}
+
+export const classifyProviderHttpError = (
   provider: AiProvider,
   status: number,
-  detail?: string | null,
-): PaliwanagLibError => {
+  detail: string | null,
+  headers: Headers,
+): ClassifiedProviderError => {
   const detailSuffix = detail ? ` (${detail})` : "";
 
   if (status === 401 || status === 403) {
-    return createLibError({
+    return {
+      kind: "auth",
       code: "INVALID_API_KEY",
+      status,
       message: `Your ${provider} API key was rejected or expired.${detailSuffix} Double-check the key on /key and try again.`,
       retryable: false,
-    });
+    };
   }
 
-  if (status === 402 || status === 429) {
-    return createLibError({
+  if (status === 402) {
+    return {
+      kind: "quota_billing",
       code: "RATE_LIMITED",
-      message:
-        status === 402
-          ? `Your ${provider} account has no remaining quota or billing credit.${detailSuffix} Check your provider billing dashboard.`
-          : `Rate limit or quota reached on ${provider}.${detailSuffix} Wait a moment or switch providers and retry.`,
-      retryable: true,
-    });
+      status,
+      message: `Your ${provider} account has no remaining quota or billing credit.${detailSuffix} Check your provider billing dashboard.`,
+      retryable: false,
+    };
   }
 
-  return createLibError({
+  if (status === 429) {
+    if (detail && QUOTA_BILLING_PATTERN.test(detail)) {
+      return {
+        kind: "quota_billing",
+        code: "RATE_LIMITED",
+        status,
+        message: `Your ${provider} API quota or spend cap is exhausted.${detailSuffix} Check billing or switch providers.`,
+        retryable: false,
+      };
+    }
+
+    const retryAfterMs = parseRetryAfterMs(headers);
+    return {
+      kind: "rate_limit_temp",
+      code: "RATE_LIMITED",
+      status,
+      retryAfterMs,
+      message: `Rate limit reached on ${provider}.${detailSuffix} Wait a moment or switch providers and retry.`,
+      retryable: true,
+    };
+  }
+
+  if (status === 400 || status === 404 || status === 413) {
+    return {
+      kind: "bad_request",
+      code: "AI_PROVIDER_ERROR",
+      status,
+      message: `${provider} API returned HTTP ${status}${detail ? `: ${detail}` : "."} Check the model or payload size, or copy the prompt pack instead.`,
+      retryable: false,
+    };
+  }
+
+  if (RETRYABLE_HTTP_STATUSES.has(status)) {
+    return {
+      kind: "busy",
+      code: "AI_PROVIDER_ERROR",
+      status,
+      message: `${provider} API returned HTTP ${status}${detail ? `: ${detail}` : "."} Retry in a moment or try the lighter fallback model.`,
+      retryable: true,
+    };
+  }
+
+  return {
+    kind: status >= 500 ? "busy" : "bad_request",
     code: "AI_PROVIDER_ERROR",
+    status,
     message: `${provider} API returned HTTP ${status}${detail ? `: ${detail}` : "."} Retry in a moment or copy the prompt pack instead.`,
     retryable: status >= 500,
-  });
+  };
 };
 
-const requestProviderText = async (
+interface ProviderRequestOptions {
+  readonly provider: AiProvider;
+  readonly apiKey: string;
+  readonly systemPrompt: string;
+  readonly userPrompt: string;
+  readonly signal?: AbortSignal;
+  readonly modelOverride?: string;
+  readonly onAttempt?: (attempt: number, maxAttempts: number) => void;
+  readonly sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
+}
+
+const buildProviderFetchInit = (
   provider: AiProvider,
   apiKey: string,
+  modelId: string,
   systemPrompt: string,
   userPrompt: string,
-  signal?: AbortSignal,
-): Promise<string> => {
-  let response: Response;
-  const requestSignal = combineTimeoutSignal(signal, AI_FETCH_TIMEOUT_MS);
+  signal: AbortSignal,
+): { readonly endpoint: string; readonly init: RequestInit } => {
+  const endpoint = getProviderEndpoint(provider, modelId);
 
-  try {
-    if (provider === "openai") {
-      response = await fetch(OPENAI_ENDPOINT, {
+  if (provider === "openai") {
+    return {
+      endpoint,
+      init: {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${apiKey}`,
         },
         body: JSON.stringify({
-          model: OPENAI_MODEL,
+          model: modelId,
           response_format: { type: "json_object" },
           temperature: 0.2,
           messages: [
@@ -678,10 +777,15 @@ const requestProviderText = async (
             { role: "user", content: userPrompt },
           ],
         }),
-        signal: requestSignal,
-      });
-    } else if (provider === "anthropic") {
-      response = await fetch(ANTHROPIC_ENDPOINT, {
+        signal,
+      },
+    };
+  }
+
+  if (provider === "anthropic") {
+    return {
+      endpoint,
+      init: {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -690,65 +794,209 @@ const requestProviderText = async (
           "anthropic-dangerous-direct-browser-access": "true",
         },
         body: JSON.stringify({
-          model: ANTHROPIC_MODEL,
+          model: modelId,
           max_tokens: 4096,
           temperature: 0.2,
           system: systemPrompt,
           messages: [{ role: "user", content: userPrompt }],
         }),
-        signal: requestSignal,
-      });
-    } else {
-      response = await fetch(GEMINI_ENDPOINT, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": apiKey,
+        signal,
+      },
+    };
+  }
+
+  return {
+    endpoint,
+    init: {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": apiKey,
+      },
+      body: JSON.stringify({
+        systemInstruction: {
+          parts: [{ text: systemPrompt }],
         },
-        body: JSON.stringify({
-          systemInstruction: {
-            parts: [{ text: systemPrompt }],
+        contents: [
+          {
+            role: "user",
+            parts: [{ text: userPrompt }],
           },
-          contents: [
-            {
-              role: "user",
-              parts: [{ text: userPrompt }],
-            },
-          ],
-          generationConfig: {
-            temperature: 0.2,
-            responseMimeType: "application/json",
-          },
-        }),
-        signal: requestSignal,
-      });
-    }
-  } catch (error) {
-    if (isAbortError(error)) {
+        ],
+        generationConfig: {
+          temperature: 0.2,
+          responseMimeType: "application/json",
+        },
+      }),
+      signal,
+    },
+  };
+};
+
+const requestWithRetry = async ({
+  provider,
+  apiKey,
+  systemPrompt,
+  userPrompt,
+  signal,
+  modelOverride,
+  onAttempt,
+  sleep = defaultSleep,
+}: ProviderRequestOptions): Promise<Response> => {
+  const modelId = getProviderModelName(provider, modelOverride);
+  let networkRetriesUsed = 0;
+
+  for (let attempt = 1; attempt <= MAX_RETRY_ATTEMPTS; attempt += 1) {
+    if (signal?.aborted) {
       throw createLibError({
         code: "ABORTED",
+        errorKind: "aborted",
+        provider,
+        model: modelId,
         message: "Note generation was cancelled.",
+        retryable: false,
+      });
+    }
+
+    onAttempt?.(attempt, MAX_RETRY_ATTEMPTS);
+
+    const attemptController = new AbortController();
+    let timedOut = false;
+    const onOuterAbort = () => attemptController.abort();
+    signal?.addEventListener("abort", onOuterAbort, { once: true });
+    const timeoutId = setTimeout(() => {
+      timedOut = true;
+      attemptController.abort();
+    }, AI_FETCH_TIMEOUT_MS);
+
+    let response: Response;
+    try {
+      const { endpoint, init } = buildProviderFetchInit(
+        provider,
+        apiKey,
+        modelId,
+        systemPrompt,
+        userPrompt,
+        attemptController.signal,
+      );
+      response = await fetch(endpoint, init);
+    } catch (error) {
+      clearTimeout(timeoutId);
+      signal?.removeEventListener("abort", onOuterAbort);
+
+      if (timedOut || (error instanceof Error && error.name === "TimeoutError")) {
+        throw createLibError({
+          code: "AI_PROVIDER_ERROR",
+          errorKind: "timeout",
+          provider,
+          model: modelId,
+          message: `${provider} took longer than 90 seconds to respond. Retry or try the lighter fallback model.`,
+          retryable: false,
+        });
+      }
+
+      if (signal?.aborted || isAbortError(error)) {
+        throw createLibError({
+          code: "ABORTED",
+          errorKind: "aborted",
+          provider,
+          model: modelId,
+          message: "Note generation was cancelled.",
+          retryable: false,
+        });
+      }
+
+      // Network / CORS TypeError: retry once, then surface actionable error
+      if (networkRetriesUsed < 1 && attempt < MAX_RETRY_ATTEMPTS) {
+        networkRetriesUsed += 1;
+        await sleep(computeRetryDelayMs(attempt - 1), signal);
+        continue;
+      }
+
+      const isOffline =
+        typeof navigator !== "undefined" && navigator.onLine === false;
+
+      throw createLibError({
+        code: "NETWORK_ERROR",
+        errorKind: "network",
+        provider,
+        model: modelId,
+        message: isOffline
+          ? "You appear to be offline. Reconnect to the internet and try generating notes again."
+          : `Unable to reach the ${provider} API directly from your browser (network or CORS error). Check your connection, try another provider, or use "Copy prompt pack".`,
         retryable: true,
       });
     }
 
-    const isOffline =
-      typeof navigator !== "undefined" && navigator.onLine === false;
+    clearTimeout(timeoutId);
+    signal?.removeEventListener("abort", onOuterAbort);
+
+    if (response.ok) {
+      return response;
+    }
+
+    const detail = await extractProviderErrorDetail(response, apiKey);
+    const classified = classifyProviderHttpError(
+      provider,
+      response.status,
+      detail,
+      response.headers,
+    );
+
+    const shouldRetry =
+      classified.retryable &&
+      attempt < MAX_RETRY_ATTEMPTS &&
+      !(
+        classified.kind === "rate_limit_temp" &&
+        classified.retryAfterMs !== undefined &&
+        classified.retryAfterMs > MAX_RETRY_AFTER_WAIT_MS
+      );
+
+    if (shouldRetry) {
+      const waitMs =
+        classified.retryAfterMs ?? computeRetryDelayMs(attempt - 1);
+      try {
+        await sleep(waitMs, signal);
+      } catch {
+        throw createLibError({
+          code: "ABORTED",
+          errorKind: "aborted",
+          provider,
+          model: modelId,
+          message: "Note generation was cancelled.",
+          retryable: false,
+        });
+      }
+      continue;
+    }
 
     throw createLibError({
-      code: "NETWORK_ERROR",
-      message: isOffline
-        ? "You appear to be offline. Reconnect to the internet and try generating notes again."
-        : `Unable to reach the ${provider} API directly from your browser (network or CORS error). Check your connection, try another provider, or use "Copy prompt pack".`,
-      retryable: true,
+      code: classified.code,
+      errorKind: classified.kind,
+      status: classified.status,
+      retryAfterMs: classified.retryAfterMs,
+      provider,
+      model: modelId,
+      message: classified.message,
+      retryable: classified.retryable,
     });
   }
 
-  if (!response.ok) {
-    const detail = await extractProviderErrorDetail(response, apiKey);
-    throw mapProviderHttpError(provider, response.status, detail);
-  }
+  throw createLibError({
+    code: "AI_PROVIDER_ERROR",
+    errorKind: "busy",
+    provider,
+    model: modelId,
+    message: `${provider} did not respond after ${MAX_RETRY_ATTEMPTS} attempts.`,
+    retryable: true,
+  });
+};
 
+const requestProviderText = async (
+  options: ProviderRequestOptions,
+): Promise<string> => {
+  const response = await requestWithRetry(options);
+  const { provider } = options;
   const data: unknown = await response.json();
 
   if (provider === "openai" && isRecord(data) && Array.isArray(data.choices)) {
@@ -808,34 +1056,128 @@ export const generateInterviewNotes = async ({
   provider,
   apiKey,
   signal,
+  modelOverride,
+  bypassCache = false,
+  onAttempt,
+  sleep,
 }: GenerationRequest): Promise<GeneratedNotes> => {
   const trimmedKey = apiKey.trim();
+  const resolvedModel = getProviderModelName(provider, modelOverride);
   if (!trimmedKey) {
     throw createLibError({
       code: "INVALID_API_KEY",
+      errorKind: "auth",
+      provider,
+      model: resolvedModel,
       message: `Provide a valid ${provider} API key before generating notes.`,
       retryable: false,
     });
   }
 
   const systemPrompt = buildSynthesisSystemPrompt();
-  const userPrompt = buildRepoContextPrompt(repo);
+  const preparedPayload = buildTransformedRepoPayload(repo);
+  const userPrompt = preparedPayload.promptText;
 
-  const attemptParse = (rawText: string): GeneratedNotes => {
-    const parsed = parseAndValidateNotesJson(rawText, repo, provider);
-    return validateNotesEvidence(parsed, repo);
+  const cacheKeyParams = {
+    repoFullName: `${repo.owner}/${repo.name}`,
+    commitSha: repo.commitSha,
+    provider,
+    model: resolvedModel,
+    promptVersion: PROMPT_VERSION,
+    sentPayload: userPrompt,
   };
 
-  const firstRaw = await requestProviderText(
+  if (!bypassCache) {
+    const cached = getCachedNotes(cacheKeyParams);
+    if (cached) {
+      return cached;
+    }
+  }
+
+  const attemptParse = (rawText: string): GeneratedNotes => {
+    const parsed = parseAndValidateNotesJson(
+      rawText,
+      repo,
+      provider,
+      modelOverride,
+    );
+    return validateNotesEvidence(parsed, repo, preparedPayload.transformedByPath);
+  };
+
+  const repairOverviewWhy = async (
+    notes: GeneratedNotes,
+  ): Promise<GeneratedNotes> => {
+    const overviewIdx = notes.sections.findIndex((s) => s.key === "overview");
+    if (overviewIdx === -1) {
+      return notes;
+    }
+    const overviewSection = notes.sections[overviewIdx];
+    if (!isOverviewSectionWhyInvalid(overviewSection)) {
+      return notes;
+    }
+
+    const [whatItem, howItem] = overviewSection.items;
+    let repairedWhy: NoteItem | null = null;
+
+    try {
+      const repairPrompt = [
+        `Repository: ${repo.owner}/${repo.name}`,
+        `Overview summary: ${overviewSection.summary}`,
+        whatItem ? `WHAT: ${whatItem.title} — ${whatItem.detail}` : "",
+        howItem ? `HOW: ${howItem.title} — ${howItem.detail}` : "",
+        'Generate ONLY the missing or duplicate WHY item as JSON: { "title": string, "detail": string, "tag": "found_in_code" | "inferred" }.',
+        'It must explain why this design/decision is right or what problem it avoids in 1-2 sentences from an engineer\'s perspective. Do not start with "What" and do not repeat the summary.',
+      ]
+        .filter(Boolean)
+        .join("\n");
+
+      const raw = await requestProviderText({
+        provider,
+        apiKey: trimmedKey,
+        systemPrompt,
+        userPrompt: repairPrompt,
+        signal,
+        modelOverride,
+        sleep,
+      });
+      const parsed: unknown = JSON.parse(stripCodeFences(raw));
+      const candidate = parseNoteItem(parsed);
+      if (
+        candidate &&
+        isOverviewWhyValid(candidate, overviewSection.summary, whatItem)
+      ) {
+        repairedWhy = candidate;
+      }
+    } catch {
+      repairedWhy = null;
+    }
+
+    const nextItems = overviewSection.items.slice(0, 2);
+    if (repairedWhy) {
+      nextItems.push(repairedWhy);
+    }
+
+    const nextSections = notes.sections.map((section, idx) =>
+      idx === overviewIdx ? { ...section, items: nextItems } : section,
+    );
+    return { ...notes, sections: nextSections };
+  };
+
+  const firstRaw = await requestProviderText({
     provider,
-    trimmedKey,
+    apiKey: trimmedKey,
     systemPrompt,
     userPrompt,
     signal,
-  );
+    modelOverride,
+    onAttempt,
+    sleep,
+  });
 
   try {
-    return attemptParse(firstRaw);
+    const finalNotes = await repairOverviewWhy(attemptParse(firstRaw));
+    setCachedNotes(cacheKeyParams, finalNotes, repo.isPrivate);
+    return finalNotes;
   } catch (firstError) {
     if (
       !(firstError instanceof PaliwanagLibError) ||
@@ -846,23 +1188,32 @@ export const generateInterviewNotes = async ({
 
     // Retry once with a stricter JSON reminder on malformed/incomplete JSON.
     const retryPrompt = `${userPrompt}\n\nIMPORTANT: Your previous response was not valid or complete JSON. Return ONLY a single valid JSON object with all 4 sections ("overview", "stack", "data_flow", "trade_offs") and "qas".`;
-    const retryRaw = await requestProviderText(
+    const retryRaw = await requestProviderText({
       provider,
-      trimmedKey,
+      apiKey: trimmedKey,
       systemPrompt,
-      retryPrompt,
+      userPrompt: retryPrompt,
       signal,
-    );
+      modelOverride,
+      onAttempt,
+      sleep,
+    });
 
     try {
-      return attemptParse(retryRaw);
+      const finalNotes = await repairOverviewWhy(attemptParse(retryRaw));
+      setCachedNotes(cacheKeyParams, finalNotes, repo.isPrivate);
+      return finalNotes;
     } catch (retryError) {
       const salvaged =
-        trySalvagePartialNotes(retryRaw, repo, provider) ??
-        trySalvagePartialNotes(firstRaw, repo, provider);
+        trySalvagePartialNotes(retryRaw, repo, provider, modelOverride) ??
+        trySalvagePartialNotes(firstRaw, repo, provider, modelOverride);
 
       if (salvaged) {
-        return validateNotesEvidence(salvaged, repo);
+        return validateNotesEvidence(
+          salvaged,
+          repo,
+          preparedPayload.transformedByPath,
+        );
       }
 
       throw retryError;

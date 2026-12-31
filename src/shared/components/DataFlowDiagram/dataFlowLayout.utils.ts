@@ -9,39 +9,273 @@ import type {
 
 export const MIN_DATA_FLOW_NODES = 3;
 export const MAX_DATA_FLOW_NODES = 14;
+export const DATA_FLOW_NODE_WIDTH = 224;
+export const DATA_FLOW_NODE_HEIGHT = 72;
+export const DATA_FLOW_PILL_SIZE = 22;
 
-export type DataFlowLane = "Client" | "API" | "Queue / DB" | "Worker" | "External";
+export type DataFlowLane =
+  | "Browser UI"
+  | "API"
+  | "Postgres"
+  | "Datastore"
+  | "Worker"
+  | "External API";
 
 const LANE_ORDER: readonly DataFlowLane[] = [
-  "Client",
+  "Browser UI",
   "API",
-  "Queue / DB",
+  "Postgres",
+  "Datastore",
   "Worker",
-  "External",
+  "External API",
 ];
 
-const KIND_TO_LANE: Record<DataFlowNodeKind, DataFlowLane> = {
-  client: "Client",
-  api: "API",
-  database: "Queue / DB",
-  queue: "Queue / DB",
-  worker: "Worker",
-  retry: "Worker",
-  service: "External",
-};
+const COL_GAP = 290;
+const ROW_GAP = 104;
+const LANE_HEADER_HEIGHT = 44;
+const LANE_PADDING_Y = 28;
+const LANE_GAP = 24;
+const CANVAS_PAD_X = 48;
+const CANVAS_PAD_Y = 32;
 
-const COL_GAP = 350;
-const ROW_GAP = 168;
+export interface BoundingBox {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+export interface EdgePillPlacement {
+  readonly edgeId: string;
+  readonly stepNumber: number;
+  readonly x: number;
+  readonly y: number;
+  readonly dx: number;
+  readonly dy: number;
+}
+
+export interface SwimlaneBand {
+  readonly lane: DataFlowLane;
+  readonly y: number;
+  readonly height: number;
+}
 
 export interface LayoutedDataFlow {
   readonly nodes: readonly DataFlowNodeItem[];
   readonly edges: readonly DataFlowEdgeItem[];
   readonly lanes: readonly DataFlowLane[];
+  readonly laneBands: readonly SwimlaneBand[];
+  readonly edgePills: readonly EdgePillPlacement[];
   readonly collapsedCount: number;
 }
 
-export const getNodeLane = (kind?: DataFlowNodeKind): DataFlowLane =>
-  kind ? KIND_TO_LANE[kind] : "API";
+export const getNodeLane = (
+  kind?: DataFlowNodeKind,
+  node?: Pick<DataFlowNodeItem, "title" | "subtitle">,
+): DataFlowLane => {
+  if (kind === "client") {
+    return "Browser UI";
+  }
+  if (kind === "api") {
+    return "API";
+  }
+  if (kind === "database" || kind === "queue") {
+    const label = `${node?.title ?? ""} ${node?.subtitle ?? ""}`.toLowerCase();
+    return label.includes("postgres") || label.includes("sql")
+      ? "Postgres"
+      : "Datastore";
+  }
+  if (kind === "worker" || kind === "retry") {
+    return "Worker";
+  }
+  if (kind === "service") {
+    return "External API";
+  }
+  return "API";
+};
+
+export interface JobLifecycleSummary {
+  readonly happyStates: readonly string[];
+  readonly retryTarget?: string;
+  readonly terminalFailure?: string;
+}
+
+const KNOWN_STATUS_ORDER = [
+  "pending",
+  "queued",
+  "processing",
+  "running",
+  "completed",
+  "done",
+  "failed",
+  "dead",
+] as const;
+
+/**
+ * Extracts a job/state lifecycle strip only when status values actually appear
+ * in the flow steps or node descriptions.
+ */
+export const extractJobLifecycle = (
+  nodes: readonly DataFlowNodeItem[],
+  steps: readonly NormalizedDataFlowStep[],
+): JobLifecycleSummary | null => {
+  const found = new Set<string>();
+
+  for (const step of steps) {
+    for (const obj of [step.dataIn, step.dataOut]) {
+      if (obj && typeof obj.status === "string" && obj.status.trim()) {
+        found.add(obj.status.trim().toLowerCase());
+      }
+    }
+  }
+
+  const combinedText = [
+    ...nodes.map((n) => `${n.summary} ${n.explanation} ${n.codeSnippet ?? ""}`),
+    ...steps.map((s) => `${s.plain} ${s.technical}`),
+  ]
+    .join(" ")
+    .toLowerCase();
+
+  for (const status of KNOWN_STATUS_ORDER) {
+    if (
+      new RegExp(`['"\`]${status}['"\`]|status\\s*=\\s*['"]${status}['"]`, "i").test(
+        combinedText,
+      )
+    ) {
+      found.add(status);
+    }
+  }
+
+  if (found.size < 2) {
+    return null;
+  }
+
+  const happyStates: string[] = [];
+  if (found.has("pending")) happyStates.push("pending");
+  else if (found.has("queued")) happyStates.push("queued");
+
+  if (found.has("processing")) happyStates.push("processing");
+  else if (found.has("running")) happyStates.push("running");
+
+  if (found.has("completed")) happyStates.push("completed");
+  else if (found.has("done")) happyStates.push("done");
+  else if (happyStates.includes("processing")) happyStates.push("completed");
+
+  const retryTarget =
+    happyStates[0] && /retry|backoff|reschedule/i.test(combinedText)
+      ? happyStates[0]
+      : undefined;
+  const terminalFailure = found.has("dead")
+    ? "dead"
+    : found.has("failed")
+      ? "failed"
+      : undefined;
+
+  return happyStates.length >= 2
+    ? { happyStates, retryTarget, terminalFailure }
+    : null;
+};
+
+export const boxesOverlap = (
+  a: BoundingBox,
+  b: BoundingBox,
+  margin = 0,
+): boolean =>
+  a.x - margin < b.x + b.width &&
+  a.x + a.width + margin > b.x &&
+  a.y - margin < b.y + b.height &&
+  a.y + a.height + margin > b.y;
+
+export const computeEdgePillPlacements = (
+  nodes: readonly DataFlowNodeItem[],
+  edges: readonly DataFlowEdgeItem[],
+): readonly EdgePillPlacement[] => {
+  const nodeById = new Map(nodes.map((node) => [node.id, node]));
+  const nodeBoxes: BoundingBox[] = nodes.map((node) => ({
+    x: node.position?.x ?? 0,
+    y: node.position?.y ?? 0,
+    width: DATA_FLOW_NODE_WIDTH,
+    height: DATA_FLOW_NODE_HEIGHT,
+  }));
+
+  const placedPillBoxes: BoundingBox[] = [];
+  const placements: EdgePillPlacement[] = [];
+
+  const candidateOffsets: readonly (readonly [number, number])[] = [
+    [0, 0],
+    [0, -28],
+    [0, 28],
+    [0, -56],
+    [0, 56],
+    [-30, -28],
+    [30, 28],
+    [-30, 28],
+    [30, -28],
+    [0, -84],
+    [0, 84],
+    [-60, 0],
+    [60, 0],
+  ];
+
+  edges.forEach((edge, index) => {
+    const sourceNode = nodeById.get(edge.source);
+    const targetNode = nodeById.get(edge.target);
+    const sx = (sourceNode?.position?.x ?? 0) + DATA_FLOW_NODE_WIDTH;
+    const sy = (sourceNode?.position?.y ?? 0) + DATA_FLOW_NODE_HEIGHT / 2;
+    const tx = targetNode?.position?.x ?? 0;
+    const ty = (targetNode?.position?.y ?? 0) + DATA_FLOW_NODE_HEIGHT / 2;
+
+    const midX = (sx + tx) / 2;
+    const midY = (sy + ty) / 2;
+
+    let chosenDx = 0;
+    let chosenDy = 0;
+    let foundClear = false;
+
+    for (const [dx, dy] of candidateOffsets) {
+      const box: BoundingBox = {
+        x: midX + dx - DATA_FLOW_PILL_SIZE / 2,
+        y: midY + dy - DATA_FLOW_PILL_SIZE / 2,
+        width: DATA_FLOW_PILL_SIZE,
+        height: DATA_FLOW_PILL_SIZE,
+      };
+
+      const hitsNode = nodeBoxes.some((nb) => boxesOverlap(box, nb, 8));
+      const hitsPill = placedPillBoxes.some((pb) => boxesOverlap(box, pb, 6));
+      if (!hitsNode && !hitsPill) {
+        chosenDx = dx;
+        chosenDy = dy;
+        foundClear = true;
+        break;
+      }
+    }
+
+    if (!foundClear) {
+      // Deterministic vertical fallback below any stack
+      chosenDy = -96 - index * 28;
+    }
+
+    const finalX = midX + chosenDx;
+    const finalY = midY + chosenDy;
+    placedPillBoxes.push({
+      x: finalX - DATA_FLOW_PILL_SIZE / 2,
+      y: finalY - DATA_FLOW_PILL_SIZE / 2,
+      width: DATA_FLOW_PILL_SIZE,
+      height: DATA_FLOW_PILL_SIZE,
+    });
+
+    placements.push({
+      edgeId: edge.id,
+      stepNumber: index + 1,
+      x: finalX,
+      y: finalY,
+      dx: chosenDx,
+      dy: chosenDy,
+    });
+  });
+
+  return placements;
+};
 
 /**
  * Validates and auto-lays out a Data Flow graph.
@@ -168,33 +402,68 @@ export const validateAndLayoutDataFlow = (
     }
   }
 
-  // Group nodes by column rank and lane to avoid vertical overlap
+  // Group nodes by column rank and derived lane to guarantee zero node-to-node overlaps
   const activeLaneSet = new Set<DataFlowLane>();
-  workingNodes.forEach((node) => activeLaneSet.add(getNodeLane(node.kind)));
+  workingNodes.forEach((node) => activeLaneSet.add(getNodeLane(node.kind, node)));
   const lanes = LANE_ORDER.filter((lane) => activeLaneSet.has(lane));
+
+  // Count maximum stacked rows per lane so each lane band gets an exact non-overlapping height
+  const slotCounts = new Map<string, number>();
+  const maxRowsPerLane = new Map<DataFlowLane, number>();
+  for (const lane of lanes) {
+    maxRowsPerLane.set(lane, 1);
+  }
+  for (const node of workingNodes) {
+    const rank = rankById.get(node.id) ?? 0;
+    const lane = getNodeLane(node.kind, node);
+    const key = `${lane}:${rank}`;
+    const nextCount = (slotCounts.get(key) ?? 0) + 1;
+    slotCounts.set(key, nextCount);
+    if (nextCount > (maxRowsPerLane.get(lane) ?? 1)) {
+      maxRowsPerLane.set(lane, nextCount);
+    }
+  }
+
+  const laneBands: SwimlaneBand[] = [];
+  const laneTopByLane = new Map<DataFlowLane, number>();
+  let cursorY = CANVAS_PAD_Y;
+  for (const lane of lanes) {
+    const rowCount = maxRowsPerLane.get(lane) ?? 1;
+    const bandHeight =
+      LANE_HEADER_HEIGHT +
+      LANE_PADDING_Y * 2 +
+      (rowCount - 1) * ROW_GAP +
+      DATA_FLOW_NODE_HEIGHT;
+    laneBands.push({ lane, y: cursorY, height: bandHeight });
+    laneTopByLane.set(lane, cursorY + LANE_HEADER_HEIGHT + LANE_PADDING_Y);
+    cursorY += bandHeight + LANE_GAP;
+  }
 
   const slotOccupancy = new Map<string, number>();
   const positionedNodes = workingNodes.map((node) => {
     const rank = rankById.get(node.id) ?? 0;
-    const lane = getNodeLane(node.kind);
-    const laneIndex = Math.max(0, lanes.indexOf(lane));
-    const slotKey = `${rank}:${laneIndex}`;
+    const lane = getNodeLane(node.kind, node);
+    const slotKey = `${lane}:${rank}`;
     const offsetInSlot = slotOccupancy.get(slotKey) ?? 0;
     slotOccupancy.set(slotKey, offsetInSlot + 1);
 
     return {
       ...node,
       position: {
-        x: rank * COL_GAP + 32,
-        y: (laneIndex + offsetInSlot * 0.85) * ROW_GAP + 36,
+        x: rank * COL_GAP + CANVAS_PAD_X,
+        y: (laneTopByLane.get(lane) ?? CANVAS_PAD_Y) + offsetInSlot * ROW_GAP,
       },
     };
   });
+
+  const edgePills = computeEdgePillPlacements(positionedNodes, validEdges);
 
   return {
     nodes: positionedNodes,
     edges: validEdges,
     lanes,
+    laneBands,
+    edgePills,
     collapsedCount,
   };
 };

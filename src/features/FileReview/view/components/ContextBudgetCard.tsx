@@ -10,6 +10,8 @@ export interface ContextBudgetCardProps {
   progressAriaLabel: string;
   isTruncated: boolean;
   truncatedNotice: string;
+  skippedFiles?: readonly string[];
+  skippedFilesLabel?: string;
   continueLabel: string;
   changeRepoLabel: string;
   isContinuing?: boolean;
@@ -27,6 +29,8 @@ export function ContextBudgetCard({
   progressAriaLabel,
   isTruncated,
   truncatedNotice,
+  skippedFiles,
+  skippedFilesLabel,
   continueLabel,
   changeRepoLabel,
   isContinuing = false,
@@ -66,9 +70,26 @@ export function ContextBudgetCard({
         </div>
 
         {isTruncated && (
-          <p className="rounded-md border border-warning/30 bg-warning-soft px-3 py-2 text-xs font-medium text-warning">
-            {truncatedNotice}
-          </p>
+          <div className="space-y-2 rounded-md border border-warning/30 bg-warning-soft px-3 py-2 text-xs font-medium text-warning">
+            <p>{truncatedNotice}</p>
+            {skippedFiles && skippedFiles.length > 0 && skippedFilesLabel && (
+              <details className="font-normal">
+                <summary className="cursor-pointer select-none font-medium">
+                  {skippedFilesLabel} ({skippedFiles.length})
+                </summary>
+                <ul className="mt-1.5 max-h-32 space-y-0.5 overflow-y-auto font-mono text-[11px] opacity-90">
+                  {skippedFiles.slice(0, 12).map((path) => (
+                    <li key={path} className="truncate">
+                      {path}
+                    </li>
+                  ))}
+                  {skippedFiles.length > 12 && (
+                    <li>+{skippedFiles.length - 12} more</li>
+                  )}
+                </ul>
+              </details>
+            )}
+          </div>
         )}
       </div>
 

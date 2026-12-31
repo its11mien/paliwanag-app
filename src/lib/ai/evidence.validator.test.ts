@@ -131,4 +131,77 @@ describe("validateNotesEvidence", () => {
     expect(validated.qas[1].tag).toBe("inferred");
     expect(validated.qas[1].fileRef).toBeUndefined();
   });
+
+  it("supports dual-pass validation (original OR transformed) and rejects cross-omission or cross-file quotes", () => {
+    const transformedByPath = new Map<string, string>([
+      [
+        "src/queue/worker.ts",
+        "const beforeOmission = 1;\n[... omitted ...]\nconst afterOmission = 2;",
+      ],
+    ]);
+
+    const notes: GeneratedNotes = {
+      repoFullName: "sample-dev/task-queue",
+      generatedAt: "2026-12-28T00:00:00.000Z",
+      provider: "openai",
+      source: "live",
+      sections: [
+        {
+          key: "overview",
+          title: "Overview",
+          summary: "Summary",
+          items: [
+            {
+              title: "Matches original file content",
+              detail: "Original quote",
+              fileRef: "src/queue/worker.ts",
+              tag: "found_in_code",
+              evidence: {
+                fileRef: "src/queue/worker.ts",
+                snippet: "FOR UPDATE SKIP LOCKED",
+              },
+            },
+            {
+              title: "Matches transformed stripped content",
+              detail: "Transformed quote",
+              fileRef: "src/queue/worker.ts",
+              tag: "found_in_code",
+              evidence: {
+                fileRef: "src/queue/worker.ts",
+                snippet: "const afterOmission = 2;",
+              },
+            },
+            {
+              title: "Attempts to match across omission boundary",
+              detail: "Cross-omission quote must fail",
+              fileRef: "src/queue/worker.ts",
+              tag: "found_in_code",
+              evidence: {
+                fileRef: "src/queue/worker.ts",
+                snippet: "const beforeOmission = 1; const afterOmission = 2;",
+              },
+            },
+            {
+              title: "Attempts to match snippet from another file",
+              detail: "Cross-file quote must fail",
+              fileRef: "src/queue/worker.ts",
+              tag: "found_in_code",
+              evidence: {
+                fileRef: "src/queue/worker.ts",
+                snippet: "CREATE INDEX idx_jobs_pending_run_after",
+              },
+            },
+          ],
+        },
+      ],
+      qas: [],
+    };
+
+    const validated = validateNotesEvidence(notes, DEMO_REPO, transformedByPath);
+    const items = validated.sections[0].items;
+    expect(items[0].tag).toBe("found_in_code");
+    expect(items[1].tag).toBe("found_in_code");
+    expect(items[2].tag).toBe("inferred");
+    expect(items[3].tag).toBe("inferred");
+  });
 });

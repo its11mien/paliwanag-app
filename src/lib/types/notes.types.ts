@@ -86,6 +86,7 @@ export interface NoteItem {
   readonly tag: ConfidenceTag;
   readonly evidence?: EvidenceRef;
   readonly alternativeConsidered?: string;
+  readonly whatYouGiveUp?: string;
   readonly whatWouldChangeNext?: string;
 }
 
@@ -95,6 +96,7 @@ export interface InterviewQA {
   readonly answer: string;
   readonly shortAnswer30s?: string;
   readonly followUp?: string;
+  readonly pitfall?: string;
   readonly difficulty?: QADifficulty;
   readonly fileRef?: string;
   readonly tag: ConfidenceTag;

@@ -56,7 +56,7 @@ export function NotesSidebarNav({
           </div>
           <div className="h-0.5 w-full overflow-hidden rounded-full bg-line">
             <div
-              className="h-full bg-primary transition-all duration-300"
+              className="h-full bg-sem-emerald-rule transition-all duration-300"
               style={{ width: `${progressPercent}%` }}
             />
           </div>
@@ -76,10 +76,10 @@ export function NotesSidebarNav({
                     aria-current={isActive ? "true" : undefined}
                     onClick={() => onSelectSection(entry.id)}
                     className={cn(
-                      "flex min-h-[40px] w-full items-center gap-2 whitespace-nowrap rounded-md px-3 py-2 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer",
+                      "flex min-h-[40px] w-full items-center gap-2 whitespace-nowrap rounded-md border-l-2 px-3 py-2 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-2 cursor-pointer",
                       isActive
-                        ? "bg-primary/10 font-medium text-primary"
-                        : "text-tertiary hover:bg-foreground/[0.04] hover:text-foreground",
+                        ? "border-text-2 bg-surface-2 font-medium text-text-1"
+                        : "border-transparent text-text-3 hover:bg-surface-2/60 hover:text-text-1",
                     )}
                   >
                     <span className="hidden font-mono text-xs text-tertiary lg:inline">
@@ -143,8 +143,8 @@ export function NotesSidebarNav({
                     className={cn(
                       "flex min-h-[48px] w-full items-center gap-3 text-left text-base cursor-pointer",
                       activeSection === entry.id
-                        ? "font-semibold text-primary"
-                        : "text-foreground",
+                        ? "font-semibold text-text-1"
+                        : "text-text-2",
                     )}
                   >
                     <span className="font-mono text-xs text-tertiary">

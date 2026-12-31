@@ -60,22 +60,28 @@ describe("filterGitHubTree", () => {
       { path: "samples/example.ts", size: 900, type: "blob" },
       // Tree entry (ignored)
       { path: "src", type: "tree" },
+      // LICENSE and CI workflows (excluded for standard app repos)
+      { path: "LICENSE", size: 1_070, type: "blob" },
+      { path: ".github/workflows/ci.yml", size: 1_800, type: "blob" },
       // High-signal production files (MUST be kept)
       { path: "README.md", size: 1_200, type: "blob" },
       { path: "package.json", size: 600, type: "blob" },
       { path: "db/schema.sql", size: 900, type: "blob" },
       { path: "next.config.ts", size: 320, type: "blob" },
       { path: "src/lib/ai/client.ai.ts", size: 2_400, type: "blob" },
+      { path: "src/app/page.tsx", size: 1_100, type: "blob" },
     ];
 
     const result = filterGitHubTree(entries);
     expect(result.highSignalFiles.map((f) => f.path)).toEqual([
-      "README.md",
       "package.json",
+      "README.md",
+      "src/app/page.tsx",
       "db/schema.sql",
-      "next.config.ts",
       "src/lib/ai/client.ai.ts",
+      "next.config.ts",
     ]);
+    expect(DEFAULT_TOKEN_BUDGET_CAP).toBeLessThanOrEqual(15_000);
 
     const totalExcluded = result.excludedNoise.reduce(
       (sum, group) => sum + group.count,
@@ -89,16 +95,20 @@ describe("filterGitHubTree", () => {
     expect(result.isTruncated).toBe(false);
   });
 
-  it("scores Tiers 1-7 accurately and prevents UI types or broad models/types dirs from getting Tier 3 schema priority", () => {
-    expect(scoreHighSignalFile("README.md", 400)?.priority).toBe(100);
-    expect(scoreHighSignalFile("ARCHITECTURE.md", 400)?.priority).toBe(100);
-    expect(scoreHighSignalFile("Cargo.toml", 400)?.priority).toBe(90);
-    expect(scoreHighSignalFile("App.csproj", 400)?.priority).toBe(90);
+  it("scores manifests -> README -> entry points -> schemas -> core logic -> config -> general source -> boilerplate accurately", () => {
+    expect(scoreHighSignalFile("package.json", 400)?.priority).toBe(100);
+    expect(scoreHighSignalFile("Cargo.toml", 400)?.priority).toBe(100);
+    expect(scoreHighSignalFile("App.csproj", 400)?.priority).toBe(100);
+    expect(scoreHighSignalFile("README.md", 400)?.priority).toBe(95);
+    expect(scoreHighSignalFile("ARCHITECTURE.md", 400)?.priority).toBe(95);
+    expect(scoreHighSignalFile("src/app/page.tsx", 400)?.priority).toBe(90);
     expect(scoreHighSignalFile("prisma/schema.prisma", 400)?.priority).toBe(85);
     expect(scoreHighSignalFile("alembic/versions/001.py", 400)?.priority).toBe(85);
-    expect(scoreHighSignalFile("next.config.ts", 400)?.priority).toBe(80);
-    expect(scoreHighSignalFile("src/services/billing.ts", 400)?.priority).toBe(70);
-    expect(scoreHighSignalFile("src/utils/format.ts", 400)?.priority).toBe(50);
+    expect(scoreHighSignalFile("src/services/billing.ts", 400)?.priority).toBe(80);
+    expect(scoreHighSignalFile("src/lib/ai/client.ai.ts", 400)?.priority).toBe(80);
+    expect(scoreHighSignalFile("next.config.ts", 400)?.priority).toBe(55);
+    expect(scoreHighSignalFile("src/utils/format.ts", 400)?.priority).toBe(45);
+    expect(scoreHighSignalFile("models/user.ts", 400)?.priority).toBe(45);
     expect(
       scoreHighSignalFile("src/features/Footer/model/types/footerView.types.ts", 86)
         ?.priority,
@@ -107,8 +117,37 @@ describe("filterGitHubTree", () => {
       scoreHighSignalFile("src/features/Notes/view/components/Badge.tsx", 600)
         ?.priority,
     ).toBe(30);
-    // Broad `models/` dir must NOT trigger Tier 3 (85)
-    expect(scoreHighSignalFile("src/models/user.ts", 400)?.priority).toBe(50);
+    // Framework boilerplate & tiny helpers demoted below core logic
+    expect(scoreHighSignalFile("src/app/robots.ts", 200)?.priority).toBe(20);
+    expect(scoreHighSignalFile("src/app/sitemap.ts", 200)?.priority).toBe(20);
+    expect(scoreHighSignalFile("src/app/files/loading.tsx", 200)?.priority).toBe(20);
+    expect(scoreHighSignalFile("src/shared/utils/cn.utils.ts", 200)?.priority).toBe(20);
+    expect(scoreHighSignalFile("src/shared/types/ui.types.ts", 200)?.priority).toBe(20);
+  });
+
+  it("excludes setupTests.ts, vitest.setup.*, and jest.setup.* as test noise and ranks package.json and README above boilerplate", () => {
+    const entries: GitHubTreeEntry[] = [
+      { path: "src/setupTests.ts", size: 500, type: "blob" },
+      { path: "vitest.setup.ts", size: 300, type: "blob" },
+      { path: "jest.setup.js", size: 300, type: "blob" },
+      { path: "src/app/robots.ts", size: 200, type: "blob" },
+      { path: "src/app/files/loading.tsx", size: 300, type: "blob" },
+      { path: "src/shared/utils/cn.utils.ts", size: 150, type: "blob" },
+      { path: "src/lib/ai/client.ai.ts", size: 2400, type: "blob" },
+      { path: "package.json", size: 600, type: "blob" },
+      { path: "README.md", size: 1200, type: "blob" },
+    ];
+
+    const result = filterGitHubTree(entries);
+    const paths = result.highSignalFiles.map((f) => f.path);
+    expect(paths).not.toContain("src/setupTests.ts");
+    expect(paths).not.toContain("vitest.setup.ts");
+    expect(paths).not.toContain("jest.setup.js");
+    expect(paths.indexOf("package.json")).toBeLessThan(paths.indexOf("src/app/robots.ts"));
+    expect(paths.indexOf("README.md")).toBeLessThan(paths.indexOf("src/app/files/loading.tsx"));
+    expect(paths.indexOf("src/lib/ai/client.ai.ts")).toBeLessThan(
+      paths.indexOf("src/shared/utils/cn.utils.ts"),
+    );
   });
 
   it("recognizes multi-language entry points across Go, Rust, Python, Java, C#, and Ruby", () => {
@@ -125,7 +164,7 @@ describe("filterGitHubTree", () => {
     ];
 
     for (const filePath of entryPoints) {
-      expect(scoreHighSignalFile(filePath, 400)?.priority).toBe(80);
+      expect(scoreHighSignalFile(filePath, 400)?.priority).toBe(90);
     }
   });
 
@@ -135,8 +174,8 @@ describe("filterGitHubTree", () => {
       // Duplicate paths with Windows backslash normalization
       { path: "README.md", size: 400, type: "blob" },
       { path: "\\README.md", size: 400, type: "blob" },
-      // Oversized file should be skipped without starving smaller files
-      { path: "src/lib/huge-generated-like.ts", size: oversizedBytes, type: "blob" },
+      // Oversized non-core file should be skipped without starving smaller files
+      { path: "src/views/huge-generated-like.ts", size: oversizedBytes, type: "blob" },
       // Multiple files in same tier across two directories (diversity test)
       { path: "src/alpha/a1.ts", size: 400, type: "blob" },
       { path: "src/alpha/a2.ts", size: 400, type: "blob" },
@@ -150,10 +189,10 @@ describe("filterGitHubTree", () => {
       tokenBudgetCap: 10_000,
     });
 
-    // Oversized file skipped cleanly
+    // Oversized non-core file skipped cleanly
     expect(result.oversizedSkippedCount).toBe(1);
     expect(result.oversizedSkippedPaths).toEqual([
-      "src/lib/huge-generated-like.ts",
+      "src/views/huge-generated-like.ts",
     ]);
     // Capped at maxSelectedFiles = 4, no duplicate README, and round-robin diversity picks beta/b1 before alpha/a2
     expect(result.highSignalFiles.map((f) => f.path)).toEqual([
@@ -163,7 +202,38 @@ describe("filterGitHubTree", () => {
       "src/alpha/a2.ts",
     ]);
     expect(result.budgetSkippedCount).toBe(2);
+    expect(result.budgetSkippedPaths).toEqual(["src/beta/b2.ts", "src/alpha/a3.ts"]);
     expect(result.isTruncated).toBe(true);
+  });
+
+  it("retains oversized high-priority core files (e.g. src/lib/ai/client.ai.ts > 14 KB) for downstream stripping and 1,200-token capping", () => {
+    const entries: GitHubTreeEntry[] = [
+      { path: "package.json", size: 800, type: "blob" },
+      { path: "README.md", size: 2_000, type: "blob" },
+      { path: "src/lib/ai/client.ai.ts", size: 24_000, type: "blob" },
+      { path: "src/lib/github/filter.github.ts", size: 18_500, type: "blob" },
+    ];
+
+    const result = filterGitHubTree(entries);
+    const paths = result.highSignalFiles.map((f) => f.path);
+
+    expect(paths).toContain("src/lib/ai/client.ai.ts");
+    expect(paths).toContain("src/lib/github/filter.github.ts");
+    expect(result.oversizedSkippedPaths).not.toContain("src/lib/ai/client.ai.ts");
+    expect(result.oversizedSkippedPaths).not.toContain(
+      "src/lib/github/filter.github.ts",
+    );
+  });
+
+  it("keeps workflows when the repository is primarily about CI workflows", () => {
+    const entries: GitHubTreeEntry[] = [
+      { path: ".github/workflows/release.yml", size: 600, type: "blob" },
+      { path: "README.md", size: 400, type: "blob" },
+    ];
+    const result = filterGitHubTree(entries);
+    expect(result.highSignalFiles.map((f) => f.path)).toContain(
+      ".github/workflows/release.yml",
+    );
   });
 
   it("estimates at least 1 token even for empty files", () => {
@@ -171,27 +241,27 @@ describe("filterGitHubTree", () => {
     expect(estimateTokens(100)).toBe(25);
   });
 
-  it("skips secret files (.env, .pem, .key, id_rsa, credentials.json) while allowing .env.example", () => {
+  it("always excludes all .env* files, private keys, and credential files", () => {
     const entries: GitHubTreeEntry[] = [
       { path: ".env", size: 200, type: "blob" },
       { path: ".env.local", size: 200, type: "blob" },
       { path: ".env.production", size: 200, type: "blob" },
+      { path: ".env.example", size: 200, type: "blob" },
       { path: "certs/server.pem", size: 200, type: "blob" },
       { path: "certs/private.key", size: 200, type: "blob" },
       { path: ".ssh/id_rsa", size: 200, type: "blob" },
       { path: "credentials.json", size: 200, type: "blob" },
-      { path: ".env.example", size: 200, type: "blob" },
       { path: "README.md", size: 400, type: "blob" },
     ];
 
     const result = filterGitHubTree(entries);
     const selectedPaths = result.highSignalFiles.map((file) => file.path);
 
-    expect(selectedPaths).toContain(".env.example");
     expect(selectedPaths).toContain("README.md");
     expect(selectedPaths).not.toContain(".env");
     expect(selectedPaths).not.toContain(".env.local");
     expect(selectedPaths).not.toContain(".env.production");
+    expect(selectedPaths).not.toContain(".env.example");
     expect(selectedPaths).not.toContain("certs/server.pem");
     expect(selectedPaths).not.toContain("certs/private.key");
     expect(selectedPaths).not.toContain(".ssh/id_rsa");

@@ -5,6 +5,7 @@ import type {
   StackEntry,
   TradeOffBreakdown,
 } from "@/features/Notes/model/types/notesView.types";
+import { isOverviewWhyValid } from "@/lib/ai/why.validator";
 import type {
   ConfidenceTag,
   GeneratedNotes,
@@ -33,25 +34,44 @@ export const findNoteSection = (
 export const buildOverviewPillars = (
   section: NoteSection | undefined,
 ): readonly OverviewPillar[] => {
-  const tags: readonly ("WHAT" | "HOW" | "WHY")[] = ["WHAT", "HOW", "WHY"];
   const items = section?.items ?? [];
+  const summary = section?.summary ?? "";
+  const pillars: OverviewPillar[] = [];
 
-  return tags.map((tag, index) => {
-    const item = items[index];
-    if (item) {
-      return {
-        tag,
-        title: item.title,
-        detail: item.detail,
-      };
-    }
+  const whatItem = items[0];
+  if (whatItem) {
+    pillars.push({
+      tag: "WHAT",
+      title: whatItem.title,
+      detail: whatItem.detail,
+    });
+  } else if (section) {
+    pillars.push({
+      tag: "WHAT",
+      title: section.title,
+      detail: summary || "Review the scanned repository files.",
+    });
+  }
 
-    return {
-      tag,
-      title: section?.title ?? "Repository Summary",
-      detail: section?.summary ?? "Review the scanned repository files.",
-    };
-  });
+  const howItem = items[1];
+  if (howItem) {
+    pillars.push({
+      tag: "HOW",
+      title: howItem.title,
+      detail: howItem.detail,
+    });
+  }
+
+  const whyItem = items[2];
+  if (isOverviewWhyValid(whyItem, summary, whatItem) && whyItem) {
+    pillars.push({
+      tag: "WHY",
+      title: whyItem.title,
+      detail: whyItem.detail,
+    });
+  }
+
+  return pillars;
 };
 
 const inferStackRole = (item: NoteItem): string => {
@@ -124,16 +144,28 @@ export const stripStepNumberPrefix = (title: string): string =>
 
 export const buildTradeOffBreakdown = (
   item: NoteItem,
-  sectionSummary: string,
+  _sectionSummary?: string,
 ): TradeOffBreakdown => {
+  void _sectionSummary;
   const sentences = item.detail
     .split(/(?<=[.!?])\s+/)
     .map((sentence) => sentence.trim())
     .filter(Boolean);
 
+  const explicitCost =
+    item.whatYouGiveUp?.trim() || item.alternativeConsidered?.trim() || "";
+
+  if (explicitCost) {
+    return {
+      what: item.title,
+      how: item.detail.trim(),
+      why: explicitCost,
+    };
+  }
+
   return {
     what: item.title,
-    how: sentences[0] ?? item.detail,
-    why: sentences.slice(1).join(" ") || sectionSummary || item.detail,
+    how: sentences[0] ?? item.detail.trim(),
+    why: sentences.slice(1).join(" "),
   };
 };

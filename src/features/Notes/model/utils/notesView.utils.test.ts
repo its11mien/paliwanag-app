@@ -30,7 +30,7 @@ describe("notesView.utils", () => {
     );
   });
 
-  it("builds WHAT, HOW, and WHY overview pillars with fallbacks", () => {
+  it("builds WHAT, HOW, and WHY overview pillars and hides missing or duplicate WHY rows", () => {
     const overview = findNoteSection(DEMO_NOTES, "overview");
     const pillars = buildOverviewPillars(overview);
 
@@ -38,9 +38,16 @@ describe("notesView.utils", () => {
     expect(pillars.map((p) => p.tag)).toEqual(["WHAT", "HOW", "WHY"]);
     expect(pillars[0].title).toBe(overview?.items[0].title);
 
-    const fallbackPillars = buildOverviewPillars(undefined);
-    expect(fallbackPillars).toHaveLength(3);
-    expect(fallbackPillars[0].title).toBe("Repository Summary");
+    expect(buildOverviewPillars(undefined)).toHaveLength(0);
+
+    if (overview) {
+      const duplicateWhySection = {
+        ...overview,
+        items: [overview.items[0], overview.items[1], overview.items[0]],
+      };
+      const filtered = buildOverviewPillars(duplicateWhySection);
+      expect(filtered.map((p) => p.tag)).toEqual(["WHAT", "HOW"]);
+    }
   });
 
   it("infers stack roles cleanly for demo and custom items", () => {
@@ -123,6 +130,17 @@ describe("notesView.utils", () => {
       },
       "Section summary fallback",
     );
-    expect(singleSentence.why).toBe("Section summary fallback");
+    expect(singleSentence.why).toBe("");
+
+    const explicitCost = buildTradeOffBreakdown(
+      {
+        title: "Postgres queue",
+        detail: "Transactional writes.",
+        whatYouGiveUp: "Sub-millisecond Redis latency.",
+        tag: "found_in_code",
+      },
+      "Section summary fallback",
+    );
+    expect(explicitCost.why).toBe("Sub-millisecond Redis latency.");
   });
 });

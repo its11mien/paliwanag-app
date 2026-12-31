@@ -1,6 +1,8 @@
 import type { IconType } from "react-icons";
 import {
+  FiAlertOctagon,
   FiAlertTriangle,
+  FiArrowRight,
   FiBookOpen,
   FiCheck,
   FiChevronDown,
@@ -16,6 +18,7 @@ import {
   FiGithub,
   FiHelpCircle,
   FiLayers,
+  FiRefreshCw,
   FiSliders,
   FiX,
 } from "react-icons/fi";
@@ -75,6 +78,45 @@ export const NOTES_CONSTANTS = {
     MOBILE_MORE_LABEL: "More",
     MOBILE_HIDE_TOOLS_LABEL: "Hide tools",
     PARTIAL_NOTES_TITLE: "Partial notes generated",
+    REGENERATE_LABEL: "Regenerate",
+    formatFallbackModelLabel: (modelLabel: string): string =>
+      `Generated with ${modelLabel} (fallback)`,
+  },
+  ERROR_CARD: {
+    SUBTITLE: "Your scanned files are still here. Retrying won't rescan GitHub.",
+    BACK_TO_KEY_LABEL: "Back to AI key setup",
+    RETRY_LABEL: "Retry",
+    COPY_PROMPT_PACK_LABEL: "Copy Prompt Pack",
+    COPIED_PROMPT_PACK_LABEL: "Copied Prompt Pack",
+    DOWNLOAD_PROMPT_PACK_LABEL: "Download prompt pack (.md)",
+    CLIPBOARD_FALLBACK_NOTICE:
+      "Clipboard access was blocked by your browser. Download the prompt pack file instead.",
+    TRY_ANOTHER_PROVIDER_LABEL: "Try another provider",
+    USE_ANOTHER_PROVIDER_LABEL: "Use another provider",
+    CHECK_BILLING_LABEL: "Check billing",
+    FIX_KEY_LABEL: "Fix key",
+    CANCEL_LABEL: "Cancel",
+    SWITCH_PROVIDER_HEADING: "Choose another AI provider",
+    SWITCH_PROVIDER_USE_KEY_LABEL: "Use saved key & generate",
+    SWITCH_PROVIDER_KEY_PLACEHOLDER: "Paste API key for this provider",
+    SWITCH_PROVIDER_SUBMIT_LABEL: "Generate with this provider",
+    formatDataSharingNotice: (providerName: string): string =>
+      `Your scanned code will be sent directly to ${providerName} from your browser.`,
+    formatAttemptStatus: (attempt: number, maxAttempts: number): string =>
+      `Attempt ${attempt} of ${maxAttempts}`,
+    formatRetryInSeconds: (seconds: number): string => `Retry in ${seconds}s`,
+    formatTryFallbackModel: (modelLabel: string): string =>
+      `Try ${modelLabel}`,
+    formatBusyTitle: (providerName: string): string =>
+      `${providerName} is busy right now`,
+    RATE_LIMIT_TITLE: "Too many requests",
+    QUOTA_TITLE: "Your API quota is used up",
+    AUTH_TITLE: "This key was not accepted",
+    formatNetworkTitle: (providerName: string): string =>
+      `Couldn't reach ${providerName}`,
+    TIMEOUT_TITLE: "The AI provider timed out",
+    ABORTED_TITLE: "Note generation was cancelled",
+    GENERIC_TITLE: "Unable to generate interview notes",
   },
   SIDEBAR: {
     CHAPTERS_LABEL: "Chapters",
@@ -96,7 +138,7 @@ export const NOTES_CONSTANTS = {
   },
   SECTIONS: {
     TLDR_ARIA_LABEL: "TL;DR 30-second pitch",
-    TLDR_EYEBROW: "TL;DR · 30-second pitch",
+    TLDR_EYEBROW: "Say this first",
     TLDR_ONE_LINER_PREFIX: "In one line: ",
     ARCHITECTURE_HEADING: "Architecture at a glance",
     REQUEST_LIFECYCLE_PREFIX: "Request lifecycle: ",
@@ -109,6 +151,7 @@ export const NOTES_CONSTANTS = {
     READ_FIRST_HEADING: "Read these files first",
     GLOSSARY_HEADING: "Glossary",
     GAPS_HEADING: "Gaps and caveats",
+    ERROR_LABEL: "Error",
   },
   EVIDENCE_PANEL: {
     DIALOG_ARIA_LABEL: "Evidence details",
@@ -125,6 +168,10 @@ export const NOTES_CONSTANTS = {
     INFERRED: "Inferred - check this",
   },
   DATA_FLOW: {
+    REQUEST_FLOW_TAB: "Request Flow",
+    FILE_MAP_TAB: "File Map",
+    SHOW_NARRATION_LABEL: "Show step-by-step narration",
+    HIDE_NARRATION_LABEL: "Hide step-by-step narration",
     HINT_TEXT: "Hover a node to trace · Click for technical breakdown",
     RESET_VIEW_LABEL: "Reset view",
     TAKEAWAY_HEADING: "Why this matters",
@@ -143,7 +190,7 @@ export const NOTES_CONSTANTS = {
   TRADE_OFFS_LABELS: {
     WHAT: "What",
     HOW: "How",
-    WHY: "Why",
+    WHY: "What you give up",
     CHANGE_NEXT_PREFIX: "What I would change next: ",
   },
   QA: {
@@ -155,17 +202,21 @@ export const NOTES_CONSTANTS = {
     MASTERED_LABEL: "Got it ✓",
     PROGRESS_ARIA_LABEL: "Interview Q&A practice progress",
     FILTER_MISSED_LABEL: "Review the ones I missed",
-    SAY_IN_30S_LABEL: "Say it in 30 seconds",
+    SAY_IN_30S_LABEL: "Say this first",
+    GO_DEEPER_LABEL: "Go deeper",
+    HIDE_DEEPER_LABEL: "Hide deeper answer",
     REVIEW_AGAIN_LABEL: "Review again",
     PREVIOUS_LABEL: "Previous",
     NEXT_LABEL: "Next",
-    FOLLOW_UP_PREFIX: "Likely follow-up: ",
+    FOLLOW_UP_PREFIX: "Likely follow-up",
+    PITFALL_LABEL: "Watch out",
     formatQuestionCounter: (current: number, total: number): string =>
       `Question ${current} of ${total}`,
   },
   SECTION_ICONS,
   ICONS: {
     ALERT: FiAlertTriangle,
+    ARROW_RIGHT: FiArrowRight,
     CHECK: FiCheck,
     CHEVRON_DOWN: FiChevronDown,
     CHEVRON_UP: FiChevronUp,
@@ -175,9 +226,12 @@ export const NOTES_CONSTANTS = {
     COMPASS: FiCompass,
     COPY: FiCopy,
     DOWNLOAD: FiDownload,
+    ERROR: FiAlertOctagon,
     EXTERNAL_LINK: FiExternalLink,
     GITHUB: FiGithub,
+    HELP: FiHelpCircle,
     PRACTICE: LuGraduationCap,
+    REFRESH: FiRefreshCw,
     CLOSE: FiX,
   },
 } as const;

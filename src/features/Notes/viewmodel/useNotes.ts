@@ -16,6 +16,7 @@ import type { NotesSectionId } from "@/features/Notes/model/types/notesView.type
 import type { SelectedEvidenceItem } from "@/features/Notes/view/components/EvidencePanel";
 import { copyNotesForGoogleDocs } from "@/lib/export/googleDocs.export";
 import type { GeneratedNotes } from "@/lib/types/notes.types";
+import type { ScannedRepo } from "@/lib/types/repo.types";
 import { useSmoothScroll } from "@/shared/components/SmoothScrollProvider/SmoothScrollProvider";
 import { MOTION_CONSTANTS } from "@/shared/constants/motion.constants";
 import { getStorageItem, setStorageItem } from "@/shared/utils/storage.utils";
@@ -100,7 +101,10 @@ export interface UseNotesResult {
   handleDownloadDocx: () => Promise<boolean>;
 }
 
-export const useNotes = (notes: GeneratedNotes): UseNotesResult => {
+export const useNotes = (
+  notes: GeneratedNotes,
+  repo?: ScannedRepo,
+): UseNotesResult => {
   const practiceStorageKey = useMemo(
     () => buildPracticeStorageKey(notes),
     [notes],
@@ -355,7 +359,7 @@ export const useNotes = (notes: GeneratedNotes): UseNotesResult => {
   const handleCopyGoogleDocs = useCallback(async (): Promise<boolean> => {
     setExportError(null);
     try {
-      await copyNotesForGoogleDocs(notes);
+      await copyNotesForGoogleDocs(notes, repo?.highSignalFiles);
       setCopiedGoogleDocs(true);
       if (copyTimerRef.current !== null) {
         clearTimeout(copyTimerRef.current);
@@ -374,14 +378,14 @@ export const useNotes = (notes: GeneratedNotes): UseNotesResult => {
       );
       return false;
     }
-  }, [notes]);
+  }, [notes, repo]);
 
   const handleDownloadDocx = useCallback(async (): Promise<boolean> => {
     setExportError(null);
     setIsDownloadingDocx(true);
     try {
       const { downloadNotesAsDocx } = await import("@/lib/export/docx.export");
-      await downloadNotesAsDocx(notes);
+      await downloadNotesAsDocx(notes, repo?.highSignalFiles);
       return true;
     } catch (err) {
       setExportError(
@@ -393,7 +397,7 @@ export const useNotes = (notes: GeneratedNotes): UseNotesResult => {
     } finally {
       setIsDownloadingDocx(false);
     }
-  }, [notes]);
+  }, [notes, repo]);
 
   const totalQAs = notes.qas.length;
   const masteredCount = masteredQAs.size;

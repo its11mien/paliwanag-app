@@ -420,6 +420,11 @@ export const scanGitHubRepo = async ({
     0,
   );
 
+  const skippedFiles = [
+    ...filtered.oversizedSkippedPaths,
+    ...filtered.budgetSkippedPaths,
+  ];
+
   return {
     owner: metadata.owner.login,
     name: metadata.name,
@@ -429,6 +434,7 @@ export const scanGitHubRepo = async ({
     ...(treeResponse.sha ? { commitSha: treeResponse.sha } : {}),
     highSignalFiles: hydratedFiles,
     excludedNoise: filtered.excludedNoise,
+    ...(skippedFiles.length > 0 ? { skippedFiles } : {}),
     totalFilesScanned: filtered.totalFilesScanned,
     queuedTokens: actualQueuedTokens,
     tokenBudgetCap: filtered.tokenBudgetCap,

@@ -8,6 +8,7 @@ import {
   FiShield,
 } from "react-icons/fi";
 import { HiSparkles } from "react-icons/hi";
+import { AI_PROVIDER_MODELS } from "@/lib/ai/models.ai";
 import type {
   AIProviderId,
   AIProviderOption,
@@ -16,23 +17,23 @@ import type {
 const PROVIDERS: readonly AIProviderOption[] = [
   {
     id: "openai",
-    name: "OpenAI",
-    models: "GPT-4o mini / GPT-4.1 mini",
-    docsUrl: "https://platform.openai.com/api-keys",
+    name: AI_PROVIDER_MODELS.openai.name,
+    models: `${AI_PROVIDER_MODELS.openai.primaryLabel} / ${AI_PROVIDER_MODELS.openai.fallbackLabel}`,
+    docsUrl: AI_PROVIDER_MODELS.openai.docsUrl,
     livePlaceholder: "Enter your OpenAI API key",
   },
   {
     id: "anthropic",
-    name: "Anthropic",
-    models: "Claude Sonnet 4",
-    docsUrl: "https://console.anthropic.com/settings/keys",
+    name: AI_PROVIDER_MODELS.anthropic.name,
+    models: `${AI_PROVIDER_MODELS.anthropic.primaryLabel} / ${AI_PROVIDER_MODELS.anthropic.fallbackLabel}`,
+    docsUrl: AI_PROVIDER_MODELS.anthropic.docsUrl,
     livePlaceholder: "Enter your Anthropic API key",
   },
   {
     id: "gemini",
-    name: "Gemini",
-    models: "Gemini 3.5 Flash-Lite",
-    docsUrl: "https://aistudio.google.com/apikey",
+    name: AI_PROVIDER_MODELS.gemini.name,
+    models: `${AI_PROVIDER_MODELS.gemini.primaryLabel} / ${AI_PROVIDER_MODELS.gemini.fallbackLabel}`,
+    docsUrl: AI_PROVIDER_MODELS.gemini.docsUrl,
     livePlaceholder: "Enter your Gemini API key",
   },
 ] as const;

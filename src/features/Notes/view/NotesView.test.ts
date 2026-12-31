@@ -37,9 +37,19 @@ describe("NotesView", () => {
       isDemoMode: false,
       isLoading: false,
       generationStepIndex: 0,
+      attemptInfo: null,
+      activeProvider: "gemini",
+      activeModelOverride: null,
       error: null,
+      errorInfo: null,
+      storedProviders: [],
       handleStepClick,
       handleBackToKey,
+      handleRegenerate: vi.fn(),
+      handleRetry: vi.fn(),
+      handleTryFallbackModel: vi.fn(),
+      handleSwitchProvider: vi.fn(),
+      handleCancelGeneration: vi.fn(),
     });
   });
 
@@ -50,9 +60,19 @@ describe("NotesView", () => {
       isDemoMode: false,
       isLoading: true,
       generationStepIndex: 1,
+      attemptInfo: { attempt: 2, maxAttempts: 3 },
+      activeProvider: "gemini",
+      activeModelOverride: null,
       error: null,
+      errorInfo: null,
+      storedProviders: [],
       handleStepClick,
       handleBackToKey,
+      handleRegenerate: vi.fn(),
+      handleRetry: vi.fn(),
+      handleTryFallbackModel: vi.fn(),
+      handleSwitchProvider: vi.fn(),
+      handleCancelGeneration: vi.fn(),
     });
 
     render(createElement(NotesView));
@@ -63,25 +83,39 @@ describe("NotesView", () => {
     expect(
       screen.getByText("Sending context to AI provider..."),
     ).toBeInTheDocument();
+    expect(screen.getByText(/Attempt 2 of 3/)).toBeInTheDocument();
   });
 
   it("renders error alert and back button when generation fails", () => {
     useNotesPageMock.mockReturnValue({
-      repo: null,
+      repo: DEMO_REPO,
       notes: null,
       isDemoMode: false,
       isLoading: false,
       generationStepIndex: 0,
+      attemptInfo: null,
+      activeProvider: "gemini",
+      activeModelOverride: null,
       error: "Invalid AI key",
+      errorInfo: {
+        kind: "auth",
+        message: "Invalid AI key",
+        provider: "gemini",
+        model: "gemini-3.8-flash",
+      },
+      storedProviders: [],
       handleStepClick,
       handleBackToKey,
+      handleRegenerate: vi.fn(),
+      handleRetry: vi.fn(),
+      handleTryFallbackModel: vi.fn(),
+      handleSwitchProvider: vi.fn(),
+      handleCancelGeneration: vi.fn(),
     });
 
     render(createElement(NotesView));
 
-    expect(
-      screen.getByText("Unable to generate interview notes"),
-    ).toBeInTheDocument();
+    expect(screen.getByText("This key was not accepted")).toBeInTheDocument();
     expect(screen.getByText("Invalid AI key")).toBeInTheDocument();
 
     fireEvent.click(
@@ -161,6 +195,10 @@ describe("NotesView", () => {
     expect(revealButtons.length).toBeGreaterThanOrEqual(10);
 
     fireEvent.click(revealButtons[0]);
+    const goDeeperBtn = screen.queryByRole("button", { name: /Go deeper/i });
+    if (goDeeperBtn) {
+      fireEvent.click(goDeeperBtn);
+    }
     const expectedAnswerText = DEMO_NOTES.qas[0].answer.replace(/`/g, "");
     expect(
       screen.getAllByText(
