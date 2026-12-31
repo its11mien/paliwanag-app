@@ -79,6 +79,44 @@ export const NOTES_CONSTANTS = {
     MOBILE_HIDE_TOOLS_LABEL: "Hide tools",
     PARTIAL_NOTES_TITLE: "Partial notes generated",
     REGENERATE_LABEL: "Regenerate",
+    formatFallbackModelLabel: (modelLabel: string): string =>
+      `Generated with ${modelLabel} (fallback)`,
+  },
+  ERROR_CARD: {
+    SUBTITLE: "Your scanned files are still here. Retrying won't rescan GitHub.",
+    BACK_TO_KEY_LABEL: "Back to AI key setup",
+    RETRY_LABEL: "Retry",
+    COPY_PROMPT_PACK_LABEL: "Copy Prompt Pack",
+    COPIED_PROMPT_PACK_LABEL: "Copied Prompt Pack",
+    DOWNLOAD_PROMPT_PACK_LABEL: "Download prompt pack (.md)",
+    CLIPBOARD_FALLBACK_NOTICE:
+      "Clipboard access was blocked by your browser. Download the prompt pack file instead.",
+    TRY_ANOTHER_PROVIDER_LABEL: "Try another provider",
+    USE_ANOTHER_PROVIDER_LABEL: "Use another provider",
+    CHECK_BILLING_LABEL: "Check billing",
+    FIX_KEY_LABEL: "Fix key",
+    CANCEL_LABEL: "Cancel",
+    SWITCH_PROVIDER_HEADING: "Choose another AI provider",
+    SWITCH_PROVIDER_USE_KEY_LABEL: "Use saved key & generate",
+    SWITCH_PROVIDER_KEY_PLACEHOLDER: "Paste API key for this provider",
+    SWITCH_PROVIDER_SUBMIT_LABEL: "Generate with this provider",
+    formatDataSharingNotice: (providerName: string): string =>
+      `Your scanned code will be sent directly to ${providerName} from your browser.`,
+    formatAttemptStatus: (attempt: number, maxAttempts: number): string =>
+      `Attempt ${attempt} of ${maxAttempts}`,
+    formatRetryInSeconds: (seconds: number): string => `Retry in ${seconds}s`,
+    formatTryFallbackModel: (modelLabel: string): string =>
+      `Try ${modelLabel}`,
+    formatBusyTitle: (providerName: string): string =>
+      `${providerName} is busy right now`,
+    RATE_LIMIT_TITLE: "Too many requests",
+    QUOTA_TITLE: "Your API quota is used up",
+    AUTH_TITLE: "This key was not accepted",
+    formatNetworkTitle: (providerName: string): string =>
+      `Couldn't reach ${providerName}`,
+    TIMEOUT_TITLE: "The AI provider timed out",
+    ABORTED_TITLE: "Note generation was cancelled",
+    GENERIC_TITLE: "Unable to generate interview notes",
   },
   SIDEBAR: {
     CHAPTERS_LABEL: "Chapters",

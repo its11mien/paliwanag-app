@@ -10,6 +10,10 @@ import {
 } from "@/features/Notes/model/utils/notesView.utils";
 import { useNotes } from "@/features/Notes/viewmodel/useNotes";
 import { useNotesPage } from "@/features/Notes/viewmodel/useNotesPage";
+import {
+  AI_PROVIDER_MODELS,
+  getModelDisplayLabel,
+} from "@/lib/ai/models.ai";
 import { DEMO_NOTES } from "@/lib/demo/note.demo";
 import { DEMO_REPO } from "@/lib/demo/repo.demo";
 import { Alert } from "@/shared/components/Alert/Alert";
@@ -24,6 +28,7 @@ import { CollapsibleSectionCard } from "./components/CollapsibleSectionCard";
 import { DataFlowSectionContent } from "./components/DataFlowSectionContent";
 import { EvidencePanel } from "./components/EvidencePanel";
 import { InterviewQAsSectionContent } from "./components/InterviewQAsSectionContent";
+import { NotesErrorCard } from "./components/NotesErrorCard";
 import { NotesHeaderCard } from "./components/NotesHeaderCard";
 import { NotesSidebarNav } from "./components/NotesSidebarNav";
 import { OverviewSectionContent } from "./components/OverviewSectionContent";
@@ -129,6 +134,13 @@ export function NotesView({
   }, [resolvedNotes]);
 
   if (!hasExplicitData && page.isLoading) {
+    const attemptSubtitle = page.attemptInfo
+      ? `${NOTES_CONSTANTS.ERROR_CARD.formatAttemptStatus(
+          page.attemptInfo.attempt,
+          page.attemptInfo.maxAttempts,
+        )} · ${NOTES_CONSTANTS.LOADING_OVERLAY.SUBTITLE}`
+      : NOTES_CONSTANTS.LOADING_OVERLAY.SUBTITLE;
+
     return (
       <div className="min-h-[calc(100svh-4rem)] w-full bg-background">
         <WorkflowStepper
@@ -139,32 +151,54 @@ export function NotesView({
         <LoadingOverlay
           isOpen={true}
           title={NOTES_CONSTANTS.LOADING_OVERLAY.TITLE}
-          subtitle={NOTES_CONSTANTS.LOADING_OVERLAY.SUBTITLE}
+          subtitle={attemptSubtitle}
           steps={NOTES_CONSTANTS.LOADING_OVERLAY.STEPS}
           currentStepIndex={page.generationStepIndex}
-          onCancel={page.handleBackToKey}
+          cancelLabel={NOTES_CONSTANTS.ERROR_CARD.CANCEL_LABEL}
+          onCancel={page.handleCancelGeneration}
         />
       </div>
     );
   }
 
   if (!hasExplicitData && (page.error || !page.repo || !page.notes)) {
+    const resolvedErrorInfo = page.errorInfo ?? {
+      kind: "bad_request" as const,
+      message: page.error ?? "No generated notes are available.",
+      provider: page.activeProvider,
+      model:
+        page.activeModelOverride ??
+        AI_PROVIDER_MODELS[page.activeProvider].primaryModel,
+    };
+
     return (
       <div className="min-h-[calc(100svh-4rem)] w-full bg-background">
         <WorkflowStepper
           currentStep="notes"
-          repoLabel="Generation failed"
+          repoLabel={
+            page.repo
+              ? `${page.repo.owner}/${page.repo.name}`
+              : "Generation failed"
+          }
           onStepClick={resolvedOnStepClick}
         />
         <div className="mx-auto flex max-w-xl flex-col gap-4 px-5 py-16 md:px-8">
-          <Alert tone="danger" title="Unable to generate interview notes">
-            {page.error ?? "No generated notes are available."}
-          </Alert>
-          <div>
-            <Button variant="outline" onClick={page.handleBackToKey}>
-              Back to AI key setup
-            </Button>
-          </div>
+          <NotesErrorCard
+            key={`${resolvedErrorInfo.provider}:${resolvedErrorInfo.model}:${resolvedErrorInfo.kind}:${resolvedErrorInfo.retryAfterMs ?? 0}`}
+            errorInfo={resolvedErrorInfo}
+            scannedRepo={page.repo}
+            storedProviders={page.storedProviders}
+            ErrorIcon={NOTES_CONSTANTS.ICONS.ERROR}
+            CopyIcon={NOTES_CONSTANTS.ICONS.COPY}
+            CheckIcon={NOTES_CONSTANTS.ICONS.CHECK}
+            DownloadIcon={NOTES_CONSTANTS.ICONS.DOWNLOAD}
+            ExternalLinkIcon={NOTES_CONSTANTS.ICONS.EXTERNAL_LINK}
+            RefreshIcon={NOTES_CONSTANTS.ICONS.REFRESH}
+            onRetry={page.handleRetry}
+            onTryFallbackModel={page.handleTryFallbackModel}
+            onSwitchProvider={page.handleSwitchProvider}
+            onBackToKey={page.handleBackToKey}
+          />
         </div>
       </div>
     );
@@ -184,6 +218,21 @@ export function NotesView({
     ? resolvedNotes.generatedAt.slice(0, 10)
     : undefined;
 
+  const providerLabel = (() => {
+    if (resolvedNotes.provider === "demo") {
+      return resolvedNotes.model ?? resolvedNotes.provider;
+    }
+    const cfg = AI_PROVIDER_MODELS[resolvedNotes.provider];
+    const displayModel = getModelDisplayLabel(
+      resolvedNotes.provider,
+      resolvedNotes.model,
+    );
+    if (resolvedNotes.model === cfg.fallbackModel) {
+      return NOTES_CONSTANTS.HEADER.formatFallbackModelLabel(displayModel);
+    }
+    return displayModel;
+  })();
+
   return (
     <div className="min-h-[calc(100svh-4rem)] w-full bg-background pb-16">
       <WorkflowStepper
@@ -197,7 +246,7 @@ export function NotesView({
         repoLabel={repoLabel}
         commitSha={resolvedNotes.commitSha ?? resolvedRepo.commitSha}
         branch={resolvedNotes.branch ?? resolvedRepo.defaultBranch}
-        providerLabel={resolvedNotes.model ?? resolvedNotes.provider}
+        providerLabel={providerLabel}
         generatedDateLabel={generatedDateLabel}
         evidenceSummaryLabel={evidenceSummaryLabel}
         isSample={isSample}

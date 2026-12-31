@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { generateInterviewNotes } from "@/lib/ai/client.ai";
+import { getProviderModelConfig } from "@/lib/ai/models.ai";
 import { DEMO_NOTES } from "@/lib/demo/note.demo";
 import { DEMO_REPO } from "@/lib/demo/repo.demo";
 import {
@@ -10,7 +11,8 @@ import {
   setCachedScannedRepo,
 } from "@/lib/github/cache.github";
 import { scanGitHubRepo } from "@/lib/github/client.github";
-import type { AiProvider } from "@/lib/types/byok.types";
+import { PaliwanagLibError } from "@/lib/types/byok.types";
+import type { AiErrorKind, AiProvider } from "@/lib/types/byok.types";
 import type { GeneratedNotes } from "@/lib/types/notes.types";
 import type { ScannedRepo } from "@/lib/types/repo.types";
 import type { WorkflowStep } from "@/shared/components/WorkflowStepper/WorkflowStepper";
@@ -18,6 +20,7 @@ import { ROUTE_PATHS } from "@/shared/constants/routes.constants";
 import {
   getStorageItem,
   readGitHubToken,
+  setStorageItem,
 } from "@/shared/utils/storage.utils";
 
 const PROVIDER_STORAGE_KEYS: Record<AiProvider, string> = {
@@ -26,14 +29,31 @@ const PROVIDER_STORAGE_KEYS: Record<AiProvider, string> = {
   gemini: "paliwanag_ai_key_gemini",
 };
 
+const ALL_PROVIDERS: readonly AiProvider[] = ["gemini", "openai", "anthropic"];
+
 const isAiProvider = (value: string | null): value is AiProvider =>
   value === "openai" || value === "anthropic" || value === "gemini";
+
+export interface NotesErrorInfo {
+  readonly kind: AiErrorKind;
+  readonly message: string;
+  readonly status?: number;
+  readonly retryAfterMs?: number;
+  readonly provider: AiProvider;
+  readonly model: string;
+}
+
+export interface AttemptProgressInfo {
+  readonly attempt: number;
+  readonly maxAttempts: number;
+}
 
 interface LiveGenerationState {
   readonly requestKey: string | null;
   readonly repo: ScannedRepo | null;
   readonly notes: GeneratedNotes | null;
   readonly error: string | null;
+  readonly errorInfo: NotesErrorInfo | null;
 }
 
 export interface UseNotesPageResult {
@@ -42,10 +62,19 @@ export interface UseNotesPageResult {
   isDemoMode: boolean;
   isLoading: boolean;
   generationStepIndex: number;
+  attemptInfo: AttemptProgressInfo | null;
+  activeProvider: AiProvider;
+  activeModelOverride: string | null;
   error: string | null;
+  errorInfo: NotesErrorInfo | null;
+  storedProviders: readonly AiProvider[];
   handleStepClick: (step: WorkflowStep) => void;
   handleBackToKey: () => void;
   handleRegenerate: () => void;
+  handleRetry: () => void;
+  handleTryFallbackModel: () => void;
+  handleSwitchProvider: (nextProvider: AiProvider, apiKeyOverride?: string) => void;
+  handleCancelGeneration: () => void;
 }
 
 export const useNotesPage = (): UseNotesPageResult => {
@@ -55,14 +84,21 @@ export const useNotesPage = (): UseNotesPageResult => {
   const mode = searchParams.get("mode");
   const repoParam = searchParams.get("repo")?.trim() || null;
   const providerParam = searchParams.get("provider");
-  const provider: AiProvider = isAiProvider(providerParam)
+  const initialProvider: AiProvider = isAiProvider(providerParam)
     ? providerParam
     : "gemini";
 
-  const [regenerateNonce, setRegenerateNonce] = useState(0);
+  const [providerOverride, setProviderOverride] = useState<AiProvider | null>(
+    null,
+  );
+  const [modelOverride, setModelOverride] = useState<string | null>(null);
+  const [runNonce, setRunNonce] = useState(0);
+  const [bypassCacheNext, setBypassCacheNext] = useState(false);
+
+  const activeProvider = providerOverride ?? initialProvider;
   const shouldRunLive = Boolean(repoParam) && mode !== "demo";
   const requestKey = shouldRunLive
-    ? `${provider}:${repoParam}:${regenerateNonce}`
+    ? `${activeProvider}:${modelOverride ?? "primary"}:${repoParam}:${runNonce}`
     : null;
 
   const [liveState, setLiveState] = useState<LiveGenerationState>({
@@ -70,8 +106,16 @@ export const useNotesPage = (): UseNotesPageResult => {
     repo: null,
     notes: null,
     error: null,
+    errorInfo: null,
   });
   const [generationStepIndex, setGenerationStepIndex] = useState(0);
+  const [attemptInfo, setAttemptInfo] = useState<AttemptProgressInfo | null>(
+    null,
+  );
+
+  // Retain scannedRepo across retries / model switches / provider switches (0 GitHub calls)
+  const retainedRepoRef = useRef<ScannedRepo | null>(null);
+  const activeControllerRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     if (!shouldRunLive || !repoParam || !requestKey) {
@@ -79,12 +123,18 @@ export const useNotesPage = (): UseNotesPageResult => {
     }
 
     const controller = new AbortController();
+    activeControllerRef.current = controller;
     const githubToken = readGitHubToken();
-    const apiKey = getStorageItem(PROVIDER_STORAGE_KEYS[provider]) ?? "";
+    const apiKey = getStorageItem(PROVIDER_STORAGE_KEYS[activeProvider]) ?? "";
+    const resolvedModel =
+      modelOverride ?? getProviderModelConfig(activeProvider).primaryModel;
 
     const run = async () => {
       setGenerationStepIndex(0);
-      let scannedRepo = getCachedScannedRepo(repoParam);
+      setAttemptInfo(null);
+
+      let scannedRepo =
+        retainedRepoRef.current ?? getCachedScannedRepo(repoParam);
       if (!scannedRepo) {
         scannedRepo = await scanGitHubRepo({
           url: repoParam,
@@ -96,6 +146,8 @@ export const useNotesPage = (): UseNotesPageResult => {
         }
       }
 
+      retainedRepoRef.current = scannedRepo;
+
       if (controller.signal.aborted) {
         return;
       }
@@ -103,44 +155,95 @@ export const useNotesPage = (): UseNotesPageResult => {
       setGenerationStepIndex(1);
       const generated = await generateInterviewNotes({
         repo: scannedRepo,
-        provider,
+        provider: activeProvider,
         apiKey,
         signal: controller.signal,
-        bypassCache: regenerateNonce > 0,
+        modelOverride: modelOverride ?? undefined,
+        bypassCache: bypassCacheNext,
+        onAttempt: (attempt, maxAttempts) => {
+          if (!controller.signal.aborted) {
+            setAttemptInfo({ attempt, maxAttempts });
+          }
+        },
       });
 
       if (!controller.signal.aborted) {
         setGenerationStepIndex(2);
+        setAttemptInfo(null);
         setLiveState({
           requestKey,
           repo: scannedRepo,
           notes: generated,
           error: null,
+          errorInfo: null,
         });
       }
     };
 
     run().catch((err: unknown) => {
       if (controller.signal.aborted) {
+        setAttemptInfo(null);
+        setLiveState({
+          requestKey,
+          repo: retainedRepoRef.current,
+          notes: null,
+          error: "Note generation was cancelled.",
+          errorInfo: {
+            kind: "aborted",
+            message: "Note generation was cancelled.",
+            provider: activeProvider,
+            model: resolvedModel,
+          },
+        });
         return;
       }
 
+      setAttemptInfo(null);
       const message =
         err instanceof Error && err.message
           ? err.message
           : "Failed to generate interview notes.";
+
+      const errorInfo: NotesErrorInfo =
+        err instanceof PaliwanagLibError
+          ? {
+              kind: err.errorKind ?? "bad_request",
+              message: err.message,
+              status: err.status,
+              retryAfterMs: err.retryAfterMs,
+              provider: err.provider ?? activeProvider,
+              model: err.model ?? resolvedModel,
+            }
+          : {
+              kind: "bad_request",
+              message,
+              provider: activeProvider,
+              model: resolvedModel,
+            };
+
       setLiveState({
         requestKey,
-        repo: null,
+        repo: retainedRepoRef.current,
         notes: null,
         error: message,
+        errorInfo,
       });
     });
 
     return () => {
       controller.abort();
+      if (activeControllerRef.current === controller) {
+        activeControllerRef.current = null;
+      }
     };
-  }, [shouldRunLive, repoParam, provider, requestKey, regenerateNonce]);
+  }, [
+    shouldRunLive,
+    repoParam,
+    activeProvider,
+    modelOverride,
+    requestKey,
+    bypassCacheNext,
+  ]);
 
   const isLoading = Boolean(requestKey) && liveState.requestKey !== requestKey;
   const repo = shouldRunLive
@@ -157,6 +260,14 @@ export const useNotesPage = (): UseNotesPageResult => {
     shouldRunLive && liveState.requestKey === requestKey
       ? liveState.error
       : null;
+  const errorInfo =
+    shouldRunLive && liveState.requestKey === requestKey
+      ? liveState.errorInfo
+      : null;
+
+  const storedProviders = ALL_PROVIDERS.filter((provider) =>
+    Boolean(getStorageItem(PROVIDER_STORAGE_KEYS[provider])?.trim()),
+  );
 
   const buildQuery = useCallback((): string => {
     if (mode === "demo") {
@@ -183,7 +294,37 @@ export const useNotesPage = (): UseNotesPageResult => {
   );
 
   const handleRegenerate = useCallback(() => {
-    setRegenerateNonce((prev) => prev + 1);
+    setBypassCacheNext(true);
+    setRunNonce((prev) => prev + 1);
+  }, []);
+
+  const handleRetry = useCallback(() => {
+    setBypassCacheNext(false);
+    setRunNonce((prev) => prev + 1);
+  }, []);
+
+  const handleTryFallbackModel = useCallback(() => {
+    const fallback = getProviderModelConfig(activeProvider).fallbackModel;
+    setModelOverride(fallback);
+    setBypassCacheNext(false);
+    setRunNonce((prev) => prev + 1);
+  }, [activeProvider]);
+
+  const handleSwitchProvider = useCallback(
+    (nextProvider: AiProvider, apiKeyOverride?: string) => {
+      if (apiKeyOverride?.trim()) {
+        setStorageItem(PROVIDER_STORAGE_KEYS[nextProvider], apiKeyOverride.trim());
+      }
+      setProviderOverride(nextProvider);
+      setModelOverride(null);
+      setBypassCacheNext(false);
+      setRunNonce((prev) => prev + 1);
+    },
+    [],
+  );
+
+  const handleCancelGeneration = useCallback(() => {
+    activeControllerRef.current?.abort();
   }, []);
 
   return {
@@ -192,9 +333,18 @@ export const useNotesPage = (): UseNotesPageResult => {
     isDemoMode: mode === "demo",
     isLoading,
     generationStepIndex,
+    attemptInfo,
+    activeProvider,
+    activeModelOverride: modelOverride,
     error,
+    errorInfo,
+    storedProviders,
     handleStepClick,
     handleBackToKey,
     handleRegenerate,
+    handleRetry,
+    handleTryFallbackModel,
+    handleSwitchProvider,
+    handleCancelGeneration,
   };
 };
