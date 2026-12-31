@@ -1,5 +1,9 @@
 import { validateNotesEvidence } from "@/lib/ai/evidence.validator";
 import {
+  getProviderEndpoint,
+  getProviderModelConfig,
+} from "@/lib/ai/models.ai";
+import {
   isOverviewSectionWhyInvalid,
   isOverviewWhyValid,
 } from "@/lib/ai/why.validator";
@@ -41,15 +45,6 @@ const DEFAULT_SECTION_TITLES: Record<StructuredNoteSectionKey, string> = {
   trade_offs: "Why — Key Trade-Offs & Decisions",
 };
 
-const OPENAI_ENDPOINT = "https://api.openai.com/v1/chat/completions";
-const OPENAI_MODEL = "gpt-4o-mini";
-
-const ANTHROPIC_ENDPOINT = "https://api.anthropic.com/v1/messages";
-const ANTHROPIC_MODEL = "claude-3-5-sonnet-latest";
-
-const GEMINI_ENDPOINT =
-  "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent";
-const GEMINI_MODEL = "gemini-3.5-flash-lite";
 const AI_FETCH_TIMEOUT_MS = 90_000;
 
 const combineTimeoutSignal = (
@@ -68,15 +63,10 @@ const combineTimeoutSignal = (
     : signal;
 };
 
-export const getProviderModelName = (provider: AiProvider): string => {
-  if (provider === "openai") {
-    return OPENAI_MODEL;
-  }
-  if (provider === "anthropic") {
-    return ANTHROPIC_MODEL;
-  }
-  return GEMINI_MODEL;
-};
+export const getProviderModelName = (
+  provider: AiProvider,
+  modelOverride?: string,
+): string => modelOverride ?? getProviderModelConfig(provider).primaryModel;
 
 export const buildSynthesisSystemPrompt = (): string =>
   [
@@ -469,6 +459,7 @@ const assembleNotes = (
   repo: ScannedRepo,
   provider: AiProvider,
   partialNote?: string,
+  modelOverride?: string,
 ): GeneratedNotes => {
   const tldr = parseTldr(parsed.tldr);
   const architecture = parseArchitecture(parsed.architecture);
@@ -480,7 +471,7 @@ const assembleNotes = (
     repoFullName: `${repo.owner}/${repo.name}`,
     generatedAt: new Date().toISOString(),
     provider,
-    model: getProviderModelName(provider),
+    model: getProviderModelName(provider, modelOverride),
     branch: repo.defaultBranch,
     ...(repo.commitSha ? { commitSha: repo.commitSha } : {}),
     filesAnalyzed: repo.highSignalFiles.length,
@@ -500,6 +491,7 @@ export const parseAndValidateNotesJson = (
   rawText: string,
   repo: ScannedRepo,
   provider: AiProvider,
+  modelOverride?: string,
 ): GeneratedNotes => {
   let parsed: unknown;
   try {
@@ -543,13 +535,14 @@ export const parseAndValidateNotesJson = (
     });
   }
 
-  return assembleNotes(parsed, sections, qas, repo, provider);
+  return assembleNotes(parsed, sections, qas, repo, provider, undefined, modelOverride);
 };
 
 export const trySalvagePartialNotes = (
   rawText: string,
   repo: ScannedRepo,
   provider: AiProvider,
+  modelOverride?: string,
 ): GeneratedNotes | null => {
   let parsed: unknown;
   try {
@@ -582,7 +575,7 @@ export const trySalvagePartialNotes = (
       ? `Partial generation: ${missingParts.join(" and ")} could not be parsed from the provider response. Review what was recovered or regenerate.`
       : undefined;
 
-  return assembleNotes(parsed, sections, qas, repo, provider, partialNote);
+  return assembleNotes(parsed, sections, qas, repo, provider, partialNote, modelOverride);
 };
 
 const isAbortError = (error: unknown): boolean =>
@@ -663,20 +656,23 @@ const requestProviderText = async (
   systemPrompt: string,
   userPrompt: string,
   signal?: AbortSignal,
+  modelOverride?: string,
 ): Promise<string> => {
   let response: Response;
   const requestSignal = combineTimeoutSignal(signal, AI_FETCH_TIMEOUT_MS);
+  const modelId = getProviderModelName(provider, modelOverride);
+  const endpoint = getProviderEndpoint(provider, modelId);
 
   try {
     if (provider === "openai") {
-      response = await fetch(OPENAI_ENDPOINT, {
+      response = await fetch(endpoint, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${apiKey}`,
         },
         body: JSON.stringify({
-          model: OPENAI_MODEL,
+          model: modelId,
           response_format: { type: "json_object" },
           temperature: 0.2,
           messages: [
@@ -687,7 +683,7 @@ const requestProviderText = async (
         signal: requestSignal,
       });
     } else if (provider === "anthropic") {
-      response = await fetch(ANTHROPIC_ENDPOINT, {
+      response = await fetch(endpoint, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -696,7 +692,7 @@ const requestProviderText = async (
           "anthropic-dangerous-direct-browser-access": "true",
         },
         body: JSON.stringify({
-          model: ANTHROPIC_MODEL,
+          model: modelId,
           max_tokens: 4096,
           temperature: 0.2,
           system: systemPrompt,
@@ -705,7 +701,7 @@ const requestProviderText = async (
         signal: requestSignal,
       });
     } else {
-      response = await fetch(GEMINI_ENDPOINT, {
+      response = await fetch(endpoint, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -814,6 +810,7 @@ export const generateInterviewNotes = async ({
   provider,
   apiKey,
   signal,
+  modelOverride,
 }: GenerationRequest): Promise<GeneratedNotes> => {
   const trimmedKey = apiKey.trim();
   if (!trimmedKey) {
@@ -828,7 +825,12 @@ export const generateInterviewNotes = async ({
   const userPrompt = buildRepoContextPrompt(repo);
 
   const attemptParse = (rawText: string): GeneratedNotes => {
-    const parsed = parseAndValidateNotesJson(rawText, repo, provider);
+    const parsed = parseAndValidateNotesJson(
+      rawText,
+      repo,
+      provider,
+      modelOverride,
+    );
     return validateNotesEvidence(parsed, repo);
   };
 
@@ -865,6 +867,7 @@ export const generateInterviewNotes = async ({
         systemPrompt,
         repairPrompt,
         signal,
+        modelOverride,
       );
       const parsed: unknown = JSON.parse(stripCodeFences(raw));
       const candidate = parseNoteItem(parsed);
@@ -895,6 +898,7 @@ export const generateInterviewNotes = async ({
     systemPrompt,
     userPrompt,
     signal,
+    modelOverride,
   );
 
   try {
@@ -915,14 +919,15 @@ export const generateInterviewNotes = async ({
       systemPrompt,
       retryPrompt,
       signal,
+      modelOverride,
     );
 
     try {
       return await repairOverviewWhy(attemptParse(retryRaw));
     } catch (retryError) {
       const salvaged =
-        trySalvagePartialNotes(retryRaw, repo, provider) ??
-        trySalvagePartialNotes(firstRaw, repo, provider);
+        trySalvagePartialNotes(retryRaw, repo, provider, modelOverride) ??
+        trySalvagePartialNotes(firstRaw, repo, provider, modelOverride);
 
       if (salvaged) {
         return validateNotesEvidence(salvaged, repo);

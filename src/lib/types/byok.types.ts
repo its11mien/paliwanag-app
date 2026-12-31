@@ -12,6 +12,7 @@ export interface GenerationRequest {
   readonly provider: AiProvider;
   readonly apiKey: string;
   readonly signal?: AbortSignal;
+  readonly modelOverride?: string;
 }
 
 export type LibErrorCode =
