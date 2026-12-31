@@ -127,4 +127,79 @@ describe("useNotesPage", () => {
     expect(scanGitHubRepoMock).toHaveBeenCalledTimes(1);
     expect(window.sessionStorage.length).toBe(0);
   });
+
+  it("ignores automatic StrictMode cleanup aborts and only shows cancelled error on manual Cancel", async () => {
+    const liveRepo: ScannedRepo = {
+      ...DEMO_REPO,
+      owner: "acme",
+      name: "strict-app",
+      url: "https://github.com/acme/strict-app",
+      source: "live",
+    };
+
+    searchParamsMap.set("repo", liveRepo.url);
+    searchParamsMap.set("provider", "gemini");
+    window.localStorage.setItem("paliwanag_ai_key_gemini", "dummy-gem-key");
+
+    scanGitHubRepoMock.mockResolvedValue(liveRepo);
+
+    let rejectFirstCall: ((err: unknown) => void) | null = null;
+    generateInterviewNotesMock.mockImplementationOnce(
+      ({ signal }: { signal?: AbortSignal }) =>
+        new Promise((_resolve, reject) => {
+          rejectFirstCall = reject;
+          signal?.addEventListener("abort", () => {
+            reject(
+              createLibError({
+                code: "ABORTED",
+                errorKind: "aborted",
+                provider: "gemini",
+                model: "gemini-3.8-flash",
+                message: "Note generation was cancelled.",
+                retryable: false,
+              }),
+            );
+          });
+        }),
+    );
+
+    const { result, unmount } = renderHook(() => useNotesPage());
+    await waitFor(() => expect(generateInterviewNotesMock).toHaveBeenCalledTimes(1));
+
+    // Automatic unmount abort must NOT set cancelled error state
+    unmount();
+    expect(result.current.error).toBeNull();
+    expect(rejectFirstCall).not.toBeNull();
+
+    // Now test explicit user Cancel
+    generateInterviewNotesMock.mockImplementationOnce(
+      ({ signal }: { signal?: AbortSignal }) =>
+        new Promise((_resolve, reject) => {
+          signal?.addEventListener("abort", () => {
+            reject(
+              createLibError({
+                code: "ABORTED",
+                errorKind: "aborted",
+                provider: "gemini",
+                model: "gemini-3.8-flash",
+                message: "Note generation was cancelled.",
+                retryable: false,
+              }),
+            );
+          });
+        }),
+    );
+
+    const second = renderHook(() => useNotesPage());
+    await waitFor(() => expect(generateInterviewNotesMock).toHaveBeenCalledTimes(2));
+
+    act(() => {
+      second.result.current.handleCancelGeneration();
+    });
+
+    await waitFor(() =>
+      expect(second.result.current.errorInfo?.kind).toBe("aborted"),
+    );
+    expect(second.result.current.error).toBe("Note generation was cancelled.");
+  });
 });

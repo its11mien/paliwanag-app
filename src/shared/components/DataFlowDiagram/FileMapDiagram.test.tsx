@@ -3,23 +3,30 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { FileMapGraph } from "@/lib/github/fileMap.github";
 import { FileMapDiagram } from "./FileMapDiagram";
 
+const fitViewMock = vi.fn();
+
 vi.mock("@xyflow/react", () => ({
   Background: () => null,
   BackgroundVariant: { Dots: "dots" },
+  Controls: () => <div data-testid="file-map-controls" />,
   MarkerType: { ArrowClosed: "arrowclosed" },
   ReactFlowProvider: ({ children }: { children: React.ReactNode }) => (
     <div>{children}</div>
   ),
   useNodesInitialized: () => true,
-  useReactFlow: () => ({ fitView: vi.fn() }),
+  useReactFlow: () => ({ fitView: fitViewMock }),
   ReactFlow: ({
     nodes,
     edges,
     onNodeClick,
+    onEdgeMouseEnter,
+    onEdgeMouseLeave,
   }: {
     nodes: Array<{ id: string; data: { label: React.ReactNode } }>;
     edges: Array<{ id: string; label?: string }>;
     onNodeClick?: (event: unknown, node: { id: string }) => void;
+    onEdgeMouseEnter?: (event: unknown, edge: { id: string }) => void;
+    onEdgeMouseLeave?: () => void;
   }) => (
     <div data-testid="file-map-flow">
       {nodes.map((node) => (
@@ -32,7 +39,15 @@ vi.mock("@xyflow/react", () => ({
         </button>
       ))}
       {edges.map((edge) => (
-        <span key={edge.id}>{edge.label ?? edge.id}</span>
+        <button
+          key={edge.id}
+          type="button"
+          data-testid={`edge-${edge.id}`}
+          onMouseEnter={() => onEdgeMouseEnter?.({}, { id: edge.id })}
+          onMouseLeave={() => onEdgeMouseLeave?.()}
+        >
+          {edge.label ?? edge.id}
+        </button>
       ))}
     </div>
   ),
@@ -117,7 +132,30 @@ describe("FileMapDiagram", () => {
 
     expect(screen.getByText(/1 circular import/i)).toBeInTheDocument();
     expect(screen.getByText(/\+3 more files/i)).toBeInTheDocument();
+
+    // Edge relationship appears cleanly on hover without overlapping inline labels
+    fireEvent.mouseEnter(screen.getByTestId("edge-e1"));
     expect(screen.getByText("shares table: jobs")).toBeInTheDocument();
+    fireEvent.mouseEnter(screen.getByTestId("edge-e2"));
+    expect(screen.getByText("circular import")).toBeInTheDocument();
+    fireEvent.mouseEnter(screen.getByTestId("edge-e3"));
+    expect(screen.getByText("type-only import")).toBeInTheDocument();
+    fireEvent.mouseEnter(screen.getByTestId("edge-e4"));
+    expect(screen.getByText("dynamic import")).toBeInTheDocument();
+    fireEvent.mouseLeave(screen.getByTestId("edge-e4"));
+
+    // Reset view and Open full view controls work (including Esc to close)
+    fireEvent.click(screen.getByRole("button", { name: "Reset view" }));
+    expect(fitViewMock).toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Open full view" }));
+    expect(
+      screen.getByRole("dialog", { name: "Full view file import map" }),
+    ).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(
+      screen.queryByRole("dialog", { name: "Full view file import map" }),
+    ).not.toBeInTheDocument();
     expect(screen.getByText("not scanned")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /enqueue\.ts/i }));

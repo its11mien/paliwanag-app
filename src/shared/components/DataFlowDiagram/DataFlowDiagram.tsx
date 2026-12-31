@@ -84,14 +84,14 @@ const PRO_OPTIONS = { hideAttribution: true } as const;
 
 const FIT_VIEW_INIT_OPTIONS = {
   padding: 0.22,
-  minZoom: 0.4,
+  minZoom: 0.2,
   maxZoom: 1.05,
   duration: 0,
 } as const;
 
 const FIT_VIEW_OPTIONS = {
   padding: 0.22,
-  minZoom: 0.4,
+  minZoom: 0.2,
   maxZoom: 1.05,
   duration: 240,
 } as const;
@@ -514,10 +514,11 @@ function InteractiveDiagramCanvas({
         style={{ contain: "layout paint" }}
         className={cn(
           DATA_FLOW_DIAGRAM_STYLES.CANVAS_SHELL,
+          "flex flex-col",
           isFullView && "min-h-0 flex-1 rounded-none border-0 touch-none",
         )}
       >
-        <div className={DATA_FLOW_DIAGRAM_STYLES.TOP_BAR}>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface px-3 py-2">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className={DATA_FLOW_DIAGRAM_STYLES.HINT_PILL}>
               {labels.hintText}
@@ -561,11 +562,11 @@ function InteractiveDiagramCanvas({
           </div>
         </div>
 
-        {/* Derived lane header strip (only lanes that exist in this flow) */}
+        {/* Derived lane header strip in normal flow above the canvas so node #1 never overlaps it */}
         {lanes.length > 0 && (
           <div
             aria-label="Architecture swimlanes"
-            className="pointer-events-none absolute inset-x-3 top-12 z-10 hidden flex-wrap gap-2 sm:flex"
+            className="hidden flex-wrap gap-2 border-b border-line bg-surface-page px-3 py-2 sm:flex"
           >
             {(lanes as readonly DataFlowLane[]).map((lane) => {
               const visual = SWIMLANE_VISUALS[lane];
@@ -589,33 +590,36 @@ function InteractiveDiagramCanvas({
           </div>
         )}
 
-        <ReactFlow
-          nodes={flowNodes}
-          edges={flowEdges}
-          nodeTypes={NODE_TYPES}
-          edgeTypes={EDGE_TYPES}
-          fitView
-          fitViewOptions={FIT_VIEW_INIT_OPTIONS}
-          onInit={handleInit}
-          className="bg-surface-page"
-          onMoveStart={(event) => {
-            if (event) {
-              hasUserMovedRef.current = true;
-            }
-          }}
-          nodesDraggable={false}
-          nodesConnectable={false}
-          elementsSelectable={true}
-          panOnDrag={true}
-          zoomOnScroll={isFullView}
-          panOnScroll={false}
-          zoomActivationKeyCode={isFullView ? null : "Control"}
-          zoomOnPinch={isFullView}
-          zoomOnDoubleClick={isFullView}
-          preventScrolling={isFullView}
-          proOptions={PRO_OPTIONS}
-          onPaneClick={() => store.setSelectedNodeId(null)}
-        >
+        <div className="relative min-h-0 flex-1">
+          <ReactFlow
+            nodes={flowNodes}
+            edges={flowEdges}
+            nodeTypes={NODE_TYPES}
+            edgeTypes={EDGE_TYPES}
+            fitView
+            fitViewOptions={FIT_VIEW_INIT_OPTIONS}
+            minZoom={0.2}
+            maxZoom={1.5}
+            onInit={handleInit}
+            className="bg-surface-page"
+            onMoveStart={(event) => {
+              if (event) {
+                hasUserMovedRef.current = true;
+              }
+            }}
+            nodesDraggable={false}
+            nodesConnectable={false}
+            elementsSelectable={true}
+            panOnDrag={true}
+            zoomOnScroll={isFullView}
+            panOnScroll={false}
+            zoomActivationKeyCode={isFullView ? null : "Control"}
+            zoomOnPinch={isFullView}
+            zoomOnDoubleClick={isFullView}
+            preventScrolling={isFullView}
+            proOptions={PRO_OPTIONS}
+            onPaneClick={() => store.setSelectedNodeId(null)}
+          >
           <Background
             variant={BackgroundVariant.Dots}
             gap={20}
@@ -626,9 +630,10 @@ function InteractiveDiagramCanvas({
           {isFullView && nodes.length > 8 && (
             <MiniMap className="hidden md:block" />
           )}
-        </ReactFlow>
+          </ReactFlow>
 
-        <DataFlowHoverTooltip nodes={nodes} store={store} />
+          <DataFlowHoverTooltip nodes={nodes} store={store} />
+        </div>
       </div>
 
       {/* Step Player pinned at bottom */}

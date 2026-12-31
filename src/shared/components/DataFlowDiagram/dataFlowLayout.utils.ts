@@ -32,11 +32,11 @@ const LANE_ORDER: readonly DataFlowLane[] = [
 
 const COL_GAP = 290;
 const ROW_GAP = 104;
-const LANE_HEADER_HEIGHT = 36;
-const LANE_PADDING_Y = 20;
-const LANE_GAP = 22;
-const CANVAS_PAD_X = 32;
-const CANVAS_PAD_Y = 24;
+const LANE_HEADER_HEIGHT = 44;
+const LANE_PADDING_Y = 28;
+const LANE_GAP = 24;
+const CANVAS_PAD_X = 48;
+const CANVAS_PAD_Y = 32;
 
 export interface BoundingBox {
   readonly x: number;

@@ -116,6 +116,7 @@ export const useNotesPage = (): UseNotesPageResult => {
   // Retain scannedRepo across retries / model switches / provider switches (0 GitHub calls)
   const retainedRepoRef = useRef<ScannedRepo | null>(null);
   const activeControllerRef = useRef<AbortController | null>(null);
+  const manualCancelControllerRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     if (!shouldRunLive || !repoParam || !requestKey) {
@@ -124,6 +125,7 @@ export const useNotesPage = (): UseNotesPageResult => {
 
     const controller = new AbortController();
     activeControllerRef.current = controller;
+    let isEffectCleanedUp = false;
     const githubToken = readGitHubToken();
     const apiKey = getStorageItem(PROVIDER_STORAGE_KEYS[activeProvider]) ?? "";
     const resolvedModel =
@@ -181,7 +183,17 @@ export const useNotesPage = (): UseNotesPageResult => {
     };
 
     run().catch((err: unknown) => {
+      // Ignore automatic aborts caused by React StrictMode double-mounts or effect cleanup
+      if (isEffectCleanedUp) {
+        return;
+      }
+
+      const wasManualCancel = manualCancelControllerRef.current === controller;
       if (controller.signal.aborted) {
+        if (!wasManualCancel) {
+          return;
+        }
+        manualCancelControllerRef.current = null;
         setAttemptInfo(null);
         setLiveState({
           requestKey,
@@ -195,6 +207,14 @@ export const useNotesPage = (): UseNotesPageResult => {
             model: resolvedModel,
           },
         });
+        return;
+      }
+
+      if (
+        err instanceof PaliwanagLibError &&
+        err.code === "ABORTED" &&
+        !wasManualCancel
+      ) {
         return;
       }
 
@@ -231,6 +251,7 @@ export const useNotesPage = (): UseNotesPageResult => {
     });
 
     return () => {
+      isEffectCleanedUp = true;
       controller.abort();
       if (activeControllerRef.current === controller) {
         activeControllerRef.current = null;
@@ -324,6 +345,7 @@ export const useNotesPage = (): UseNotesPageResult => {
   );
 
   const handleCancelGeneration = useCallback(() => {
+    manualCancelControllerRef.current = activeControllerRef.current;
     activeControllerRef.current?.abort();
   }, []);
 

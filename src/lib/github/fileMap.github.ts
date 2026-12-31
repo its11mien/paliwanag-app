@@ -264,19 +264,80 @@ const resolveCandidateInScanned = (
   return null;
 };
 
-const extractSqlTables = (content: string): readonly string[] => {
+const SCHEMA_FILE_PATTERN = /\.(?:sql|prisma)$/i;
+
+/**
+ * Extracts table/model names strictly from real SQL or Prisma schema files.
+ */
+const extractSchemaDefinedTables = (
+  filePath: string,
+  content: string,
+): readonly string[] => {
   const tables = new Set<string>();
-  const pattern =
-    /\b(?:CREATE\s+TABLE(?:\s+IF\s+NOT\s+EXISTS)?|FROM|INTO|UPDATE|JOIN)\s+["'`]?([a-z_][a-z0-9_]*)["'`]?/gi;
-  const ignore = new Set(["select", "where", "values", "set", "table", "index", "only"]);
-  let match: RegExpExecArray | null;
-  while ((match = pattern.exec(content)) !== null) {
-    const table = match[1].toLowerCase();
-    if (table.length >= 2 && !ignore.has(table)) {
-      tables.add(table);
+  const ignore = new Set([
+    "select",
+    "where",
+    "values",
+    "set",
+    "table",
+    "index",
+    "only",
+    "if",
+    "not",
+    "exists",
+  ]);
+
+  if (/\.prisma$/i.test(filePath)) {
+    const prismaModelPattern = /^\s*model\s+([A-Za-z_][A-Za-z0-9_]*)\s*\{/gm;
+    let match: RegExpExecArray | null;
+    while ((match = prismaModelPattern.exec(content)) !== null) {
+      tables.add(match[1].toLowerCase());
+    }
+    return Array.from(tables);
+  }
+
+  if (/\.sql$/i.test(filePath)) {
+    const sqlPattern =
+      /\b(?:CREATE\s+TABLE(?:\s+IF\s+NOT\s+EXISTS)?|FROM|INTO|UPDATE|JOIN)\s+(?:[a-z_][a-z0-9_]*\.)?["'`]?([a-z_][a-z0-9_]*)["'`]?/gi;
+    let match: RegExpExecArray | null;
+    while ((match = sqlPattern.exec(content)) !== null) {
+      const table = match[1].toLowerCase();
+      if (table.length >= 2 && !ignore.has(table)) {
+        tables.add(table);
+      }
     }
   }
+
   return Array.from(tables);
+};
+
+/**
+ * Checks which schema-defined tables a JS/TS file actually queries via SQL
+ * (SELECT/INSERT/UPDATE/DELETE/JOIN), ignoring JS/TS `import ... from "..."` statements.
+ */
+const extractReferencedSchemaTables = (
+  content: string,
+  knownTables: ReadonlySet<string>,
+): readonly string[] => {
+  if (knownTables.size === 0) {
+    return [];
+  }
+  // Remove JS/TS import/export-from lines so `import ... from "next"` never matches
+  const withoutImports = stripJsComments(content).replace(
+    /\b(?:import|export)\s+[\s\S]*?\bfrom\s+["'][^"'\n]+["']\s*;?/g,
+    "",
+  );
+  const matched = new Set<string>();
+  const sqlQueryPattern =
+    /\b(?:SELECT\s+[\s\S]{0,160}?\bFROM|INSERT\s+INTO|UPDATE|DELETE\s+FROM|JOIN)\s+(?:[a-z_][a-z0-9_]*\.)?["'`]?([a-z_][a-z0-9_]*)["'`]?/gi;
+  let match: RegExpExecArray | null;
+  while ((match = sqlQueryPattern.exec(withoutImports)) !== null) {
+    const table = match[1].toLowerCase();
+    if (knownTables.has(table)) {
+      matched.add(table);
+    }
+  }
+  return Array.from(matched);
 };
 
 const getPackageGroup = (filePath: string): string | undefined => {
@@ -476,16 +537,21 @@ export const buildFileMap = (
     }
   }
 
-  // Detect shared SQL tables (e.g. schema.sql + API + worker sharing `jobs`)
-  const tableToFiles = new Map<string, string[]>();
-  const sqlAndCodeFiles = files.filter(
-    (f) => JS_TS_EXT_PATTERN.test(f.path) || /\.sql$/i.test(f.path),
+  // Detect shared SQL/Prisma tables ONLY when real schema files define them
+  const schemaFiles = files.filter(
+    (f) => SCHEMA_FILE_PATTERN.test(f.path) && Boolean(f.content),
   );
-  for (const file of sqlAndCodeFiles) {
-    if (!file.content) continue;
-    const norm = normalizePosixPath(file.path);
-    const tables = extractSqlTables(file.content);
+  const tableToFiles = new Map<string, string[]>();
+  const knownSchemaTables = new Set<string>();
+
+  for (const schemaFile of schemaFiles) {
+    const norm = normalizePosixPath(schemaFile.path);
+    const tables = extractSchemaDefinedTables(
+      schemaFile.path,
+      schemaFile.content ?? "",
+    );
     for (const table of tables) {
+      knownSchemaTables.add(table);
       const list = tableToFiles.get(table) ?? [];
       if (!list.includes(norm)) {
         list.push(norm);
@@ -494,10 +560,29 @@ export const buildFileMap = (
     }
   }
 
+  if (knownSchemaTables.size > 0) {
+    for (const codeFile of jsTsFiles) {
+      if (!codeFile.content) continue;
+      const norm = normalizePosixPath(codeFile.path);
+      const referenced = extractReferencedSchemaTables(
+        codeFile.content,
+        knownSchemaTables,
+      );
+      for (const table of referenced) {
+        const list = tableToFiles.get(table) ?? [];
+        if (!list.includes(norm)) {
+          list.push(norm);
+        }
+        tableToFiles.set(table, list);
+      }
+    }
+  }
+
   let hasTableLinks = false;
   for (const [table, members] of tableToFiles.entries()) {
     if (members.length < 2) continue;
-    const schemaFile = members.find((m) => /\.sql$/i.test(m)) ?? members[0];
+    const schemaFile =
+      members.find((m) => SCHEMA_FILE_PATTERN.test(m)) ?? members[0];
     for (const member of members) {
       if (member === schemaFile) continue;
       hasTableLinks = true;

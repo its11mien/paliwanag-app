@@ -96,6 +96,47 @@ describe("fileMap.github", () => {
     ).toBe(true);
   });
 
+  it("never misclassifies JS/TS imports like `from 'next/navigation'` as shared SQL tables", () => {
+    const nextAppFiles: RepoFile[] = [
+      makeFile(
+        "src/app/layout.tsx",
+        `import type { Metadata } from "next";\nimport { Inter } from "next/font/google";\nexport const metadata: Metadata = {};`,
+      ),
+      makeFile(
+        "src/app/page.tsx",
+        `import { useRouter } from "next/navigation";\nexport default function Page() { return null; }`,
+      ),
+      makeFile(
+        "src/features/Hero/HeroView.tsx",
+        `import Link from "next/link";\nexport function HeroView() { return null; }`,
+      ),
+    ];
+
+    const map = buildFileMap(nextAppFiles);
+    expect(map).not.toBeNull();
+    expect(map?.hasTableLinks).toBe(false);
+    expect(map?.edges.some((e) => e.kind === "shares_table")).toBe(false);
+  });
+
+  it("links Prisma schema models to JS/TS files that query them via SQL", () => {
+    const prismaFiles: RepoFile[] = [
+      makeFile("prisma/schema.prisma", "model Invoice {\n  id String @id\n}"),
+      makeFile(
+        "src/billing.ts",
+        `export const q = "SELECT * FROM invoice WHERE id = $1";`,
+      ),
+    ];
+
+    const map = buildFileMap(prismaFiles);
+    expect(map).not.toBeNull();
+    expect(map?.hasTableLinks).toBe(true);
+    expect(
+      map?.edges.some(
+        (e) => e.kind === "shares_table" && e.label === "shares table: invoice",
+      ),
+    ).toBe(true);
+  });
+
   it("caps file map at 12 files and reports overflowCount", () => {
     const manyFiles = Array.from({ length: 16 }, (_, idx) =>
       makeFile(`src/mod-${idx + 1}.ts`, `export const v${idx + 1} = ${idx};`),
