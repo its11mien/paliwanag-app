@@ -16,12 +16,43 @@ const makeFile = (path: string, content: string): RepoFile => ({
 });
 
 describe("fileMap.github", () => {
-  it("returns null for non-JS/TS repositories so the File Map tab stays hidden", () => {
-    const pyFiles = [
-      makeFile("main.py", "import os\nprint('hi')"),
+  it("returns null for unsupported non-code repositories (e.g. shell/html only) so File Map hides cleanly", () => {
+    const unsupportedFiles = [
       makeFile("deploy.sh", "#!/bin/bash\necho ok"),
+      makeFile("index.html", "<h1>Hello</h1>"),
     ];
-    expect(buildFileMap(pyFiles)).toBeNull();
+    expect(buildFileMap(unsupportedFiles)).toBeNull();
+  });
+
+  it("parses local Python and Go imports while ignoring stdlib and external packages", () => {
+    const pyFiles = [
+      makeFile("app/main.py", "import os\nfrom app.worker import run\n"),
+      makeFile("app/worker.py", "def run():\n  return True\n"),
+    ];
+    const pyMap = buildFileMap(pyFiles);
+    expect(pyMap).not.toBeNull();
+    expect(
+      pyMap?.edges.some(
+        (e) => e.source === "app/main.py" && e.target === "app/worker.py",
+      ),
+    ).toBe(true);
+
+    const goFiles = [
+      makeFile(
+        "cmd/server/main.go",
+        'package main\nimport (\n  "fmt"\n  "github.com/acme/repo/internal/queue"\n)\n',
+      ),
+      makeFile("internal/queue/worker.go", "package queue\nfunc Start() {}\n"),
+    ];
+    const goMap = buildFileMap(goFiles);
+    expect(goMap).not.toBeNull();
+    expect(
+      goMap?.edges.some(
+        (e) =>
+          e.source === "cmd/server/main.go" &&
+          e.target === "internal/queue/worker.go",
+      ),
+    ).toBe(true);
   });
 
   it("parses static, type-only, dynamic imports while ignoring commented-out imports", () => {
@@ -137,8 +168,8 @@ describe("fileMap.github", () => {
     ).toBe(true);
   });
 
-  it("caps file map at 12 files and reports overflowCount", () => {
-    const manyFiles = Array.from({ length: 16 }, (_, idx) =>
+  it("caps file map at 20 files and reports overflowCount", () => {
+    const manyFiles = Array.from({ length: 24 }, (_, idx) =>
       makeFile(`src/mod-${idx + 1}.ts`, `export const v${idx + 1} = ${idx};`),
     );
     const map = buildFileMap(manyFiles);

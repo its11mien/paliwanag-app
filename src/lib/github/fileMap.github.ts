@@ -1,6 +1,6 @@
 import type { RepoFile } from "@/lib/types/repo.types";
 
-export const MAX_FILE_MAP_NODES = 12;
+export const MAX_FILE_MAP_NODES = 20;
 
 export type FileMapEdgeKind =
   | "import"
@@ -38,8 +38,104 @@ export interface FileMapGraph {
 }
 
 const JS_TS_EXT_PATTERN = /\.(?:[cm]?[jt]sx?)$/i;
+const PYTHON_EXT_PATTERN = /\.py$/i;
+const GO_EXT_PATTERN = /\.go$/i;
+const SUPPORTED_CODE_EXT_PATTERN = /\.(?:[cm]?[jt]sx?|py|go)$/i;
 const ENTRY_FILE_PATTERN =
-  /(?:^|\/)(?:index|main|app|server|worker|page|layout|route|enqueue)\.(?:[cm]?[jt]sx?)$/i;
+  /(?:^|\/)(?:index|main|app|server|worker|page|layout|route|enqueue|wsgi|asgi|manage)\.(?:[cm]?[jt]sx?|py|go)$/i;
+
+export const parsePythonImports = (source: string): readonly ParsedImport[] => {
+  const results: ParsedImport[] = [];
+  const lines = source.split(/\r?\n/);
+  for (const rawLine of lines) {
+    const line = rawLine.replace(/#.*$/, "").trim();
+    if (!line) continue;
+    const fromMatch = line.match(/^from\s+(\.+[A-Za-z0-9_.]*|[A-Za-z_][A-Za-z0-9_.]*)\s+import\b/);
+    if (fromMatch) {
+      results.push({ specifier: fromMatch[1], kind: "import" });
+      continue;
+    }
+    const importMatch = line.match(/^import\s+([A-Za-z_][A-Za-z0-9_.,\s]*)/);
+    if (importMatch) {
+      for (const part of importMatch[1].split(",")) {
+        const mod = part.trim().split(/\s+as\s+/i)[0]?.trim();
+        if (mod) {
+          results.push({ specifier: mod, kind: "import" });
+        }
+      }
+    }
+  }
+  return results;
+};
+
+export const parseGoImports = (source: string): readonly ParsedImport[] => {
+  const clean = stripJsComments(source);
+  const results: ParsedImport[] = [];
+  const singlePattern = /^\s*import\s+(?:[A-Za-z0-9_.]+\s+)?"([^"\n]+)"/gm;
+  let match: RegExpExecArray | null;
+  while ((match = singlePattern.exec(clean)) !== null) {
+    results.push({ specifier: match[1].trim(), kind: "import" });
+  }
+  const blockPattern = /\bimport\s*\(([\s\S]*?)\)/g;
+  while ((match = blockPattern.exec(clean)) !== null) {
+    const body = match[1];
+    const linePattern = /"([^"\n]+)"/g;
+    let inner: RegExpExecArray | null;
+    while ((inner = linePattern.exec(body)) !== null) {
+      results.push({ specifier: inner[1].trim(), kind: "import" });
+    }
+  }
+  return results;
+};
+
+export const extractFileExports = (
+  content: string,
+  filePath: string,
+): readonly string[] => {
+  const found = new Set<string>();
+  if (JS_TS_EXT_PATTERN.test(filePath)) {
+    const clean = stripJsComments(content);
+    const pattern =
+      /\bexport\s+(?:default\s+)?(?:async\s+)?(?:function|const|let|var|class|interface|type|enum)\s+([A-Za-z_$][A-Za-z0-9_$]*)/g;
+    let match: RegExpExecArray | null;
+    while ((match = pattern.exec(clean)) !== null) {
+      found.add(match[1]);
+    }
+  } else if (PYTHON_EXT_PATTERN.test(filePath)) {
+    const pattern = /^(?:async\s+)?(?:def|class)\s+([A-Za-z][A-Za-z0-9_]*)/gm;
+    let match: RegExpExecArray | null;
+    while ((match = pattern.exec(content)) !== null) {
+      found.add(match[1]);
+    }
+  } else if (GO_EXT_PATTERN.test(filePath)) {
+    const pattern = /^func\s+(?:\([^)]+\)\s*)?([A-Z][A-Za-z0-9_]*)|^type\s+([A-Z][A-Za-z0-9_]*)/gm;
+    let match: RegExpExecArray | null;
+    while ((match = pattern.exec(content)) !== null) {
+      const name = match[1] ?? match[2];
+      if (name) found.add(name);
+    }
+  }
+  return Array.from(found).slice(0, 12);
+};
+
+export const inferFileRoleTag = (
+  filePath: string,
+  isEntry: boolean,
+): "Entry" | "Data" | "Policy" | "Config" | "Test" | "Module" => {
+  const lower = filePath.toLowerCase();
+  if (isEntry) return "Entry";
+  if (/\.(?:test|spec)\.|_test\.go$|test_.*\.py$/.test(lower)) return "Test";
+  if (/\.(?:sql|prisma|graphql)$|\/(?:db|schema|models|migrations)\//.test(lower)) {
+    return "Data";
+  }
+  if (/policy|retry|auth|guard|validator|secret|filter/.test(lower)) {
+    return "Policy";
+  }
+  if (/config|tsconfig|package\.json|next\.config|vite\.config|go\.mod|pyproject/.test(lower)) {
+    return "Config";
+  }
+  return "Module";
+};
 
 interface ParsedImport {
   readonly specifier: string;
@@ -398,14 +494,17 @@ const detectCycles = (
 };
 
 /**
- * Builds a static File Map from scanned JS/TS (and SQL) repository files.
- * Returns null if the repo contains no JS/TS files so the UI hides the File Map tab.
+ * Builds a static File Map from scanned JS/TS, Python, Go (and SQL/Prisma) repository files.
+ * Returns null if the repo contains no supported code files so the UI hides the File Map tab.
  */
 export const buildFileMap = (
   files: readonly RepoFile[],
 ): FileMapGraph | null => {
+  const codeFiles = files.filter((f) => SUPPORTED_CODE_EXT_PATTERN.test(f.path));
   const jsTsFiles = files.filter((f) => JS_TS_EXT_PATTERN.test(f.path));
-  if (jsTsFiles.length === 0) {
+  const pythonFiles = files.filter((f) => PYTHON_EXT_PATTERN.test(f.path));
+  const goFiles = files.filter((f) => GO_EXT_PATTERN.test(f.path));
+  if (codeFiles.length === 0) {
     return null;
   }
 
@@ -537,6 +636,58 @@ export const buildFileMap = (
     }
   }
 
+  // Python local imports (ignores external packages)
+  for (const file of pythonFiles) {
+    if (!file.content) continue;
+    const sourcePath = normalizePosixPath(file.path);
+    const sourceDir = sourcePath.includes("/")
+      ? sourcePath.slice(0, sourcePath.lastIndexOf("/"))
+      : "";
+    for (const imp of parsePythonImports(file.content)) {
+      const spec = imp.specifier;
+      let candidateBase: string;
+      if (spec.startsWith(".")) {
+        const leadingDots = spec.match(/^\.+/)?.[0].length ?? 1;
+        const remainder = spec.slice(leadingDots).replace(/\./g, "/");
+        const upLevels = "../".repeat(Math.max(0, leadingDots - 1));
+        candidateBase = sourceDir
+          ? `${sourceDir}/${upLevels}${remainder}`
+          : remainder;
+      } else {
+        candidateBase = spec.replace(/\./g, "/");
+      }
+      const normBase = normalizePosixPath(candidateBase);
+      const hit =
+        (scannedSet.has(`${normBase}.py`) && `${normBase}.py`) ||
+        (scannedSet.has(`${normBase}/__init__.py`) && `${normBase}/__init__.py`) ||
+        null;
+      if (hit) {
+        addEdge(sourcePath, hit, "import");
+      }
+    }
+  }
+
+  // Go local imports (matches scanned directories / files; ignores stdlib & external)
+  for (const file of goFiles) {
+    if (!file.content) continue;
+    const sourcePath = normalizePosixPath(file.path);
+    for (const imp of parseGoImports(file.content)) {
+      const pkgPath = imp.specifier;
+      for (const candidate of scannedSet) {
+        if (!GO_EXT_PATTERN.test(candidate) || candidate === sourcePath) {
+          continue;
+        }
+        const candDir = candidate.includes("/")
+          ? candidate.slice(0, candidate.lastIndexOf("/"))
+          : "";
+        if (candDir && (pkgPath === candDir || pkgPath.endsWith(`/${candDir}`))) {
+          addEdge(sourcePath, candidate, "import");
+          break;
+        }
+      }
+    }
+  }
+
   // Detect shared SQL/Prisma tables ONLY when real schema files define them
   const schemaFiles = files.filter(
     (f) => SCHEMA_FILE_PATTERN.test(f.path) && Boolean(f.content),
@@ -591,7 +742,7 @@ export const buildFileMap = (
   }
 
   const allPaths = new Set<string>([
-    ...jsTsFiles.map((f) => normalizePosixPath(f.path)),
+    ...codeFiles.map((f) => normalizePosixPath(f.path)),
     ...unscannedPaths,
   ]);
   for (const edge of rawEdges) {
