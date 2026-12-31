@@ -45,6 +45,7 @@ export interface UseNotesPageResult {
   error: string | null;
   handleStepClick: (step: WorkflowStep) => void;
   handleBackToKey: () => void;
+  handleRegenerate: () => void;
 }
 
 export const useNotesPage = (): UseNotesPageResult => {
@@ -58,8 +59,11 @@ export const useNotesPage = (): UseNotesPageResult => {
     ? providerParam
     : "gemini";
 
+  const [regenerateNonce, setRegenerateNonce] = useState(0);
   const shouldRunLive = Boolean(repoParam) && mode !== "demo";
-  const requestKey = shouldRunLive ? `${provider}:${repoParam}` : null;
+  const requestKey = shouldRunLive
+    ? `${provider}:${repoParam}:${regenerateNonce}`
+    : null;
 
   const [liveState, setLiveState] = useState<LiveGenerationState>({
     requestKey: null,
@@ -102,6 +106,7 @@ export const useNotesPage = (): UseNotesPageResult => {
         provider,
         apiKey,
         signal: controller.signal,
+        bypassCache: regenerateNonce > 0,
       });
 
       if (!controller.signal.aborted) {
@@ -135,7 +140,7 @@ export const useNotesPage = (): UseNotesPageResult => {
     return () => {
       controller.abort();
     };
-  }, [shouldRunLive, repoParam, provider, requestKey]);
+  }, [shouldRunLive, repoParam, provider, requestKey, regenerateNonce]);
 
   const isLoading = Boolean(requestKey) && liveState.requestKey !== requestKey;
   const repo = shouldRunLive
@@ -177,6 +182,10 @@ export const useNotesPage = (): UseNotesPageResult => {
     [router, buildQuery],
   );
 
+  const handleRegenerate = useCallback(() => {
+    setRegenerateNonce((prev) => prev + 1);
+  }, []);
+
   return {
     repo,
     notes,
@@ -186,5 +195,6 @@ export const useNotesPage = (): UseNotesPageResult => {
     error,
     handleStepClick,
     handleBackToKey,
+    handleRegenerate,
   };
 };

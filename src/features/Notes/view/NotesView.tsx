@@ -202,6 +202,7 @@ export function NotesView({
         evidenceSummaryLabel={evidenceSummaryLabel}
         isSample={isSample}
         startTourLabel={NOTES_CONSTANTS.HEADER.START_TOUR_LABEL}
+        regenerateLabel={NOTES_CONSTANTS.HEADER.REGENERATE_LABEL}
         basedOnLabel={basedOnLabel}
         title={NOTES_CONSTANTS.HEADER.TITLE}
         allExpanded={allExpanded}
@@ -224,7 +225,9 @@ export function NotesView({
         DownloadIcon={NOTES_CONSTANTS.ICONS.DOWNLOAD}
         GithubIcon={NOTES_CONSTANTS.ICONS.GITHUB}
         PracticeIcon={NOTES_CONSTANTS.ICONS.PRACTICE}
+        RefreshIcon={NOTES_CONSTANTS.ICONS.REFRESH}
         onStartTour={() => setIsTourOpen(true)}
+        onRegenerate={hasExplicitData ? undefined : page.handleRegenerate}
         onToggleExpandAll={toggleExpandAll}
         onTogglePracticeMode={togglePracticeMode}
         onCopyGoogleDocs={handleCopyGoogleDocs}

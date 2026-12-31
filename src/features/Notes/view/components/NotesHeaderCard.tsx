@@ -16,6 +16,7 @@ export interface NotesHeaderCardProps {
   evidenceSummaryLabel?: string;
   isSample: boolean;
   startTourLabel?: string;
+  regenerateLabel?: string;
   basedOnLabel: string;
   title: string;
   allExpanded: boolean;
@@ -38,7 +39,9 @@ export interface NotesHeaderCardProps {
   DownloadIcon: IconType;
   GithubIcon: IconType;
   PracticeIcon: IconType;
+  RefreshIcon?: IconType;
   onStartTour?: () => void;
+  onRegenerate?: () => void;
   onToggleExpandAll: () => void;
   onTogglePracticeMode: () => void;
   onCopyGoogleDocs: () => void;
@@ -54,6 +57,7 @@ export function NotesHeaderCard({
   evidenceSummaryLabel,
   isSample,
   startTourLabel,
+  regenerateLabel,
   basedOnLabel,
   title,
   allExpanded,
@@ -76,7 +80,9 @@ export function NotesHeaderCard({
   DownloadIcon,
   GithubIcon,
   PracticeIcon,
+  RefreshIcon,
   onStartTour,
+  onRegenerate,
   onToggleExpandAll,
   onTogglePracticeMode,
   onCopyGoogleDocs,
@@ -130,6 +136,24 @@ export function NotesHeaderCard({
                     className="min-h-[44px] px-2 text-xs font-medium text-tertiary hover:text-primary"
                   >
                     {startTourLabel}
+                  </Button>
+                </>
+              )}
+              {!isSample && onRegenerate && regenerateLabel && (
+                <>
+                  <span>·</span>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    leftIcon={
+                      RefreshIcon ? (
+                        <RefreshIcon className="h-3.5 w-3.5" />
+                      ) : undefined
+                    }
+                    onClick={onRegenerate}
+                    className="min-h-[44px] px-2 text-xs font-medium text-tertiary hover:text-primary"
+                  >
+                    {regenerateLabel}
                   </Button>
                 </>
               )}

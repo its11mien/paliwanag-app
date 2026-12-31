@@ -13,6 +13,7 @@ export interface GenerationRequest {
   readonly apiKey: string;
   readonly signal?: AbortSignal;
   readonly modelOverride?: string;
+  readonly bypassCache?: boolean;
 }
 
 export type LibErrorCode =

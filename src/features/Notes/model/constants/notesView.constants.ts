@@ -18,6 +18,7 @@ import {
   FiGithub,
   FiHelpCircle,
   FiLayers,
+  FiRefreshCw,
   FiSliders,
   FiX,
 } from "react-icons/fi";
@@ -77,6 +78,7 @@ export const NOTES_CONSTANTS = {
     MOBILE_MORE_LABEL: "More",
     MOBILE_HIDE_TOOLS_LABEL: "Hide tools",
     PARTIAL_NOTES_TITLE: "Partial notes generated",
+    REGENERATE_LABEL: "Regenerate",
   },
   SIDEBAR: {
     CHAPTERS_LABEL: "Chapters",
@@ -191,6 +193,7 @@ export const NOTES_CONSTANTS = {
     GITHUB: FiGithub,
     HELP: FiHelpCircle,
     PRACTICE: LuGraduationCap,
+    REFRESH: FiRefreshCw,
     CLOSE: FiX,
   },
 } as const;

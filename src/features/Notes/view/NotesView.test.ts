@@ -40,6 +40,7 @@ describe("NotesView", () => {
       error: null,
       handleStepClick,
       handleBackToKey,
+      handleRegenerate: vi.fn(),
     });
   });
 
@@ -53,6 +54,7 @@ describe("NotesView", () => {
       error: null,
       handleStepClick,
       handleBackToKey,
+      handleRegenerate: vi.fn(),
     });
 
     render(createElement(NotesView));
@@ -75,6 +77,7 @@ describe("NotesView", () => {
       error: "Invalid AI key",
       handleStepClick,
       handleBackToKey,
+      handleRegenerate: vi.fn(),
     });
 
     render(createElement(NotesView));

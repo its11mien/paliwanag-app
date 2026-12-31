@@ -1,3 +1,4 @@
+import { clearNotesCache } from "@/lib/ai/cache.ai";
 import { clearScannedRepoCache } from "@/lib/github/cache.github";
 import { STORAGE_KEYS } from "@/shared/constants/storage.constants";
 
@@ -111,6 +112,7 @@ export const writeGitHubToken = (
 
 export const clearAllPaliwanagStorage = (): void => {
   clearScannedRepoCache();
+  clearNotesCache();
 
   if (typeof window === "undefined") {
     return;

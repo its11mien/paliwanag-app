@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEMO_NOTES } from "@/lib/demo/note.demo";
 import { DEMO_REPO } from "@/lib/demo/repo.demo";
+import { clearNotesCache } from "./cache.ai";
 import {
   generateInterviewNotes,
   parseAndValidateNotesJson,
@@ -13,6 +14,8 @@ const validPayloadJson = JSON.stringify({
 
 describe("client.ai", () => {
   afterEach(() => {
+    clearNotesCache();
+    window.sessionStorage.clear();
     vi.restoreAllMocks();
   });
 

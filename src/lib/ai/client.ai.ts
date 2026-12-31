@@ -1,7 +1,9 @@
+import { getCachedNotes, setCachedNotes } from "@/lib/ai/cache.ai";
 import { validateNotesEvidence } from "@/lib/ai/evidence.validator";
 import {
   getProviderEndpoint,
   getProviderModelConfig,
+  PROMPT_VERSION,
 } from "@/lib/ai/models.ai";
 import {
   isOverviewSectionWhyInvalid,
@@ -795,6 +797,7 @@ export const generateInterviewNotes = async ({
   apiKey,
   signal,
   modelOverride,
+  bypassCache = false,
 }: GenerationRequest): Promise<GeneratedNotes> => {
   const trimmedKey = apiKey.trim();
   if (!trimmedKey) {
@@ -808,6 +811,23 @@ export const generateInterviewNotes = async ({
   const systemPrompt = buildSynthesisSystemPrompt();
   const preparedPayload = buildTransformedRepoPayload(repo);
   const userPrompt = preparedPayload.promptText;
+  const resolvedModel = getProviderModelName(provider, modelOverride);
+
+  const cacheKeyParams = {
+    repoFullName: `${repo.owner}/${repo.name}`,
+    commitSha: repo.commitSha,
+    provider,
+    model: resolvedModel,
+    promptVersion: PROMPT_VERSION,
+    sentPayload: userPrompt,
+  };
+
+  if (!bypassCache) {
+    const cached = getCachedNotes(cacheKeyParams);
+    if (cached) {
+      return cached;
+    }
+  }
 
   const attemptParse = (rawText: string): GeneratedNotes => {
     const parsed = parseAndValidateNotesJson(
@@ -887,7 +907,9 @@ export const generateInterviewNotes = async ({
   );
 
   try {
-    return await repairOverviewWhy(attemptParse(firstRaw));
+    const finalNotes = await repairOverviewWhy(attemptParse(firstRaw));
+    setCachedNotes(cacheKeyParams, finalNotes, repo.isPrivate);
+    return finalNotes;
   } catch (firstError) {
     if (
       !(firstError instanceof PaliwanagLibError) ||
@@ -908,7 +930,9 @@ export const generateInterviewNotes = async ({
     );
 
     try {
-      return await repairOverviewWhy(attemptParse(retryRaw));
+      const finalNotes = await repairOverviewWhy(attemptParse(retryRaw));
+      setCachedNotes(cacheKeyParams, finalNotes, repo.isPrivate);
+      return finalNotes;
     } catch (retryError) {
       const salvaged =
         trySalvagePartialNotes(retryRaw, repo, provider, modelOverride) ??
