@@ -1,4 +1,5 @@
 import { EXPORT_ATTRIBUTION_FOOTER } from "@/lib/export/googleDocs.export";
+import { buildTransformedRepoPayload } from "@/lib/github/transform.github";
 import type { ScannedRepo } from "@/lib/types/repo.types";
 
 export interface McpPackBundle {
@@ -29,24 +30,35 @@ export const buildMcpConfigSnippet = (repo: ScannedRepo): string => {
 };
 
 export const buildKeylessPromptPack = (repo: ScannedRepo): string => {
-  const fileManifest = repo.highSignalFiles
-    .map(
-      (file, index) =>
-        `${index + 1}. \`${file.path}\` — ${file.signalReason} (~${file.estimatedTokens} tokens)`,
-    )
+  const payload = buildTransformedRepoPayload(repo);
+  const fileByPath = new Map(repo.highSignalFiles.map((f) => [f.path, f]));
+
+  const includedFiles = payload.includedPaths
+    .map((path) => fileByPath.get(path))
+    .filter((f): f is NonNullable<typeof f> => Boolean(f));
+
+  const fileManifest = includedFiles
+    .map((file, index) => {
+      const transformed = payload.transformedByPath.get(file.path) ?? "";
+      const estTokens = Math.max(1, Math.ceil(transformed.length / 4));
+      return `${index + 1}. \`${file.path}\` — ${file.signalReason} (~${estTokens} tokens)`;
+    })
     .join("\n");
 
-  const inlineFiles = repo.highSignalFiles
+  const inlineFiles = includedFiles
     .filter((file) => Boolean(file.content?.trim()))
-    .map(
-      (file) =>
-        `### ${file.path}\n\`\`\`\n${file.content?.trim() ?? ""}\n\`\`\``,
-    )
+    .map((file) => {
+      const stripped = payload.transformedByPath.get(file.path) ?? "";
+      return `### ${file.path}\n\`\`\`\n${stripped}\n\`\`\``;
+    })
     .join("\n\n");
 
   const excludedSummary = repo.excludedNoise
     .map((group) => `- ${group.category}: ${group.count} files skipped`)
     .join("\n");
+
+  const effectiveTokens =
+    includedFiles.length > 0 ? payload.estimatedTokens : 0;
 
   const sections = [
     `# Paliwanag Interview Prompt Pack — ${repo.owner}/${repo.name}`,
@@ -65,7 +77,7 @@ export const buildKeylessPromptPack = (repo: ScannedRepo): string => {
     '- Tag every claim directly backed by code as `[Found in code]` with the exact file path.',
     '- Tag engineering deductions not explicitly written in code as `[Inferred]`.',
     "",
-    `## High-Signal Files (${repo.highSignalFiles.length} queued, ~${repo.queuedTokens} / ${repo.tokenBudgetCap} tokens)`,
+    `## High-Signal Files (${includedFiles.length} queued, ~${effectiveTokens} / ${repo.tokenBudgetCap} tokens)`,
     fileManifest || "_No high-signal files queued._",
   ];
 

@@ -32,4 +32,28 @@ describe("mcpPack.export", () => {
     expect(emptyPack.promptPack).not.toContain("## Excluded Noise");
     expect(emptyPack.promptPack).not.toContain("## Captured High-Signal File Contents");
   });
+
+  it("embeds stripped and redacted file contents rather than raw comments and blank lines", () => {
+    const pack = buildMcpPack({
+      ...DEMO_REPO,
+      highSignalFiles: [
+        {
+          path: "src/lib/sample.ts",
+          size: 300,
+          signalReason: "Core architecture or business logic",
+          estimatedTokens: 75,
+          content: [
+            "// Regular comment that should be stripped",
+            "",
+            "// WHY: keep rationale comment",
+            "export const ok = true;",
+          ].join("\n"),
+        },
+      ],
+    });
+
+    expect(pack.promptPack).not.toContain("Regular comment that should be stripped");
+    expect(pack.promptPack).toContain("// WHY: keep rationale comment");
+    expect(pack.promptPack).toContain("export const ok = true;");
+  });
 });

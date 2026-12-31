@@ -74,11 +74,11 @@ describe("filterGitHubTree", () => {
 
     const result = filterGitHubTree(entries);
     expect(result.highSignalFiles.map((f) => f.path)).toEqual([
+      "package.json",
+      "README.md",
       "src/app/page.tsx",
       "db/schema.sql",
       "src/lib/ai/client.ai.ts",
-      "package.json",
-      "README.md",
       "next.config.ts",
     ]);
     expect(DEFAULT_TOKEN_BUDGET_CAP).toBeLessThanOrEqual(15_000);
@@ -95,17 +95,20 @@ describe("filterGitHubTree", () => {
     expect(result.isTruncated).toBe(false);
   });
 
-  it("scores entry points -> schemas -> core src/ -> manifests -> README -> config accurately", () => {
-    expect(scoreHighSignalFile("src/app/page.tsx", 400)?.priority).toBe(100);
-    expect(scoreHighSignalFile("prisma/schema.prisma", 400)?.priority).toBe(88);
-    expect(scoreHighSignalFile("alembic/versions/001.py", 400)?.priority).toBe(88);
+  it("scores manifests -> README -> entry points -> schemas -> core logic -> config -> general source -> boilerplate accurately", () => {
+    expect(scoreHighSignalFile("package.json", 400)?.priority).toBe(100);
+    expect(scoreHighSignalFile("Cargo.toml", 400)?.priority).toBe(100);
+    expect(scoreHighSignalFile("App.csproj", 400)?.priority).toBe(100);
+    expect(scoreHighSignalFile("README.md", 400)?.priority).toBe(95);
+    expect(scoreHighSignalFile("ARCHITECTURE.md", 400)?.priority).toBe(95);
+    expect(scoreHighSignalFile("src/app/page.tsx", 400)?.priority).toBe(90);
+    expect(scoreHighSignalFile("prisma/schema.prisma", 400)?.priority).toBe(85);
+    expect(scoreHighSignalFile("alembic/versions/001.py", 400)?.priority).toBe(85);
     expect(scoreHighSignalFile("src/services/billing.ts", 400)?.priority).toBe(80);
-    expect(scoreHighSignalFile("src/utils/format.ts", 400)?.priority).toBe(80);
-    expect(scoreHighSignalFile("Cargo.toml", 400)?.priority).toBe(70);
-    expect(scoreHighSignalFile("App.csproj", 400)?.priority).toBe(70);
-    expect(scoreHighSignalFile("README.md", 400)?.priority).toBe(65);
-    expect(scoreHighSignalFile("ARCHITECTURE.md", 400)?.priority).toBe(65);
+    expect(scoreHighSignalFile("src/lib/ai/client.ai.ts", 400)?.priority).toBe(80);
     expect(scoreHighSignalFile("next.config.ts", 400)?.priority).toBe(55);
+    expect(scoreHighSignalFile("src/utils/format.ts", 400)?.priority).toBe(45);
+    expect(scoreHighSignalFile("models/user.ts", 400)?.priority).toBe(45);
     expect(
       scoreHighSignalFile("src/features/Footer/model/types/footerView.types.ts", 86)
         ?.priority,
@@ -114,8 +117,37 @@ describe("filterGitHubTree", () => {
       scoreHighSignalFile("src/features/Notes/view/components/Badge.tsx", 600)
         ?.priority,
     ).toBe(30);
-    // Broad `models/` dir must NOT trigger schema priority (88)
-    expect(scoreHighSignalFile("models/user.ts", 400)?.priority).toBe(45);
+    // Framework boilerplate & tiny helpers demoted below core logic
+    expect(scoreHighSignalFile("src/app/robots.ts", 200)?.priority).toBe(20);
+    expect(scoreHighSignalFile("src/app/sitemap.ts", 200)?.priority).toBe(20);
+    expect(scoreHighSignalFile("src/app/files/loading.tsx", 200)?.priority).toBe(20);
+    expect(scoreHighSignalFile("src/shared/utils/cn.utils.ts", 200)?.priority).toBe(20);
+    expect(scoreHighSignalFile("src/shared/types/ui.types.ts", 200)?.priority).toBe(20);
+  });
+
+  it("excludes setupTests.ts, vitest.setup.*, and jest.setup.* as test noise and ranks package.json and README above boilerplate", () => {
+    const entries: GitHubTreeEntry[] = [
+      { path: "src/setupTests.ts", size: 500, type: "blob" },
+      { path: "vitest.setup.ts", size: 300, type: "blob" },
+      { path: "jest.setup.js", size: 300, type: "blob" },
+      { path: "src/app/robots.ts", size: 200, type: "blob" },
+      { path: "src/app/files/loading.tsx", size: 300, type: "blob" },
+      { path: "src/shared/utils/cn.utils.ts", size: 150, type: "blob" },
+      { path: "src/lib/ai/client.ai.ts", size: 2400, type: "blob" },
+      { path: "package.json", size: 600, type: "blob" },
+      { path: "README.md", size: 1200, type: "blob" },
+    ];
+
+    const result = filterGitHubTree(entries);
+    const paths = result.highSignalFiles.map((f) => f.path);
+    expect(paths).not.toContain("src/setupTests.ts");
+    expect(paths).not.toContain("vitest.setup.ts");
+    expect(paths).not.toContain("jest.setup.js");
+    expect(paths.indexOf("package.json")).toBeLessThan(paths.indexOf("src/app/robots.ts"));
+    expect(paths.indexOf("README.md")).toBeLessThan(paths.indexOf("src/app/files/loading.tsx"));
+    expect(paths.indexOf("src/lib/ai/client.ai.ts")).toBeLessThan(
+      paths.indexOf("src/shared/utils/cn.utils.ts"),
+    );
   });
 
   it("recognizes multi-language entry points across Go, Rust, Python, Java, C#, and Ruby", () => {
@@ -132,7 +164,7 @@ describe("filterGitHubTree", () => {
     ];
 
     for (const filePath of entryPoints) {
-      expect(scoreHighSignalFile(filePath, 400)?.priority).toBe(100);
+      expect(scoreHighSignalFile(filePath, 400)?.priority).toBe(90);
     }
   });
 
@@ -164,13 +196,13 @@ describe("filterGitHubTree", () => {
     ]);
     // Capped at maxSelectedFiles = 4, no duplicate README, and round-robin diversity picks beta/b1 before alpha/a2
     expect(result.highSignalFiles.map((f) => f.path)).toEqual([
+      "README.md",
       "src/alpha/a1.ts",
       "src/beta/b1.ts",
       "src/alpha/a2.ts",
-      "src/beta/b2.ts",
     ]);
     expect(result.budgetSkippedCount).toBe(2);
-    expect(result.budgetSkippedPaths).toEqual(["src/alpha/a3.ts", "README.md"]);
+    expect(result.budgetSkippedPaths).toEqual(["src/beta/b2.ts", "src/alpha/a3.ts"]);
     expect(result.isTruncated).toBe(true);
   });
 

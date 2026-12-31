@@ -120,4 +120,29 @@ describe("transform.github", () => {
     expect(payload.isTruncated).toBe(true);
     expect(payload.promptText).toContain("Skipped due to token cap:");
   });
+
+  it("caps individual large files at 1,200 tokens with line-boundary omission marker so one file cannot starve the 15k budget", () => {
+    const hugeLines = Array.from(
+      { length: 220 },
+      (_, idx) => `export const value_${idx} = "line payload ${idx} for testing truncation";`,
+    ).join("\n");
+
+    const payload = buildTransformedRepoPayload({
+      ...DEMO_REPO,
+      tokenBudgetCap: 15_000,
+      highSignalFiles: [
+        {
+          path: "src/features/HugeView.tsx",
+          size: hugeLines.length,
+          signalReason: "Production source implementation",
+          estimatedTokens: Math.ceil(hugeLines.length / 4),
+          content: hugeLines,
+        },
+      ],
+    });
+
+    const transformed = payload.transformedByPath.get("src/features/HugeView.tsx") ?? "";
+    expect(transformed.endsWith(OMISSION_MARKER)).toBe(true);
+    expect(Math.ceil(transformed.length / 4)).toBeLessThanOrEqual(1_200);
+  });
 });

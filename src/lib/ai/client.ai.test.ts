@@ -451,6 +451,7 @@ describe("client.ai", () => {
       repo: DEMO_REPO,
       provider: "openai",
       apiKey: "sk-evidence-test",
+      sleep: async () => {},
     });
 
     expect(notes.sections[0].items[0].tag).toBe("inferred");

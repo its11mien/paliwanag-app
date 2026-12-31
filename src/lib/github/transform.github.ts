@@ -6,6 +6,8 @@ export const OMISSION_MARKER = "[... omitted ...]";
 
 const CHARS_PER_TOKEN = 4;
 const DEFAULT_PAYLOAD_TOKEN_CAP = 15_000;
+export const MAX_PAYLOAD_TOKENS_PER_FILE = 1_200;
+const MAX_PAYLOAD_CHARS_PER_FILE = MAX_PAYLOAD_TOKENS_PER_FILE * CHARS_PER_TOKEN;
 const PRESERVED_COMMENT_PATTERN = /\b(TODO|FIXME|WHY|HACK)\b/i;
 const LICENSE_KEYWORD_PATTERN =
   /\b(copyright|spdx-license-identifier|licensed under|mit license|apache license|all rights reserved|permission is hereby granted)\b/i;
@@ -558,9 +560,9 @@ export const buildTransformedRepoPayload = (
 
     const headerLine = `--- FILE: ${file.path} (${file.signalReason}) ---`;
     const headerTokens = estimateTextTokens(headerLine);
-    const maxBodyChars = Math.max(
-      200,
-      (remainingTokens - headerTokens) * CHARS_PER_TOKEN,
+    const maxBodyChars = Math.min(
+      MAX_PAYLOAD_CHARS_PER_FILE,
+      Math.max(200, (remainingTokens - headerTokens) * CHARS_PER_TOKEN),
     );
 
     const transformed = transformFileForPrompt(file, maxBodyChars);

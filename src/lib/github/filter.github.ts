@@ -7,6 +7,7 @@ import type {
 export const DEFAULT_TOKEN_BUDGET_CAP = 15_000;
 export const MAX_SELECTED_FILES = 25;
 export const MAX_TOKENS_PER_FILE = 3_500;
+export const MAX_PAYLOAD_TOKENS_PER_FILE = 1_200;
 
 const DEFAULT_MAX_SAMPLE_PATHS = 5;
 const CHARS_PER_TOKEN = 4;
@@ -240,12 +241,21 @@ const TEST_FILENAME_PATTERNS = [
   /\.test\.[^./]+$/i,
   /\.spec\.[^./]+$/i,
   /\.stories\.[^./]+$/i,
+  /^setupTests\.[jt]sx?$/i,
+  /^(?:vitest|jest)\.setup\.[^./]+$/i,
   /_test\.go$/i,
   /^test_.*\.py$/i,
   /_test\.py$/i,
   /_spec\.rb$/i,
   /Test\.java$/,
   /Tests\.cs$/,
+];
+
+const FRAMEWORK_BOILERPLATE_FILENAME_PATTERNS = [
+  /^(?:robots|sitemap)\.[jt]s$/i,
+  /^(?:loading|not-found|error|global-error)\.[jt]sx?$/i,
+  /^cn\.utils\.[jt]s$/i,
+  /^ui\.types\.ts$/i,
 ];
 
 const GENERATED_FILENAME_PATTERNS = [
@@ -439,23 +449,42 @@ export const scoreHighSignalFile = (
   let priority = 0;
   let signalReason = "";
 
-  // Tier 1 (100): Entry Points
-  if (
+  // Tier 1 (100): Ecosystem Manifests
+  if (MANIFEST_NAMES.has(lowerName) || ext === ".csproj") {
+    priority = 100;
+    signalReason = "Package manifest and dependency graph";
+  }
+  // Tier 2 (95): Documentation (README first section only when sent to AI)
+  else if (/^(readme|architecture)(\.[a-z0-9]+)?$/i.test(fileName)) {
+    priority = 95;
+    signalReason = "Project overview documentation";
+  }
+  // Tier 3 (90): Entry Points
+  else if (
     ENTRY_POINT_FILENAME_PATTERNS.some((pattern) => pattern.test(fileName)) ||
     ENTRY_POINT_PATH_PATTERNS.some((pattern) => pattern.test(normalizedPath))
   ) {
-    priority = 100;
+    priority = 90;
     signalReason = "Entry point or application bootstrap";
   }
-  // Tier 2 (88): Data Schemas & Migrations
+  // Tier 4 (85): Data Schemas & Migrations
   else if (
     SCHEMA_EXTENSIONS.has(ext) ||
     dirSegments.some((segment) => SCHEMA_DIRS.has(segment))
   ) {
-    priority = 88;
+    priority = 85;
     signalReason = "Data schema or migration";
   }
-  // Tier 7 (30): Small UI-only types or presentational components
+  // Tier 9 (20): Framework boilerplate & tiny utility/type files (demoted below core logic)
+  else if (
+    FRAMEWORK_BOILERPLATE_FILENAME_PATTERNS.some((pattern) =>
+      pattern.test(fileName),
+    )
+  ) {
+    priority = 20;
+    signalReason = "Framework boilerplate or utility";
+  }
+  // Tier 8 (30): Small UI-only types or presentational components
   else if (
     /\.types\.ts$/i.test(lowerName) &&
     !dirSegments.includes("lib")
@@ -469,25 +498,14 @@ export const scoreHighSignalFile = (
     priority = 30;
     signalReason = "Presentational UI component";
   }
-  // Tier 3 (80): Core Architecture, Business Logic & Core src/
+  // Tier 5 (80): Core Architecture & Business Logic (lib/, viewmodel/, services/, api/, etc.)
   else if (
-    (dirSegments.some((segment) => CORE_LOGIC_DIRS.has(segment)) ||
-      dirSegments[0] === "src") &&
+    dirSegments.some((segment) => CORE_LOGIC_DIRS.has(segment)) &&
     (PRODUCTION_SOURCE_EXTENSIONS.has(ext) ||
       READABLE_DOC_OR_CONFIG_EXTENSIONS.has(ext))
   ) {
     priority = 80;
     signalReason = "Core architecture or business logic";
-  }
-  // Tier 4 (70): Ecosystem Manifests
-  else if (MANIFEST_NAMES.has(lowerName) || ext === ".csproj") {
-    priority = 70;
-    signalReason = "Package manifest and dependency graph";
-  }
-  // Tier 5 (65): Documentation (README first section only when sent to AI)
-  else if (/^(readme|architecture)(\.[a-z0-9]+)?$/i.test(fileName)) {
-    priority = 65;
-    signalReason = "Project overview documentation";
   }
   // Tier 6 (55): Core Config & Workflows (when kept)
   else if (
@@ -497,7 +515,7 @@ export const scoreHighSignalFile = (
     priority = 55;
     signalReason = "Core configuration";
   }
-  // Tier 7 (45): General Production Source
+  // Tier 7 (45): General Production Source (views, hooks, helpers)
   else if (
     PRODUCTION_SOURCE_EXTENSIONS.has(ext) ||
     READABLE_DOC_OR_CONFIG_EXTENSIONS.has(ext)
@@ -699,9 +717,13 @@ export const filterGitHubTree = (
   let isTruncated = oversizedSkippedPaths.length > 0;
 
   for (const candidate of orderedCandidates) {
+    const budgetedTokens = Math.min(
+      candidate.file.estimatedTokens,
+      MAX_PAYLOAD_TOKENS_PER_FILE,
+    );
     if (
       highSignalFiles.length >= maxSelectedFiles ||
-      queuedTokens + candidate.file.estimatedTokens > tokenBudgetCap
+      queuedTokens + budgetedTokens > tokenBudgetCap
     ) {
       isTruncated = true;
       budgetSkippedCount += 1;
@@ -711,7 +733,7 @@ export const filterGitHubTree = (
     }
 
     highSignalFiles.push(candidate.file);
-    queuedTokens += candidate.file.estimatedTokens;
+    queuedTokens += budgetedTokens;
   }
 
   const excludedNoise: ExcludedNoiseGroup[] = Array.from(
