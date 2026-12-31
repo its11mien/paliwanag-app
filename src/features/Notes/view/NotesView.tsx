@@ -482,6 +482,11 @@ export function NotesView({
                 items={dataFlowSection.items}
                 dataFlow={dataFlowSection.dataFlow}
                 repoFiles={resolvedRepo.highSignalFiles}
+                repoKey={repoLabel}
+                repoUrl={resolvedRepo.url}
+                commitSha={resolvedNotes.commitSha ?? resolvedRepo.commitSha}
+                defaultBranch={resolvedNotes.branch ?? resolvedRepo.defaultBranch}
+                readFirst={resolvedNotes.readFirst}
                 onSelectEvidence={selectEvidence}
                 labels={{
                   hintText: NOTES_CONSTANTS.DATA_FLOW.HINT_TEXT,

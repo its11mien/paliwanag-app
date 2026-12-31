@@ -1,0 +1,476 @@
+"use client";
+
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+} from "react";
+import {
+  Background,
+  BackgroundVariant,
+  Controls,
+  MarkerType,
+  ReactFlow,
+  ReactFlowProvider,
+  useNodesInitialized,
+  useReactFlow,
+} from "@xyflow/react";
+import type {
+  Edge,
+  EdgeTypes,
+  Node,
+  NodeTypes,
+  ReactFlowInstance,
+} from "@xyflow/react";
+import "@xyflow/react/dist/style.css";
+import { cn } from "@/shared/utils/cn.utils";
+import { EXPLORER_COPY } from "./explorer.constants";
+import { EXPLORER_EDGE_COLORS, EXPLORER_STYLES } from "./explorer.styles";
+import { ExplorerEdge } from "./ExplorerEdge";
+import { ExplorerLaneNode } from "./ExplorerLaneNode";
+import { ExplorerNodeCard } from "./ExplorerNodeCard";
+import { useExplorerStoreState } from "./explorerStore";
+import type { ExplorerInteractionStore } from "./explorerStore";
+import type {
+  ExplorerAdapterId,
+  ExplorerAdapterOutput,
+  ExplorerViewportState,
+} from "./explorer.types";
+
+// Module-scoped React Flow constants so graph NEVER re-creates references on render.
+const NODE_TYPES: NodeTypes = {
+  explorerLane: ExplorerLaneNode,
+  explorerNode: ExplorerNodeCard,
+};
+
+const EDGE_TYPES: EdgeTypes = {
+  explorerEdge: ExplorerEdge,
+};
+
+const PRO_OPTIONS = { hideAttribution: true } as const;
+
+export interface ExplorerCanvasCommands {
+  resetView: () => void;
+  zoomIn: () => void;
+  zoomOut: () => void;
+}
+
+export interface ExplorerCanvasProps {
+  adapter: ExplorerAdapterOutput;
+  store: ExplorerInteractionStore;
+  isFullView: boolean;
+  isViewportLocked: boolean;
+  isAnimationSettled: boolean;
+  isHintVisible: boolean;
+  pendingPanNodeId: string | null;
+  commandsRef: React.MutableRefObject<ExplorerCanvasCommands | null>;
+  getSavedTabViewport: (tab: ExplorerAdapterId) => ExplorerViewportState | null;
+  saveTabViewport: (vp: ExplorerViewportState) => void;
+  onClearPendingPan: () => void;
+  onSelectNode: (nodeId: string | null, shiftKey?: boolean) => void;
+  onHoverNode: (nodeId: string | null) => void;
+  onHoverEdge: (edgeId: string | null) => void;
+  onDismissHint: () => void;
+  children?: React.ReactNode;
+}
+
+const HoveredEdgeTooltip = memo(function HoveredEdgeTooltip({
+  adapter,
+  store,
+}: {
+  adapter: ExplorerAdapterOutput;
+  store: ExplorerInteractionStore;
+}) {
+  const { hoveredEdgeId } = useExplorerStoreState(store);
+  const edge = useMemo(
+    () => adapter.edges.find((e) => e.id === hoveredEdgeId) ?? null,
+    [adapter.edges, hoveredEdgeId],
+  );
+  if (!edge) return null;
+
+  const srcTitle =
+    adapter.nodes.find((n) => n.id === edge.source)?.title ?? edge.source;
+  const tgtTitle =
+    adapter.nodes.find((n) => n.id === edge.target)?.title ?? edge.target;
+  const relation =
+    edge.label ??
+    (edge.isCycle
+      ? "circular import"
+      : edge.kind === "type_import"
+        ? "type-only import"
+        : edge.kind === "dynamic_import"
+          ? "dynamic import"
+          : edge.kind === "shares_table"
+            ? "shares SQL table"
+            : "connected");
+
+  return (
+    <div role="tooltip" className={EXPLORER_STYLES.EDGE_TOOLTIP}>
+      <span className="font-mono font-semibold text-text-1">
+        {srcTitle} → {tgtTitle}
+      </span>
+      <span className="mx-1.5 text-text-3">·</span>
+      <span className="text-text-2">{relation}</span>
+    </div>
+  );
+});
+
+function ExplorerCanvasInner({
+  adapter,
+  store,
+  isFullView,
+  isViewportLocked,
+  isAnimationSettled,
+  isHintVisible,
+  pendingPanNodeId,
+  commandsRef,
+  getSavedTabViewport,
+  saveTabViewport,
+  onClearPendingPan,
+  onSelectNode,
+  onHoverNode,
+  onHoverEdge,
+  onDismissHint,
+  children,
+}: ExplorerCanvasProps) {
+  const { fitView, zoomIn, zoomOut, setCenter, setViewport, getViewport, getZoom } =
+    useReactFlow();
+  const nodesInitialized = useNodesInitialized();
+  const hasUserMovedRef = useRef(false);
+  const lastFittedKeyRef = useRef<string | null>(null);
+
+  const fitOptions = useMemo(
+    () => ({
+      padding: isFullView ? 0.12 : 0.08,
+      minZoom: 0.2,
+      maxZoom: 1.6,
+      duration: 0,
+    }),
+    [isFullView],
+  );
+
+  const resetFitOptions = useMemo(
+    () => ({
+      padding: isFullView ? 0.12 : 0.08,
+      minZoom: 0.2,
+      maxZoom: 1.6,
+      duration: 240,
+    }),
+    [isFullView],
+  );
+
+  // Register imperative viewport commands for toolbar & keyboard shortcuts
+  useEffect(() => {
+    commandsRef.current = {
+      resetView: () => {
+        hasUserMovedRef.current = false;
+        void fitView(resetFitOptions);
+      },
+      zoomIn: () => {
+        void zoomIn({ duration: 180 });
+      },
+      zoomOut: () => {
+        void zoomOut({ duration: 180 });
+      },
+    };
+    return () => {
+      commandsRef.current = null;
+    };
+  }, [commandsRef, fitView, resetFitOptions, zoomIn, zoomOut]);
+
+  const handleInit = useCallback(
+    (instance: ReactFlowInstance) => {
+      if (!isAnimationSettled) return;
+      const saved = getSavedTabViewport(adapter.id);
+      if (saved && !isFullView) {
+        void instance.setViewport(saved, { duration: 0 });
+        return;
+      }
+      window.requestAnimationFrame(() => {
+        void instance.fitView(fitOptions);
+      });
+    },
+    [isAnimationSettled, getSavedTabViewport, adapter.id, isFullView, fitOptions],
+  );
+
+  // Fit ONCE after nodes initialize AND after open/close animation settles (never during!)
+  useEffect(() => {
+    if (!nodesInitialized || !isAnimationSettled) {
+      return undefined;
+    }
+    const fitKey = `${adapter.id}:${adapter.nodes.length}:${adapter.groups.length}:${isFullView ? "full" : "inline"}`;
+    if (lastFittedKeyRef.current === fitKey) {
+      return undefined;
+    }
+    lastFittedKeyRef.current = fitKey;
+
+    const saved = getSavedTabViewport(adapter.id);
+    const rafId = window.requestAnimationFrame(() => {
+      if (saved && !isFullView) {
+        void setViewport(saved, { duration: 0 });
+      } else {
+        void fitView(fitOptions);
+      }
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [
+    nodesInitialized,
+    isAnimationSettled,
+    adapter.id,
+    adapter.nodes.length,
+    adapter.groups.length,
+    isFullView,
+    getSavedTabViewport,
+    setViewport,
+    fitView,
+    fitOptions,
+  ]);
+
+  // Debounced resize refit ONLY if user has not manually panned/zoomed
+  useEffect(() => {
+    if (typeof window === "undefined") return undefined;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const onResize = () => {
+      if (hasUserMovedRef.current || !isAnimationSettled) return;
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        void fitView(resetFitOptions);
+      }, 150);
+    };
+    window.addEventListener("resize", onResize);
+    return () => {
+      window.removeEventListener("resize", onResize);
+      if (timer) clearTimeout(timer);
+    };
+  }, [fitView, resetFitOptions, isAnimationSettled]);
+
+  // Pan smoothly to a target node when stepping, searching, or cross-linking
+  useEffect(() => {
+    if (!pendingPanNodeId || !isAnimationSettled) return;
+    const target = adapter.nodes.find((n) => n.id === pendingPanNodeId);
+    if (target) {
+      const currentZoom = Math.min(1.4, Math.max(0.6, getZoom()));
+      void setCenter(
+        target.x + target.width / 2,
+        target.y + target.height / 2,
+        { zoom: currentZoom, duration: 360 },
+      );
+    }
+    onClearPendingPan();
+  }, [pendingPanNodeId, isAnimationSettled, adapter.nodes, getZoom, setCenter, onClearPendingPan]);
+
+  // Precompute direct neighbors map for Focus mode (H)
+  const neighborsById = useMemo(() => {
+    const map = new Map<string, Set<string>>();
+    for (const n of adapter.nodes) {
+      map.set(n.id, new Set());
+    }
+    for (const e of adapter.edges) {
+      map.get(e.source)?.add(e.target);
+      map.get(e.target)?.add(e.source);
+    }
+    return map;
+  }, [adapter.nodes, adapter.edges]);
+
+  // Memoize nodes by DATA ONLY (canvas lanes + interactive nodes)
+  const flowNodes = useMemo<Node[]>(() => {
+    const laneNodes: Node[] = adapter.groups.map((group) => ({
+      id: `lane::${group.id}`,
+      type: "explorerLane",
+      position: { x: group.x, y: group.y },
+      draggable: false,
+      selectable: false,
+      focusable: false,
+      zIndex: -1,
+      style: {
+        width: group.width,
+        height: group.height,
+        pointerEvents: "none",
+      },
+      data: { group },
+    }));
+
+    const itemNodes: Node[] = adapter.nodes.map((node) => ({
+      id: node.id,
+      type: "explorerNode",
+      position: { x: node.x, y: node.y },
+      draggable: false,
+      selectable: true,
+      zIndex: 5,
+      data: {
+        node,
+        store,
+        neighborIds: neighborsById.get(node.id) ?? new Set<string>(),
+        onSelect: onSelectNode,
+        onHover: onHoverNode,
+      },
+    }));
+
+    return [...laneNodes, ...itemNodes];
+  }, [adapter.groups, adapter.nodes, store, neighborsById, onSelectNode, onHoverNode]);
+
+  // Memoize edges by DATA ONLY
+  const flowEdges = useMemo<Edge[]>(
+    () =>
+      adapter.edges.map((edge) => {
+        const stroke =
+          edge.kind === "error"
+            ? EXPLORER_EDGE_COLORS.ERROR
+            : edge.kind === "retry" || edge.isCycle
+              ? EXPLORER_EDGE_COLORS.RETRY
+              : edge.kind === "shares_table"
+                ? EXPLORER_EDGE_COLORS.TABLE
+                : EXPLORER_EDGE_COLORS.DEFAULT;
+
+        return {
+          id: edge.id,
+          source: edge.source,
+          target: edge.target,
+          sourceHandle:
+            edge.sourceHandle === "top" ? "top-src" : edge.sourceHandle,
+          targetHandle:
+            edge.targetHandle === "bottom" ? "bottom-tgt" : edge.targetHandle,
+          type: "explorerEdge",
+          zIndex: 10,
+          markerEnd: {
+            type: MarkerType.ArrowClosed,
+            color: stroke,
+            width: 15,
+            height: 15,
+          },
+          data: { edge, store },
+        };
+      }),
+    [adapter.edges, store],
+  );
+
+  // Clean fallback list when < 3 edges or sparse graph
+  if (adapter.fallbackList) {
+    return (
+      <div className="relative flex min-h-0 flex-1 flex-col overflow-y-auto bg-surface-page p-4">
+        <div className="mb-3 space-y-1">
+          <h4 className="font-serif text-base font-medium text-text-1">
+            {adapter.fallbackList.heading}
+          </h4>
+          <p className="text-xs text-text-3">
+            {adapter.fallbackList.explanation}
+          </p>
+        </div>
+        <ol className="divide-y divide-line rounded-lg border border-line bg-surface">
+          {adapter.fallbackList.items.map((item, idx) => (
+            <li key={item.id} className="flex items-start gap-3 px-3.5 py-3">
+              <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded border border-line bg-surface-2 font-mono text-xs font-semibold text-text-2">
+                {idx + 1}
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="truncate font-mono text-xs font-semibold text-text-1">
+                    {item.title}
+                  </span>
+                  {item.badge && (
+                    <span className="rounded border border-line bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] text-text-2">
+                      {item.badge}
+                    </span>
+                  )}
+                </div>
+                {item.subtitle && (
+                  <p className="mt-0.5 truncate font-mono text-xs text-text-3">
+                    {item.subtitle}
+                  </p>
+                )}
+                <p className="mt-1 text-xs leading-relaxed text-text-2">
+                  {item.detail}
+                </p>
+              </div>
+            </li>
+          ))}
+        </ol>
+        {children}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      style={{ contain: "layout paint" }}
+      aria-label={`${adapter.label} diagram canvas`}
+      className={cn(
+        "relative min-h-0 flex-1 bg-surface-page select-none",
+        isFullView && "touch-none",
+      )}
+    >
+      {isHintVisible && (
+        <div className={EXPLORER_STYLES.HINT_BANNER}>
+          {isFullView
+            ? EXPLORER_COPY.FIRST_USE_HINT_FULL
+            : EXPLORER_COPY.FIRST_USE_HINT_INLINE}
+        </div>
+      )}
+
+      <HoveredEdgeTooltip adapter={adapter} store={store} />
+
+      <ReactFlow
+        nodes={flowNodes}
+        edges={flowEdges}
+        nodeTypes={NODE_TYPES}
+        edgeTypes={EDGE_TYPES}
+        fitView={isAnimationSettled}
+        fitViewOptions={fitOptions}
+        minZoom={0.2}
+        maxZoom={1.6}
+        onInit={handleInit}
+        onMoveStart={(event) => {
+          if (event) {
+            hasUserMovedRef.current = true;
+            onDismissHint();
+          }
+        }}
+        onMoveEnd={() => {
+          if (!isFullView) {
+            saveTabViewport(getViewport());
+          }
+        }}
+        onEdgeMouseEnter={(_, edge) => onHoverEdge(edge.id)}
+        onEdgeMouseLeave={() => onHoverEdge(null)}
+        onPaneClick={() => onSelectNode(null, false)}
+        nodesDraggable={false}
+        nodesConnectable={false}
+        elementsSelectable={true}
+        panOnDrag={!isViewportLocked}
+        zoomOnScroll={isFullView && !isViewportLocked}
+        panOnScroll={false}
+        zoomActivationKeyCode={isFullView ? null : "Control"}
+        zoomOnPinch={!isViewportLocked}
+        zoomOnDoubleClick={!isViewportLocked}
+        preventScrolling={isFullView}
+        proOptions={PRO_OPTIONS}
+        className="bg-surface-page"
+      >
+        <Background
+          variant={BackgroundVariant.Dots}
+          gap={20}
+          size={1}
+          color="var(--line)"
+          className="opacity-60"
+        />
+        <Controls
+          showInteractive={false}
+          position="bottom-left"
+          className={EXPLORER_STYLES.CONTROLS_CLASS}
+        />
+      </ReactFlow>
+
+      {children}
+    </div>
+  );
+}
+
+export function ExplorerCanvas(props: ExplorerCanvasProps) {
+  return (
+    <ReactFlowProvider>
+      <ExplorerCanvasInner {...props} />
+    </ReactFlowProvider>
+  );
+}
