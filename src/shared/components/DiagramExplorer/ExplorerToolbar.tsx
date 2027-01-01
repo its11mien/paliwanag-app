@@ -5,8 +5,6 @@ import { Button } from "@/shared/components/Button/Button";
 import { cn } from "@/shared/utils/cn.utils";
 import { EXPLORER_COPY, EXPLORER_ICONS } from "./explorer.constants";
 import { EXPLORER_STYLES } from "./explorer.styles";
-import { useExplorerStoreState } from "./explorerStore";
-import type { ExplorerInteractionStore } from "./explorerStore";
 import type {
   ExplorerAdapterId,
   ExplorerFileGroupBy,
@@ -20,20 +18,13 @@ export interface ExplorerToolbarProps {
   hasFileMap: boolean;
   modes: ExplorerModes;
   options: ExplorerViewOptions;
-  store: ExplorerInteractionStore;
   copiedMermaid: boolean;
   isFullView: boolean;
   onSelectAdapter: (id: ExplorerAdapterId) => void;
   onReadingLevelChange: (level: ExplorerReadingLevel) => void;
-  onToggleFailurePaths: () => void;
   onToggleLegend: () => void;
   onGroupByChange: (groupBy: ExplorerFileGroupBy) => void;
-  onToggleNotScanned: () => void;
-  onToggleBundleEdges: () => void;
-  onToggleMostImported: () => void;
   onToggleFileMapListView: () => void;
-  onToggleFocusMode: () => void;
-  onToggleRecallMode: () => void;
   onOpenSearch: () => void;
   onCopyMermaid: () => void;
   onOpenKeyboardHelp: () => void;
@@ -46,27 +37,19 @@ export function ExplorerToolbar({
   hasFileMap,
   modes,
   options,
-  store,
   copiedMermaid,
   isFullView,
   onSelectAdapter,
   onReadingLevelChange,
-  onToggleFailurePaths,
   onToggleLegend,
   onGroupByChange,
-  onToggleNotScanned,
-  onToggleBundleEdges,
-  onToggleMostImported,
   onToggleFileMapListView,
-  onToggleFocusMode,
-  onToggleRecallMode,
   onOpenSearch,
   onCopyMermaid,
   onOpenKeyboardHelp,
   onOpenFullView,
   onCloseFullView,
 }: ExplorerToolbarProps) {
-  const snap = useExplorerStoreState(store);
   const [viewMenuOpen, setViewMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
 
@@ -113,7 +96,10 @@ export function ExplorerToolbar({
             type="button"
             role="tab"
             aria-selected={activeAdapterId === "request_flow"}
-            onClick={() => onSelectAdapter("request_flow")}
+            onClick={() => {
+              setViewMenuOpen(false);
+              onSelectAdapter("request_flow");
+            }}
             className={cn(
               segItemClass,
               activeAdapterId === "request_flow"
@@ -128,7 +114,10 @@ export function ExplorerToolbar({
               type="button"
               role="tab"
               aria-selected={activeAdapterId === "file_map"}
-              onClick={() => onSelectAdapter("file_map")}
+              onClick={() => {
+                setViewMenuOpen(false);
+                onSelectAdapter("file_map");
+              }}
               className={cn(
                 segItemClass,
                 activeAdapterId === "file_map"
@@ -241,36 +230,22 @@ export function ExplorerToolbar({
                   : EXPLORER_COPY.VIEW_SECTION_FILE_MAP}
               </p>
 
-              {modes.supportsFailurePaths && (
-                <>
-                  <button
-                    type="button"
-                    role="menuitemcheckbox"
-                    aria-checked={options.showFailurePaths}
-                    onClick={onToggleFailurePaths}
-                    className="flex h-9 w-full items-center justify-between rounded-md px-2.5 text-left text-[13px] text-text-1 hover:bg-surface-2 cursor-pointer"
-                  >
-                    <span>{EXPLORER_COPY.VIEW_FAILURE_PATHS}</span>
-                    {options.showFailurePaths && (
-                      <CheckIcon className="h-3.5 w-3.5 text-sem-emerald-rule" />
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitemcheckbox"
-                    aria-checked={options.showLegend}
-                    onClick={onToggleLegend}
-                    className="flex h-9 w-full items-center justify-between rounded-md px-2.5 text-left text-[13px] text-text-1 hover:bg-surface-2 cursor-pointer"
-                  >
-                    <span>{EXPLORER_COPY.VIEW_SHOW_LEGEND}</span>
-                    {options.showLegend && (
-                      <CheckIcon className="h-3.5 w-3.5 text-sem-emerald-rule" />
-                    )}
-                  </button>
-                </>
+              {activeAdapterId === "request_flow" && (
+                <button
+                  type="button"
+                  role="menuitemcheckbox"
+                  aria-checked={options.showLegend}
+                  onClick={onToggleLegend}
+                  className="flex h-9 w-full items-center justify-between rounded-md px-2.5 text-left text-[13px] text-text-1 hover:bg-surface-2 cursor-pointer"
+                >
+                  <span>{EXPLORER_COPY.VIEW_SHOW_LEGEND}</span>
+                  {options.showLegend && (
+                    <CheckIcon className="h-3.5 w-3.5 text-sem-emerald-rule" />
+                  )}
+                </button>
               )}
 
-              {modes.supportsGroupBy && (
+              {activeAdapterId === "file_map" && modes.supportsGroupBy && (
                 <>
                   <button
                     type="button"
@@ -299,47 +274,6 @@ export function ExplorerToolbar({
                   <button
                     type="button"
                     role="menuitemcheckbox"
-                    aria-checked={options.showNotScanned}
-                    onClick={onToggleNotScanned}
-                    className="flex h-9 w-full items-center justify-between rounded-md px-2.5 text-left text-[13px] text-text-1 hover:bg-surface-2 cursor-pointer"
-                  >
-                    <span>{EXPLORER_COPY.VIEW_SHOW_NOT_SCANNED}</span>
-                    {options.showNotScanned && (
-                      <CheckIcon className="h-3.5 w-3.5 text-sem-emerald-rule" />
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitemcheckbox"
-                    aria-checked={options.bundleFolderEdges}
-                    onClick={onToggleBundleEdges}
-                    className="flex h-9 w-full items-center justify-between rounded-md px-2.5 text-left text-[13px] text-text-1 hover:bg-surface-2 cursor-pointer"
-                  >
-                    <span>{EXPLORER_COPY.VIEW_BUNDLE_EDGES}</span>
-                    {options.bundleFolderEdges && (
-                      <CheckIcon className="h-3.5 w-3.5 text-sem-emerald-rule" />
-                    )}
-                  </button>
-                </>
-              )}
-
-              {modes.supportsMostImported && (
-                <>
-                  <button
-                    type="button"
-                    role="menuitemcheckbox"
-                    aria-checked={options.mostImportedLens}
-                    onClick={onToggleMostImported}
-                    className="flex h-9 w-full items-center justify-between rounded-md px-2.5 text-left text-[13px] text-text-1 hover:bg-surface-2 cursor-pointer"
-                  >
-                    <span>{EXPLORER_COPY.VIEW_MOST_IMPORTED}</span>
-                    {options.mostImportedLens && (
-                      <CheckIcon className="h-3.5 w-3.5 text-sem-emerald-rule" />
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitemcheckbox"
                     aria-checked={Boolean(options.fileMapListView)}
                     onClick={onToggleFileMapListView}
                     className="flex h-9 w-full items-center justify-between rounded-md px-2.5 text-left text-[13px] text-text-1 hover:bg-surface-2 cursor-pointer"
@@ -351,35 +285,6 @@ export function ExplorerToolbar({
                   </button>
                 </>
               )}
-
-              <button
-                type="button"
-                role="menuitemcheckbox"
-                aria-checked={snap.focusMode}
-                onClick={onToggleFocusMode}
-                className="flex h-9 w-full items-center justify-between rounded-md px-2.5 text-left text-[13px] text-text-1 hover:bg-surface-2 cursor-pointer"
-              >
-                <span>{EXPLORER_COPY.VIEW_FOCUS_MODE}</span>
-                {snap.focusMode && (
-                  <CheckIcon className="h-3.5 w-3.5 text-sem-emerald-rule" />
-                )}
-              </button>
-
-              <button
-                type="button"
-                role="menuitemcheckbox"
-                aria-checked={snap.recallMode}
-                onClick={() => {
-                  onToggleRecallMode();
-                  setViewMenuOpen(false);
-                }}
-                className="flex h-9 w-full items-center justify-between rounded-md px-2.5 text-left text-[13px] text-text-1 hover:bg-surface-2 cursor-pointer"
-              >
-                <span>{EXPLORER_COPY.VIEW_RECALL_MODE}</span>
-                {snap.recallMode && (
-                  <CheckIcon className="h-3.5 w-3.5 text-sem-emerald-rule" />
-                )}
-              </button>
 
               <div className="my-1.5 border-t border-line" />
               <p className="px-2.5 pb-1 text-[12px] font-semibold uppercase tracking-wider text-text-3">

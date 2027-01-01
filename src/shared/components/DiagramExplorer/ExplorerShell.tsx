@@ -287,20 +287,13 @@ export function ExplorerShell({ input }: ExplorerShellProps) {
           hasFileMap={vm.hasFileMap}
           modes={vm.activeAdapter.modes}
           options={vm.options}
-          store={vm.store}
           copiedMermaid={vm.copiedMermaid}
           isFullView={false}
           onSelectAdapter={vm.setActiveAdapterId}
           onReadingLevelChange={vm.setReadingLevel}
-          onToggleFailurePaths={vm.toggleFailurePaths}
           onToggleLegend={vm.toggleLegend}
           onGroupByChange={vm.setGroupBy}
-          onToggleNotScanned={vm.toggleNotScanned}
-          onToggleBundleEdges={vm.toggleBundleEdges}
-          onToggleMostImported={vm.toggleMostImportedLens}
           onToggleFileMapListView={vm.toggleFileMapListView}
-          onToggleFocusMode={vm.toggleFocusMode}
-          onToggleRecallMode={vm.toggleRecallMode}
           onOpenSearch={() => vm.setSearchOpen(true)}
           onCopyMermaid={vm.handleCopyMermaid}
           onOpenKeyboardHelp={() => vm.setKeyboardHelpOpen(true)}
@@ -517,20 +510,13 @@ export function ExplorerShell({ input }: ExplorerShellProps) {
                   hasFileMap={vm.hasFileMap}
                   modes={vm.activeAdapter.modes}
                   options={vm.options}
-                  store={vm.store}
                   copiedMermaid={vm.copiedMermaid}
                   isFullView={true}
                   onSelectAdapter={vm.setActiveAdapterId}
                   onReadingLevelChange={vm.setReadingLevel}
-                  onToggleFailurePaths={vm.toggleFailurePaths}
                   onToggleLegend={vm.toggleLegend}
                   onGroupByChange={vm.setGroupBy}
-                  onToggleNotScanned={vm.toggleNotScanned}
-                  onToggleBundleEdges={vm.toggleBundleEdges}
-                  onToggleMostImported={vm.toggleMostImportedLens}
                   onToggleFileMapListView={vm.toggleFileMapListView}
-                  onToggleFocusMode={vm.toggleFocusMode}
-                  onToggleRecallMode={vm.toggleRecallMode}
                   onOpenSearch={() => vm.setSearchOpen(true)}
                   onCopyMermaid={vm.handleCopyMermaid}
                   onOpenKeyboardHelp={() => vm.setKeyboardHelpOpen(true)}

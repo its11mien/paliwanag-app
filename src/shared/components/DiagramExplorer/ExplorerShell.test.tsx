@@ -141,7 +141,7 @@ describe("ExplorerShell parity & unified interactions", () => {
     expect(screen.getByRole("button", { name: "Play" })).toBeInTheDocument();
   });
 
-  it("supports clicking nodes to open overlay details, cross-diagram 'Where in the code?' jump, search, keyboard overlay, and recall mode", () => {
+  it("supports clicking nodes to open overlay details, cross-diagram 'Where in the code?' jump, search, keyboard overlay, and trimmed View menu", () => {
     render(<ExplorerShell input={sampleInput} />);
 
     // Click first Request Flow node -> opens overlay details panel
@@ -171,8 +171,37 @@ describe("ExplorerShell parity & unified interactions", () => {
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Close search" }));
 
-    // Keyboard shortcuts overlay opens from View menu
+    // File Map View menu contains ONLY the essential items (no removed clutter)
     fireEvent.click(screen.getByRole("button", { name: "View" }));
+    expect(
+      screen.getByRole("menuitemradio", { name: "Group by folder" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("menuitemradio", { name: "Group by layer" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("menuitemcheckbox", { name: "Files and roles list" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("menuitem", { name: "Copy as Mermaid" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("menuitemcheckbox", { name: /Most imported/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("menuitemcheckbox", { name: /Focus mode/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("menuitemcheckbox", { name: /Recall mode/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("menuitemcheckbox", { name: /Bundle edges/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("menuitemcheckbox", { name: /Show not-scanned/i }),
+    ).not.toBeInTheDocument();
+
+    // Keyboard shortcuts overlay opens from View menu
     fireEvent.click(
       screen.getByRole("menuitem", { name: /Keyboard shortcuts/i }),
     );
@@ -180,17 +209,6 @@ describe("ExplorerShell parity & unified interactions", () => {
       screen.getByRole("dialog", { name: "Keyboard shortcuts" }),
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Close shortcuts" }));
-
-    // Recall mode hides labels and "Show all" restores them
-    fireEvent.click(screen.getByRole("button", { name: "View" }));
-    fireEvent.click(
-      screen.getByRole("menuitemcheckbox", { name: /Recall mode/i }),
-    );
-    expect(screen.getByRole("button", { name: "Show all" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Show all" }));
-    expect(
-      screen.queryByRole("button", { name: "Show all" }),
-    ).not.toBeInTheDocument();
   });
 
   it("opens full view dialog with shared-element transition and closes on Esc", () => {
@@ -246,9 +264,15 @@ describe("ExplorerShell parity & unified interactions", () => {
     fireEvent.mouseLeave(firstNode);
 
     const firstEdge = document.querySelector("[data-testid^='edge-']");
+    // Main-path edges animate with 6 6 dashed overlay; numbered step pills stay visible
+    expect(document.querySelectorAll(".explorer-edge-march").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByLabelText(/Step 1:/i).length).toBeGreaterThanOrEqual(1);
     if (firstEdge) {
       fireEvent.mouseEnter(firstEdge);
       expect(screen.getByRole("tooltip")).toBeInTheDocument();
+      const dot = firstEdge.querySelector("circle.explorer-edge-pulse");
+      expect(dot).toBeInTheDocument();
+      expect(dot).toHaveAttribute("r", "4");
       fireEvent.mouseLeave(firstEdge);
     }
 
@@ -271,44 +295,26 @@ describe("ExplorerShell parity & unified interactions", () => {
     fireEvent.click(screen.getByRole("button", { name: "Play" }));
     fireEvent.click(screen.getByRole("button", { name: "Pause" }));
 
-    // View menu: Failure paths + Show legend + Focus mode + Recall mode + Check order
+    // Request Flow View menu: ONLY Show legend, Copy as Mermaid, Keyboard shortcuts (?)
     fireEvent.click(screen.getByRole("button", { name: "View" }));
-    fireEvent.click(
-      screen.getByRole("menuitemcheckbox", { name: "Failure paths" }),
-    );
+    expect(
+      screen.queryByRole("menuitemcheckbox", { name: "Failure paths" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("menuitemcheckbox", { name: /Focus mode/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("menuitemcheckbox", { name: /Recall mode/i }),
+    ).not.toBeInTheDocument();
     fireEvent.click(
       screen.getByRole("menuitemcheckbox", { name: "Show legend" }),
     );
-    fireEvent.click(
-      screen.getByRole("menuitemcheckbox", { name: /Focus mode/i }),
-    );
-    fireEvent.click(
-      screen.getByRole("menuitemcheckbox", { name: /Recall mode/i }),
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Check order" }));
-    // Pick wrong node first -> shows "Not yet", then pick correct first node
-    const hiddenNodes = screen.getAllByRole("button", { name: /Hidden node/i });
-    if (hiddenNodes.length >= 2) {
-      fireEvent.click(hiddenNodes[1]);
-      expect(screen.getAllByText(/Not yet/i).length).toBeGreaterThanOrEqual(1);
-      fireEvent.click(hiddenNodes[0]);
-    }
-    fireEvent.click(screen.getByRole("button", { name: "Show all" }));
 
-    // Switch to File Map and exercise Group by layer + Show not-scanned + Bundle edges + Most imported
+    // Switch to File Map and exercise Group by layer / folder in trimmed View menu
     fireEvent.click(screen.getByRole("tab", { name: "File Map" }));
     fireEvent.click(screen.getByRole("button", { name: "View" }));
     fireEvent.click(
       screen.getByRole("menuitemradio", { name: "Group by layer" }),
-    );
-    fireEvent.click(
-      screen.getByRole("menuitemcheckbox", { name: "Show not-scanned files" }),
-    );
-    fireEvent.click(
-      screen.getByRole("menuitemcheckbox", { name: "Bundle edges by folder" }),
-    );
-    fireEvent.click(
-      screen.getByRole("menuitemcheckbox", { name: "Most imported" }),
     );
     fireEvent.click(
       screen.getByRole("menuitemradio", { name: "Group by folder" }),
