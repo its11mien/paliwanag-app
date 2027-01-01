@@ -288,28 +288,40 @@ export function ExplorerShell({ input }: ExplorerShellProps) {
           modes={vm.activeAdapter.modes}
           options={vm.options}
           store={vm.store}
-          visitedCount={vm.visitedCount}
-          totalNodeCount={vm.totalNodeCount}
           copiedMermaid={vm.copiedMermaid}
           isFullView={false}
-          isViewportLocked={isViewportLocked}
           onSelectAdapter={vm.setActiveAdapterId}
           onReadingLevelChange={vm.setReadingLevel}
           onToggleFailurePaths={vm.toggleFailurePaths}
+          onToggleLegend={vm.toggleLegend}
           onGroupByChange={vm.setGroupBy}
+          onToggleNotScanned={vm.toggleNotScanned}
+          onToggleBundleEdges={vm.toggleBundleEdges}
           onToggleMostImported={vm.toggleMostImportedLens}
           onToggleFileMapListView={vm.toggleFileMapListView}
           onToggleFocusMode={vm.toggleFocusMode}
           onToggleRecallMode={vm.toggleRecallMode}
           onOpenSearch={() => vm.setSearchOpen(true)}
           onCopyMermaid={vm.handleCopyMermaid}
-          onResetView={() => inlineCommandsRef.current?.resetView()}
-          onToggleViewportLock={() => setIsViewportLocked((p) => !p)}
           onOpenKeyboardHelp={() => vm.setKeyboardHelpOpen(true)}
           onOpenFullView={handleOpenFullView}
         />
 
-        {/* Inline body: desktop/tablet canvas + mobile vertical step list + single shared details overlay/sheet */}
+        {/* 40px inline context strip (Starts when ... / Ends when ...) */}
+        {vm.activeAdapter.steps.length >= 2 && (
+          <div className={cn("hidden md:flex", EXPLORER_STYLES.CONTEXT_STRIP)}>
+            <span className="min-w-0 truncate">
+              <strong className="font-semibold text-text-1">Starts:</strong>{" "}
+              {vm.activeAdapter.steps[0].title}
+            </span>
+            <span className="min-w-0 truncate text-right">
+              <strong className="font-semibold text-text-1">Ends:</strong>{" "}
+              {vm.activeAdapter.steps[vm.activeAdapter.steps.length - 1].title}
+            </span>
+          </div>
+        )}
+
+        {/* Inline body: desktop/tablet canvas (with anchored popover) + mobile vertical step list */}
         <div className="relative">
           {/* Desktop & Tablet inline canvas (hidden on mobile when step list is primary) */}
           <div
@@ -335,6 +347,9 @@ export function ExplorerShell({ input }: ExplorerShellProps) {
               onHoverNode={vm.handleHoverNode}
               onHoverEdge={vm.handleHoverEdge}
               onDismissHint={vm.dismissHint}
+              onToggleViewportLock={() => setIsViewportLocked((p) => !p)}
+              onOpenFullView={handleOpenFullView}
+              onCrossLink={vm.handleCrossLink}
             >
               <ExplorerSearch
                 isOpen={!isDialogMounted && vm.isSearchOpen}
@@ -358,8 +373,11 @@ export function ExplorerShell({ input }: ExplorerShellProps) {
               readingLevel={vm.options.readingLevel}
               modes={vm.activeAdapter.modes}
               legend={vm.activeAdapter.legend}
+              showLegendInline={vm.options.showLegend}
+              isFullView={false}
               lifecycle={vm.activeAdapter.lifecycle}
               store={vm.store}
+              visitedCount={vm.visitedCount}
               totalNodes={vm.totalNodeCount}
               bestOrderScore={vm.bestOrderScore}
               hasFileMap={vm.hasFileMap}
@@ -410,10 +428,10 @@ export function ExplorerShell({ input }: ExplorerShellProps) {
                         {step.isBranch ? "↳" : idx + 1}
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block text-xs font-semibold text-text-1">
+                        <span className="block text-[15px] font-semibold text-text-1">
                           {step.title}
                         </span>
-                        <span className="mt-0.5 block text-xs text-text-2">
+                        <span className="mt-0.5 line-clamp-2 block text-[14px] text-text-2">
                           {vm.options.readingLevel === "technical"
                             ? step.technical
                             : step.plain}
@@ -424,16 +442,6 @@ export function ExplorerShell({ input }: ExplorerShellProps) {
                 ))}
               </ol>
             </div>
-          )}
-
-          {!isDialogMounted && (
-            <ExplorerDetailsPanel
-              nodeDetails={vm.activeAdapter.nodeDetails}
-              store={vm.store}
-              onClose={() => vm.handleSelectNode(null, false)}
-              onCrossLink={vm.handleCrossLink}
-              onSelectNode={(id) => vm.handleSelectNode(id, false)}
-            />
           )}
         </div>
       </div>
@@ -510,23 +518,21 @@ export function ExplorerShell({ input }: ExplorerShellProps) {
                   modes={vm.activeAdapter.modes}
                   options={vm.options}
                   store={vm.store}
-                  visitedCount={vm.visitedCount}
-                  totalNodeCount={vm.totalNodeCount}
                   copiedMermaid={vm.copiedMermaid}
                   isFullView={true}
-                  isViewportLocked={isViewportLocked}
                   onSelectAdapter={vm.setActiveAdapterId}
                   onReadingLevelChange={vm.setReadingLevel}
                   onToggleFailurePaths={vm.toggleFailurePaths}
+                  onToggleLegend={vm.toggleLegend}
                   onGroupByChange={vm.setGroupBy}
+                  onToggleNotScanned={vm.toggleNotScanned}
+                  onToggleBundleEdges={vm.toggleBundleEdges}
                   onToggleMostImported={vm.toggleMostImportedLens}
                   onToggleFileMapListView={vm.toggleFileMapListView}
                   onToggleFocusMode={vm.toggleFocusMode}
                   onToggleRecallMode={vm.toggleRecallMode}
                   onOpenSearch={() => vm.setSearchOpen(true)}
                   onCopyMermaid={vm.handleCopyMermaid}
-                  onResetView={() => fullCommandsRef.current?.resetView()}
-                  onToggleViewportLock={() => setIsViewportLocked((p) => !p)}
                   onOpenKeyboardHelp={() => vm.setKeyboardHelpOpen(true)}
                   onCloseFullView={handleCloseFullView}
                 />
@@ -548,6 +554,7 @@ export function ExplorerShell({ input }: ExplorerShellProps) {
                 onHoverNode={vm.handleHoverNode}
                 onHoverEdge={vm.handleHoverEdge}
                 onDismissHint={vm.dismissHint}
+                onToggleViewportLock={() => setIsViewportLocked((p) => !p)}
               >
                 <ExplorerSearch
                   isOpen={vm.isSearchOpen}
@@ -582,8 +589,11 @@ export function ExplorerShell({ input }: ExplorerShellProps) {
                   readingLevel={vm.options.readingLevel}
                   modes={vm.activeAdapter.modes}
                   legend={vm.activeAdapter.legend}
+                  showLegendInline={false}
+                  isFullView={true}
                   lifecycle={vm.activeAdapter.lifecycle}
                   store={vm.store}
+                  visitedCount={vm.visitedCount}
                   totalNodes={vm.totalNodeCount}
                   bestOrderScore={vm.bestOrderScore}
                   hasFileMap={vm.hasFileMap}

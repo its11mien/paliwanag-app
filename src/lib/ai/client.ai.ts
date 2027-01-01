@@ -973,7 +973,7 @@ const buildProviderFetchInit = (
   };
 };
 
-const requestWithRetry = async ({
+const requestJsonWithRetry = async ({
   provider,
   apiKey,
   systemPrompt,
@@ -982,7 +982,7 @@ const requestWithRetry = async ({
   modelOverride,
   onAttempt,
   sleep = defaultSleep,
-}: ProviderRequestOptions): Promise<Response> => {
+}: ProviderRequestOptions): Promise<unknown> => {
   const modelId = getProviderModelName(provider, modelOverride);
   let networkRetriesUsed = 0;
 
@@ -1010,6 +1010,9 @@ const requestWithRetry = async ({
     }, AI_FETCH_TIMEOUT_MS);
 
     let response: Response;
+    let parsedBody: unknown;
+    let errorDetail: string | null = null;
+
     try {
       const { endpoint, init } = buildProviderFetchInit(
         provider,
@@ -1020,17 +1023,21 @@ const requestWithRetry = async ({
         attemptController.signal,
       );
       response = await fetch(endpoint, init);
+      // Keep the AbortController + 90s timeout active across BOTH fetch AND
+      // reading the response body so stalled streams never hang indefinitely.
+      if (response.ok) {
+        parsedBody = await response.json();
+      } else {
+        errorDetail = await extractProviderErrorDetail(response, apiKey);
+      }
     } catch (error) {
-      clearTimeout(timeoutId);
-      signal?.removeEventListener("abort", onOuterAbort);
-
       if (timedOut || (error instanceof Error && error.name === "TimeoutError")) {
         throw createLibError({
           code: "AI_PROVIDER_ERROR",
           errorKind: "timeout",
           provider,
           model: modelId,
-          message: `${provider} took longer than 90 seconds to respond. Retry or try the lighter fallback model.`,
+          message: `No response after 90 seconds from ${provider}.`,
           retryable: false,
         });
       }
@@ -1049,6 +1056,8 @@ const requestWithRetry = async ({
       // Network / CORS TypeError: retry once, then surface actionable error
       if (networkRetriesUsed < 1 && attempt < MAX_RETRY_ATTEMPTS) {
         networkRetriesUsed += 1;
+        clearTimeout(timeoutId);
+        signal?.removeEventListener("abort", onOuterAbort);
         await sleep(computeRetryDelayMs(attempt - 1), signal);
         continue;
       }
@@ -1066,20 +1075,19 @@ const requestWithRetry = async ({
           : `Unable to reach the ${provider} API directly from your browser (network or CORS error). Check your connection, try another provider, or use "Copy prompt pack".`,
         retryable: true,
       });
+    } finally {
+      clearTimeout(timeoutId);
+      signal?.removeEventListener("abort", onOuterAbort);
     }
-
-    clearTimeout(timeoutId);
-    signal?.removeEventListener("abort", onOuterAbort);
 
     if (response.ok) {
-      return response;
+      return parsedBody;
     }
 
-    const detail = await extractProviderErrorDetail(response, apiKey);
     const classified = classifyProviderHttpError(
       provider,
       response.status,
-      detail,
+      errorDetail,
       response.headers,
     );
 
@@ -1135,9 +1143,8 @@ const requestWithRetry = async ({
 const requestProviderText = async (
   options: ProviderRequestOptions,
 ): Promise<string> => {
-  const response = await requestWithRetry(options);
+  const data = await requestJsonWithRetry(options);
   const { provider } = options;
-  const data: unknown = await response.json();
 
   if (provider === "openai" && isRecord(data) && Array.isArray(data.choices)) {
     const first = data.choices[0];

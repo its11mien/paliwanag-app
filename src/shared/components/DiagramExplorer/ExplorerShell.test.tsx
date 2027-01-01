@@ -111,16 +111,11 @@ describe("ExplorerShell parity & unified interactions", () => {
     const fileMapTab = screen.getByRole("tab", { name: "File Map" });
     expect(requestTab).toHaveAttribute("aria-selected", "true");
 
-    // Parity toolbar items present in Request Flow
+    // Parity toolbar items present in Request Flow (<= 5 top-level controls)
     expect(screen.getByRole("button", { name: "Search" })).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Copy as Mermaid" }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "View" })).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Reset view" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Shortcuts" }),
     ).toBeInTheDocument();
     expect(
       screen.getAllByRole("button", { name: "Open full view" }).length,
@@ -132,14 +127,9 @@ describe("ExplorerShell parity & unified interactions", () => {
 
     // Identical parity toolbar items present in File Map
     expect(screen.getByRole("button", { name: "Search" })).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Copy as Mermaid" }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "View" })).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Reset view" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Shortcuts" }),
     ).toBeInTheDocument();
     expect(
       screen.getAllByRole("button", { name: "Open full view" }).length,
@@ -180,8 +170,11 @@ describe("ExplorerShell parity & unified interactions", () => {
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Close search" }));
 
-    // Keyboard shortcuts overlay opens
-    fireEvent.click(screen.getByRole("button", { name: "Shortcuts" }));
+    // Keyboard shortcuts overlay opens from View menu
+    fireEvent.click(screen.getByRole("button", { name: "View" }));
+    fireEvent.click(
+      screen.getByRole("menuitem", { name: /Keyboard shortcuts/i }),
+    );
     expect(
       screen.getByRole("dialog", { name: "Keyboard shortcuts" }),
     ).toBeInTheDocument();
@@ -203,21 +196,33 @@ describe("ExplorerShell parity & unified interactions", () => {
     vi.useFakeTimers();
     render(<ExplorerShell input={sampleInput} />);
 
-    fireEvent.click(
-      screen.getAllByRole("button", { name: "Open full view" })[0],
-    );
+    // Open full view via inline popover "Open details" to exercise 400px ExplorerDetailsPanel drawer
+    vi.useFakeTimers();
+    const firstNode = screen.getByRole("button", { name: "Enqueue API" });
+    fireEvent.click(firstNode);
+    fireEvent.click(screen.getByRole("button", { name: "Open details" }));
     act(() => {
       vi.advanceTimersByTime(400);
     });
-
     expect(
       screen.getByRole("dialog", { name: /full view explorer/i }),
     ).toBeInTheDocument();
+    expect(
+      screen.getAllByRole("complementary", { name: "Details for Enqueue API" })
+        .length,
+    ).toBeGreaterThanOrEqual(1);
 
+    // Shift+Click another node in full view to trace shortest path in the drawer
+    const lastNodes = screen.getAllByRole("button", { name: "Retry & DLQ" });
+    fireEvent.click(lastNodes[lastNodes.length - 1], { shiftKey: true });
+    expect(screen.getByText(/Shortest path trace/i)).toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: "Escape" });
     fireEvent.keyDown(window, { key: "Escape" });
     act(() => {
       vi.advanceTimersByTime(400);
     });
+    vi.useRealTimers();
 
     expect(
       screen.queryByRole("dialog", { name: /full view explorer/i }),
@@ -246,14 +251,14 @@ describe("ExplorerShell parity & unified interactions", () => {
       fireEvent.mouseLeave(firstEdge);
     }
 
-    // Select node then Shift+Click another to trace shortest path
+    // Select node then Shift+Click another to trace shortest path (open full view to inspect drawer)
     fireEvent.click(firstNode);
     fireEvent.click(lastNode, { shiftKey: true });
-    expect(screen.getByText(/Shortest path trace/i)).toBeInTheDocument();
 
-    // Reading level toggle (Simple -> Technical) + Copy as Mermaid + Lock + Reset
+    // Reading level toggle (Simple -> Technical) + Copy as Mermaid (from View menu) + Lock + Reset
     fireEvent.click(screen.getByRole("button", { name: "Technical" }));
-    fireEvent.click(screen.getByRole("button", { name: "Copy as Mermaid" }));
+    fireEvent.click(screen.getByRole("button", { name: "View" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Copy as Mermaid" }));
     fireEvent.click(screen.getByRole("button", { name: "Lock pan and zoom" }));
     fireEvent.click(screen.getByRole("button", { name: "Unlock pan and zoom" }));
     fireEvent.click(screen.getByRole("button", { name: "Reset view" }));

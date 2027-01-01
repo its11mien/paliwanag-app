@@ -6,11 +6,11 @@ import {
   useEffect,
   useMemo,
   useRef,
+  useState,
 } from "react";
 import {
   Background,
   BackgroundVariant,
-  Controls,
   MarkerType,
   ReactFlow,
   ReactFlowProvider,
@@ -26,16 +26,18 @@ import type {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { cn } from "@/shared/utils/cn.utils";
-import { EXPLORER_COPY } from "./explorer.constants";
+import { EXPLORER_COPY, EXPLORER_ICONS } from "./explorer.constants";
 import { EXPLORER_EDGE_COLORS, EXPLORER_STYLES } from "./explorer.styles";
 import { ExplorerEdge } from "./ExplorerEdge";
 import { ExplorerLaneNode } from "./ExplorerLaneNode";
 import { ExplorerNodeCard } from "./ExplorerNodeCard";
+import { ExplorerNodePopover } from "./ExplorerNodePopover";
 import { useExplorerStoreState } from "./explorerStore";
 import type { ExplorerInteractionStore } from "./explorerStore";
 import type {
   ExplorerAdapterId,
   ExplorerAdapterOutput,
+  ExplorerCrossLink,
   ExplorerViewportState,
 } from "./explorer.types";
 
@@ -71,6 +73,9 @@ export interface ExplorerCanvasProps {
   onHoverNode: (nodeId: string | null) => void;
   onHoverEdge: (edgeId: string | null) => void;
   onDismissHint: () => void;
+  onToggleViewportLock: () => void;
+  onOpenFullView?: () => void;
+  onCrossLink?: (link: ExplorerCrossLink) => void;
   children?: React.ReactNode;
 }
 
@@ -131,6 +136,9 @@ function ExplorerCanvasInner({
   onHoverNode,
   onHoverEdge,
   onDismissHint,
+  onToggleViewportLock,
+  onOpenFullView,
+  onCrossLink,
   children,
 }: ExplorerCanvasProps) {
   const { fitView, zoomIn, zoomOut, setCenter, setViewport, getViewport, getZoom } =
@@ -140,6 +148,25 @@ function ExplorerCanvasInner({
   const lastFittedKeyRef = useRef<string | null>(null);
   const canvasContainerRef = useRef<HTMLDivElement | null>(null);
   const lastSelectedIdRef = useRef<string | null>(null);
+  const [popoverViewport, setPopoverViewport] = useState<ExplorerViewportState>({
+    x: 0,
+    y: 0,
+    zoom: 1,
+  });
+  const [containerSize, setContainerSize] = useState<{ width: number; height: number }>({
+    width: 800,
+    height: 480,
+  });
+
+  const syncPopoverGeometry = useCallback(() => {
+    setPopoverViewport(getViewport());
+    if (canvasContainerRef.current) {
+      setContainerSize({
+        width: canvasContainerRef.current.clientWidth || 800,
+        height: canvasContainerRef.current.clientHeight || 480,
+      });
+    }
+  }, [getViewport]);
 
   const fitOptions = useMemo(
     () => ({
@@ -261,11 +288,11 @@ function ExplorerCanvasInner({
     onClearPendingPan();
   }, [pendingPanNodeId, isAnimationSettled, adapter.nodes, getZoom, setCenter, onClearPendingPan]);
 
-  // When the 380px right details panel opens on desktop, pan horizontally ONLY
-  // enough so the selected node is not covered by the overlay drawer.
+  // When the 400px right details drawer opens in full view on desktop, pan
+  // horizontally ONLY enough so the selected node is not covered by the overlay.
   useEffect(() => {
-    if (!isAnimationSettled) return undefined;
-    const DRAWER_WIDTH = 380;
+    if (!isAnimationSettled || !isFullView) return undefined;
+    const DRAWER_WIDTH = 400;
     const SAFE_GAP = 16;
 
     const handleSelectionPan = () => {
@@ -273,7 +300,7 @@ function ExplorerCanvasInner({
       if (selectedId === lastSelectedIdRef.current) return;
       lastSelectedIdRef.current = selectedId;
 
-      if (!selectedId || typeof window === "undefined" || window.innerWidth < 768) {
+      if (!selectedId || typeof window === "undefined" || window.innerWidth < 1100) {
         return;
       }
       const containerWidth = canvasContainerRef.current?.clientWidth ?? 0;
@@ -295,7 +322,7 @@ function ExplorerCanvasInner({
     };
 
     return store.subscribe(handleSelectionPan);
-  }, [isAnimationSettled, store, adapter.nodes, getViewport, setViewport]);
+  }, [isAnimationSettled, isFullView, store, adapter.nodes, getViewport, setViewport]);
 
   // Precompute direct neighbors map for Focus mode (H)
   const neighborsById = useMemo(() => {
@@ -465,8 +492,10 @@ function ExplorerCanvasInner({
           }
         }}
         onMoveEnd={() => {
+          const vp = getViewport();
           if (!isFullView) {
-            saveTabViewport(getViewport());
+            saveTabViewport(vp);
+            syncPopoverGeometry();
           }
         }}
         onEdgeMouseEnter={(_, edge) => onHoverEdge(edge.id)}
@@ -491,12 +520,94 @@ function ExplorerCanvasInner({
           color="var(--line)"
           className="opacity-60"
         />
-        <Controls
-          showInteractive={false}
-          position="bottom-left"
-          className={EXPLORER_STYLES.CONTROLS_CLASS}
-        />
       </ReactFlow>
+
+      {/* Bottom-left vertical zoom/fit/lock control stack (36px buttons) */}
+      <div className={EXPLORER_STYLES.CANVAS_CONTROLS_STACK}>
+        <button
+          type="button"
+          onClick={() => void zoomIn({ duration: 180 })}
+          aria-label={EXPLORER_COPY.ZOOM_IN}
+          title={`${EXPLORER_COPY.ZOOM_IN} (+)`}
+          className={EXPLORER_STYLES.CANVAS_CONTROL_BTN}
+        >
+          <EXPLORER_ICONS.PLUS aria-hidden="true" className="h-4 w-4" />
+        </button>
+        <button
+          type="button"
+          onClick={() => void zoomOut({ duration: 180 })}
+          aria-label={EXPLORER_COPY.ZOOM_OUT}
+          title={`${EXPLORER_COPY.ZOOM_OUT} (-)`}
+          className={EXPLORER_STYLES.CANVAS_CONTROL_BTN}
+        >
+          <EXPLORER_ICONS.MINUS aria-hidden="true" className="h-4 w-4" />
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            hasUserMovedRef.current = false;
+            void fitView(resetFitOptions);
+          }}
+          aria-label={EXPLORER_COPY.RESET_VIEW}
+          title={`${EXPLORER_COPY.RESET_VIEW} (0)`}
+          className={EXPLORER_STYLES.CANVAS_CONTROL_BTN}
+        >
+          <EXPLORER_ICONS.MAXIMIZE aria-hidden="true" className="h-4 w-4" />
+        </button>
+        <button
+          type="button"
+          onClick={onToggleViewportLock}
+          aria-pressed={isViewportLocked}
+          aria-label={
+            isViewportLocked ? "Unlock pan and zoom" : "Lock pan and zoom"
+          }
+          title={isViewportLocked ? "Unlock pan and zoom" : "Lock pan and zoom"}
+          className={EXPLORER_STYLES.CANVAS_CONTROL_BTN}
+        >
+          {isViewportLocked ? (
+            <EXPLORER_ICONS.LOCK aria-hidden="true" className="h-4 w-4" />
+          ) : (
+            <EXPLORER_ICONS.UNLOCK aria-hidden="true" className="h-4 w-4" />
+          )}
+        </button>
+      </div>
+
+      {/* Full-view legend row beside zoom controls */}
+      {isFullView && adapter.legend.length > 0 && (
+        <div className="pointer-events-none absolute bottom-3 left-14 z-20 hidden h-6 items-center gap-3 rounded-md border border-line bg-surface/95 px-2.5 text-xs text-text-3 sm:flex">
+          {adapter.legend.map((item) => (
+            <span key={item.id} className="inline-flex items-center gap-1.5">
+              <span
+                aria-hidden="true"
+                className={
+                  item.style === "solid"
+                    ? "inline-block h-0.5 w-3.5 bg-text-2"
+                    : item.style === "dashed-amber"
+                      ? "inline-block w-3.5 border-t-2 border-dashed border-sem-amber-rule"
+                      : item.style === "dashed-red"
+                        ? "inline-block w-3.5 border-t-2 border-dashed border-sem-red-rule"
+                        : "inline-block w-3.5 border-t-2 border-dashed border-text-3"
+                }
+              />
+              <span>{item.label}</span>
+            </span>
+          ))}
+        </div>
+      )}
+
+      {/* Inline anchored popover (320px) — never covers the selected node */}
+      {!isFullView && onOpenFullView && onCrossLink && (
+        <ExplorerNodePopover
+          nodes={adapter.nodes}
+          nodeDetails={adapter.nodeDetails}
+          store={store}
+          viewport={popoverViewport}
+          containerSize={containerSize}
+          onClose={() => onSelectNode(null, false)}
+          onOpenFullDetails={onOpenFullView}
+          onCrossLink={onCrossLink}
+        />
+      )}
 
       {children}
     </div>

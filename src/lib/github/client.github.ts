@@ -5,6 +5,7 @@ import {
   filterGitHubTree,
 } from "@/lib/github/filter.github";
 import type { GitHubTreeEntry } from "@/lib/github/filter.github";
+import { buildTransformedRepoPayload } from "@/lib/github/transform.github";
 import { createLibError, PaliwanagLibError } from "@/lib/types/byok.types";
 import type { RepoFile, ScannedRepo } from "@/lib/types/repo.types";
 
@@ -418,11 +419,6 @@ export const scanGitHubRepo = async ({
     hydratedFiles.push(...resolvedBatch);
   }
 
-  const actualQueuedTokens = hydratedFiles.reduce(
-    (sum, file) => sum + file.estimatedTokens,
-    0,
-  );
-
   const skippedFiles = [
     ...filtered.oversizedSkippedPaths,
     ...filtered.budgetSkippedPaths,
@@ -431,7 +427,7 @@ export const scanGitHubRepo = async ({
     .filter((entry) => !entry.type || entry.type === "blob")
     .map((entry) => entry.path);
 
-  return {
+  const baseScannedRepo: ScannedRepo = {
     owner: metadata.owner.login,
     name: metadata.name,
     url: metadata.html_url || coords.url,
@@ -443,9 +439,21 @@ export const scanGitHubRepo = async ({
     ...(skippedFiles.length > 0 ? { skippedFiles } : {}),
     ...(allTreePaths.length > 0 ? { allTreePaths } : {}),
     totalFilesScanned: filtered.totalFilesScanned,
-    queuedTokens: actualQueuedTokens,
+    queuedTokens: 0,
     tokenBudgetCap: filtered.tokenBudgetCap,
     isTruncated: filtered.isTruncated || Boolean(treeResponse.truncated),
     source: "live",
+  };
+
+  // Match /files token meter directly to the transformed AI payload (<= 15,000)
+  const preparedPayload = buildTransformedRepoPayload(
+    baseScannedRepo,
+    filtered.tokenBudgetCap,
+  );
+
+  return {
+    ...baseScannedRepo,
+    queuedTokens: preparedPayload.estimatedTokens,
+    isTruncated: baseScannedRepo.isTruncated || preparedPayload.isTruncated,
   };
 };

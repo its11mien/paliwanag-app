@@ -66,7 +66,10 @@ export interface UseExplorerViewModelResult {
   readonly setActiveAdapterId: (next: ExplorerAdapterId) => void;
   readonly setReadingLevel: (level: ExplorerReadingLevel) => void;
   readonly toggleFailurePaths: () => void;
+  readonly toggleLegend: () => void;
   readonly setGroupBy: (groupBy: ExplorerFileGroupBy) => void;
+  readonly toggleNotScanned: () => void;
+  readonly toggleBundleEdges: () => void;
   readonly toggleMostImportedLens: () => void;
   readonly toggleFileMapListView: () => void;
   readonly toggleFocusMode: () => void;
@@ -102,7 +105,10 @@ export const useExplorerViewModel = (
   const [options, setOptions] = useState<ExplorerViewOptions>({
     readingLevel: "simple",
     showFailurePaths: true,
+    showLegend: false,
     groupBy: "folder",
+    showNotScanned: true,
+    bundleFolderEdges: true,
     mostImportedLens: false,
     fileMapListView: false,
   });
@@ -630,9 +636,33 @@ export const useExplorerViewModel = (
         })),
       [],
     ),
+    toggleLegend: useCallback(
+      () =>
+        setOptions((prev) => ({
+          ...prev,
+          showLegend: !prev.showLegend,
+        })),
+      [],
+    ),
     setGroupBy: useCallback(
       (groupBy: ExplorerFileGroupBy) =>
         setOptions((prev) => ({ ...prev, groupBy })),
+      [],
+    ),
+    toggleNotScanned: useCallback(
+      () =>
+        setOptions((prev) => ({
+          ...prev,
+          showNotScanned: !prev.showNotScanned,
+        })),
+      [],
+    ),
+    toggleBundleEdges: useCallback(
+      () =>
+        setOptions((prev) => ({
+          ...prev,
+          bundleFolderEdges: !prev.bundleFolderEdges,
+        })),
       [],
     ),
     toggleMostImportedLens: useCallback(

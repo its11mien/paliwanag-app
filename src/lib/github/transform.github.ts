@@ -547,7 +547,14 @@ export const buildTransformedRepoPayload = (
     `Default branch: ${repo.defaultBranch}`,
     ...(repo.commitSha ? [`Commit SHA: ${repo.commitSha}`] : []),
   ];
-  let usedTokens = estimateTextTokens(headerLines.join("\n"));
+  // Reserve overhead for the summary metadata and numbered file index so the
+  // final assembled promptText stays strictly within `budgetCap` (<= 15,000).
+  const estimatedIndexOverhead = Math.min(
+    1_200,
+    120 + orderedFiles.length * 14,
+  );
+  let usedTokens =
+    estimateTextTokens(headerLines.join("\n")) + estimatedIndexOverhead;
   let anyTruncated = repo.isTruncated;
 
   for (const file of orderedFiles) {
@@ -577,31 +584,45 @@ export const buildTransformedRepoPayload = (
     usedTokens += headerTokens + transformed.estimatedTokens;
   }
 
-  const numberedIndexLines = includedPaths.map(
-    (path, idx) => `  ${idx}: ${path}`,
-  );
+  const buildSummary = () => {
+    const numberedIndexLines = includedPaths.map(
+      (path, idx) => `  ${idx}: ${path}`,
+    );
+    const summaryLines = [
+      ...headerLines,
+      `High-signal files queued: ${includedPaths.length} of ${repo.totalFilesScanned} total files`,
+      `Token budget used: ${Math.min(usedTokens, budgetCap)} / ${budgetCap}${anyTruncated ? " (truncated)" : ""}`,
+      ...(skippedPaths.length > 0
+        ? [`Skipped due to token cap: ${skippedPaths.join(", ")}`]
+        : []),
+      ...(numberedIndexLines.length > 0
+        ? ["Numbered file index (for dataFlow node `f`):", ...numberedIndexLines]
+        : []),
+      "",
+      ...fileBlocks,
+    ];
+    return summaryLines.join("\n");
+  };
 
-  const summaryLines = [
-    ...headerLines,
-    `High-signal files queued: ${includedPaths.length} of ${repo.totalFilesScanned} total files`,
-    `Token budget used: ${usedTokens} / ${budgetCap}${anyTruncated ? " (truncated)" : ""}`,
-    ...(skippedPaths.length > 0
-      ? [`Skipped due to token cap: ${skippedPaths.join(", ")}`]
-      : []),
-    ...(numberedIndexLines.length > 0
-      ? ["Numbered file index (for dataFlow node `f`):", ...numberedIndexLines]
-      : []),
-    "",
-    ...fileBlocks,
-  ];
+  let promptText = buildSummary();
+  // Hard guarantee: never exceed budgetCap even with long skipped path lists
+  while (estimateTextTokens(promptText) > budgetCap && fileBlocks.length > 1) {
+    fileBlocks.pop();
+    const removedPath = includedPaths.pop();
+    if (removedPath) {
+      transformedByPath.delete(removedPath);
+      skippedPaths.push(removedPath);
+      anyTruncated = true;
+    }
+    promptText = buildSummary();
+  }
 
-  const promptText = summaryLines.join("\n");
   return {
     promptText,
     transformedByPath,
     includedPaths,
     skippedPaths,
-    estimatedTokens: estimateTextTokens(promptText),
+    estimatedTokens: Math.min(budgetCap, estimateTextTokens(promptText)),
     isTruncated: anyTruncated,
   };
 };

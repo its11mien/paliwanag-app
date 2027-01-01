@@ -200,7 +200,10 @@ export interface ExplorerInputData {
 export interface ExplorerViewOptions {
   readonly readingLevel: ExplorerReadingLevel;
   readonly showFailurePaths: boolean;
+  readonly showLegend: boolean;
   readonly groupBy: ExplorerFileGroupBy;
+  readonly showNotScanned: boolean;
+  readonly bundleFolderEdges: boolean;
   readonly mostImportedLens: boolean;
   readonly fileMapListView?: boolean;
 }
