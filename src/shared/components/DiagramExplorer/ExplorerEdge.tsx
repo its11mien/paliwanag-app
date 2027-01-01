@@ -20,10 +20,17 @@ function ExplorerEdgeInner({ id, markerEnd, data }: EdgeProps) {
   const { edge, store } = data as ExplorerCustomEdgeData;
   const snap = useExplorerStoreState(store);
 
+  const isActiveStepEdge =
+    snap.isStepping &&
+    Boolean(snap.activeStepNodeId) &&
+    edge.target === snap.activeStepNodeId;
   const isHighlighted =
-    snap.hoveredEdgeId === edge.id || snap.tracedEdgeIds.has(edge.id);
+    snap.hoveredEdgeId === edge.id ||
+    snap.tracedEdgeIds.has(edge.id) ||
+    isActiveStepEdge;
   const hasTrace = snap.tracedEdgeIds.size > 0 || snap.tracedNodeIds.size > 0;
   const isDimmed = hasTrace && !isHighlighted;
+  const isMainFlowEdge = edge.kind === "flow";
 
   const isDotted =
     edge.kind === "inferred" || Boolean(edge.isInferred);
@@ -78,7 +85,7 @@ function ExplorerEdgeInner({ id, markerEnd, data }: EdgeProps) {
         interactionWidth={22}
         style={{
           stroke,
-          strokeWidth: isHighlighted ? 2.25 : isQuietEdge ? 1.25 : 1.75,
+          strokeWidth: isHighlighted ? 2 : isQuietEdge ? 1.25 : 1.5,
           strokeDasharray: isDotted
             ? "2 4"
             : isDashed
@@ -88,6 +95,35 @@ function ExplorerEdgeInner({ id, markerEnd, data }: EdgeProps) {
           transition: "opacity 200ms ease",
         }}
       />
+
+      {/* Calm marching overlay ONLY on main path flow edges (source -> target) */}
+      {isMainFlowEdge && !isDimmed && (
+        <path
+          d={path}
+          fill="none"
+          stroke={isHighlighted ? EXPLORER_EDGE_COLORS.ACTIVE : stroke}
+          strokeWidth={isHighlighted ? 2 : 1.5}
+          strokeDasharray="6 18"
+          strokeLinecap="round"
+          opacity={isHighlighted ? 0.75 : 0.45}
+          className="explorer-edge-march pointer-events-none"
+        />
+      )}
+
+      {/* Single crisp moving pulse dot on active / hovered step edge */}
+      {isHighlighted && !isDimmed && path && (
+        <circle
+          r={3.5}
+          fill={stroke}
+          className="explorer-edge-pulse pointer-events-none"
+        >
+          <animateMotion
+            dur="1.4s"
+            repeatCount="indefinite"
+            path={path}
+          />
+        </circle>
+      )}
 
       {edge.pill && edge.pill.needsLeader && (
         <line

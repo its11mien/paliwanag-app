@@ -206,6 +206,10 @@ export const useExplorerViewModel = (
     stepByTab[resolvedAdapterId],
     Math.max(0, activeAdapter.steps.length - 1),
   );
+  const activeStepIndexRef = useRef(activeStepIndex);
+  useEffect(() => {
+    activeStepIndexRef.current = activeStepIndex;
+  }, [activeStepIndex]);
 
   // Sync external store visited markers & map deep-link selection on mount/switch
   useEffect(() => {
@@ -474,21 +478,21 @@ export const useExplorerViewModel = (
     setIsPlaying((prev) => !prev);
   }, [dismissHint]);
 
-  // Step auto-advance when playing
+  // Step auto-advance when playing — never call store.patch inside a state updater
   useEffect(() => {
     if (!isPlaying || activeAdapter.steps.length <= 1) {
       return undefined;
     }
     const timer = window.setInterval(() => {
-      setStepByTab((prev) => {
-        const nextIdx = (prev[resolvedAdapterId] + 1) % activeAdapter.steps.length;
-        const step = activeAdapter.steps[nextIdx];
-        if (step) {
-          store.patch({ activeStepNodeId: step.nodeId, isStepping: true });
-          setPendingPanNodeId(step.nodeId);
-        }
-        return { ...prev, [resolvedAdapterId]: nextIdx };
-      });
+      const nextIdx =
+        (activeStepIndexRef.current + 1) % activeAdapter.steps.length;
+      activeStepIndexRef.current = nextIdx;
+      setStepByTab((prev) => ({ ...prev, [resolvedAdapterId]: nextIdx }));
+      const step = activeAdapter.steps[nextIdx];
+      if (step) {
+        store.patch({ activeStepNodeId: step.nodeId, isStepping: true });
+        setPendingPanNodeId(step.nodeId);
+      }
     }, 2_000);
     return () => window.clearInterval(timer);
   }, [isPlaying, activeAdapter.steps, resolvedAdapterId, store]);

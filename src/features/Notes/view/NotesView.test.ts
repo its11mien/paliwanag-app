@@ -210,8 +210,26 @@ describe("NotesView", () => {
       ).length,
     ).toBeGreaterThanOrEqual(1);
 
-    fireEvent.click(screen.getAllByRole("button", { name: /^Got it$/i })[0]);
+    // Unreviewed "Got it" starts plain with NO checkmark SVG and neutral styling
+    const gotItBtn = screen.getAllByRole("button", { name: /^Got it$/i })[0];
+    expect(gotItBtn).toHaveAttribute("aria-pressed", "false");
+    expect(gotItBtn.querySelector("svg")).toBeNull();
+    expect(gotItBtn.className).not.toContain("bg-sem-emerald-bg");
+
+    // Clicking marks reviewed with checkmark SVG + emerald highlight
+    fireEvent.click(gotItBtn);
     expect(screen.getByText("1 / 10 Got it")).toBeInTheDocument();
+    expect(gotItBtn).toHaveAttribute("aria-pressed", "true");
+    expect(gotItBtn.querySelector("svg")).not.toBeNull();
+    expect(gotItBtn.className).toContain("bg-sem-emerald-bg");
+
+    // Clicking "Review again" clears mastered state cleanly
+    fireEvent.click(
+      screen.getAllByRole("button", { name: /Review again/i })[0],
+    );
+    expect(screen.getByText("0 / 10 Got it")).toBeInTheDocument();
+    expect(gotItBtn).toHaveAttribute("aria-pressed", "false");
+    expect(gotItBtn.querySelector("svg")).toBeNull();
   });
 
   it("triggers Google Docs copy and .docx download handlers", async () => {

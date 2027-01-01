@@ -15,13 +15,13 @@ export const EXPLORER_NODE_HEIGHT = 72;
 export const EXPLORER_PILL_SIZE = 22;
 export const EXPLORER_MIN_EDGE_LENGTH = 96;
 
-const COL_GAP = 324; // 324 - 220 = 104px horizontal gap (>= 96px min edge length)
-const ROW_GAP = 96; // 72px node + 24px vertical breathing room
-const LANE_HEADER_H = 36;
+const COL_GAP = 332; // 332 - 220 = 112px horizontal gutter (>= 96px min edge length)
+const ROW_GAP = 88; // 72px node + 16px vertical gap (two-row lane = 216px + header)
+const LANE_HEADER_H = 28;
 const LANE_PAD_X = 28;
-const LANE_PAD_TOP = 16;
-const LANE_PAD_BOTTOM = 20;
-const LANE_GAP_Y = 26;
+const LANE_PAD_TOP = 28;
+const LANE_PAD_BOTTOM = 28;
+const LANE_GAP_Y = 24;
 const CANVAS_ORIGIN_X = 32;
 const CANVAS_ORIGIN_Y = 32;
 const CHANNEL_SPACING = 22;

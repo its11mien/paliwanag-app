@@ -233,12 +233,17 @@ export function InterviewQAsSectionContent({
               variant="outline"
               size="md"
               aria-pressed={masteredQAs.has(activeMobileEntry.index)}
-              leftIcon={<CheckIcon className="h-4 w-4" />}
+              leftIcon={
+                masteredQAs.has(activeMobileEntry.index) ? (
+                  <CheckIcon className="h-4 w-4" />
+                ) : undefined
+              }
               onClick={() => onToggleMasteredQA(activeMobileEntry.index)}
               className={cn(
-                "min-h-[44px] border-sem-emerald-border text-sem-emerald-text hover:bg-sem-emerald-bg",
-                masteredQAs.has(activeMobileEntry.index) &&
-                  "bg-sem-emerald-bg font-semibold",
+                "min-h-[44px]",
+                masteredQAs.has(activeMobileEntry.index)
+                  ? "border-sem-emerald-border bg-sem-emerald-bg font-semibold text-sem-emerald-text hover:bg-sem-emerald-bg"
+                  : "border-line text-text-2 hover:border-text-2 hover:text-text-1",
               )}
             >
               {masteredQAs.has(activeMobileEntry.index)
@@ -443,11 +448,16 @@ export function InterviewQAsSectionContent({
                         variant="outline"
                         size="sm"
                         aria-pressed={isMastered}
-                        leftIcon={<CheckIcon className="h-3.5 w-3.5" />}
+                        leftIcon={
+                          isMastered ? (
+                            <CheckIcon className="h-3.5 w-3.5" />
+                          ) : undefined
+                        }
                         onClick={() => onToggleMasteredQA(index)}
                         className={cn(
-                          "border-sem-emerald-border text-sem-emerald-text hover:bg-sem-emerald-bg",
-                          isMastered && "bg-sem-emerald-bg font-semibold",
+                          isMastered
+                            ? "border-sem-emerald-border bg-sem-emerald-bg font-semibold text-sem-emerald-text hover:bg-sem-emerald-bg"
+                            : "border-line text-text-2 hover:border-text-2 hover:text-text-1",
                         )}
                       >
                         {isMastered ? masteredLabel : markMasteredLabel}

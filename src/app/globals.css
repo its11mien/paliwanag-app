@@ -226,8 +226,26 @@
   z-index: 30 !important;
 }
 
+@keyframes explorer-flow-march {
+  from {
+    stroke-dashoffset: 24;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.explorer-edge-march {
+  animation: explorer-flow-march 1.6s linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .react-flow__edge-path {
+  .react-flow__edge-path,
+  .explorer-edge-march {
     animation: none !important;
+  }
+
+  .explorer-edge-pulse {
+    display: none !important;
   }
 }
