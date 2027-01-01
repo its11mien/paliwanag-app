@@ -15,16 +15,16 @@ export const EXPLORER_NODE_HEIGHT = 72;
 export const EXPLORER_PILL_SIZE = 22;
 export const EXPLORER_MIN_EDGE_LENGTH = 96;
 
-const COL_GAP = 332; // 332 - 220 = 112px horizontal gutter (>= 96px min edge length)
-const ROW_GAP = 88; // 72px node + 16px vertical gap (two-row lane = 216px + header)
+const COL_GAP = 332; // 332 - 220 = 112px stage gutter (>= 80px)
+const ROW_GAP = 100; // 72px node + 28px vertical gap (>= 24px)
 const LANE_HEADER_H = 28;
-const LANE_PAD_X = 28;
+const LANE_PAD_X = 36;
 const LANE_PAD_TOP = 28;
 const LANE_PAD_BOTTOM = 28;
-const LANE_GAP_Y = 24;
+const LANE_GAP_Y = 32;
 const CANVAS_ORIGIN_X = 32;
 const CANVAS_ORIGIN_Y = 32;
-const CHANNEL_SPACING = 22;
+const CHANNEL_SPACING = 18;
 
 export interface BoxRect {
   readonly x: number;
@@ -98,6 +98,154 @@ export const getPolylineSegments = (
     }
   }
   return segs;
+};
+
+/**
+ * Returns true if an axis-aligned (or general) segment crosses inside `rect`
+ * expanded by `margin`. Used both by the gutter router and by layout tests.
+ */
+export const segmentIntersectsRect = (
+  seg: Segment,
+  rect: BoxRect,
+  margin = 2,
+): boolean => {
+  const rx1 = rect.x - margin;
+  const ry1 = rect.y - margin;
+  const rx2 = rect.x + rect.width + margin;
+  const ry2 = rect.y + rect.height + margin;
+
+  if (Math.abs(seg.y1 - seg.y2) <= 1) {
+    const y = (seg.y1 + seg.y2) / 2;
+    if (y <= ry1 || y >= ry2) return false;
+    const minX = Math.min(seg.x1, seg.x2);
+    const maxX = Math.max(seg.x1, seg.x2);
+    return maxX > rx1 && minX < rx2;
+  }
+
+  if (Math.abs(seg.x1 - seg.x2) <= 1) {
+    const x = (seg.x1 + seg.x2) / 2;
+    if (x <= rx1 || x >= rx2) return false;
+    const minY = Math.min(seg.y1, seg.y2);
+    const maxY = Math.max(seg.y1, seg.y2);
+    return maxY > ry1 && minY < ry2;
+  }
+
+  const minX = Math.min(seg.x1, seg.x2);
+  const maxX = Math.max(seg.x1, seg.x2);
+  const minY = Math.min(seg.y1, seg.y2);
+  const maxY = Math.max(seg.y1, seg.y2);
+  return maxX > rx1 && minX < rx2 && maxY > ry1 && minY < ry2;
+};
+
+/**
+ * Checks whether any segment of a routed edge polyline crosses over a node card.
+ * Endpoint nodes allow boundary contact on the first/last segment only (never interior penetration).
+ */
+export const polylineCrossesAnyNode = (
+  points: readonly ExplorerPoint[],
+  nodes: readonly ExplorerNode[],
+  sourceId: string,
+  targetId: string,
+  margin = 2,
+): boolean => {
+  const segs = getPolylineSegments(points);
+  for (let i = 0; i < segs.length; i += 1) {
+    const seg = segs[i];
+    for (const node of nodes) {
+      const isSrc = node.id === sourceId;
+      const isTgt = node.id === targetId;
+      if (isSrc && i === 0) {
+        if (segmentIntersectsRect(seg, node, -2)) return true;
+        continue;
+      }
+      if (isTgt && i === segs.length - 1) {
+        if (segmentIntersectsRect(seg, node, -2)) return true;
+        continue;
+      }
+      if (segmentIntersectsRect(seg, node, margin)) {
+        return true;
+      }
+    }
+  }
+  return false;
+};
+
+const mergeIntervals = (
+  intervals: readonly (readonly [number, number])[],
+): Array<[number, number]> => {
+  if (intervals.length === 0) return [];
+  const sorted = [...intervals].sort((a, b) => a[0] - b[0]);
+  const merged: Array<[number, number]> = [[sorted[0][0], sorted[0][1]]];
+  for (let i = 1; i < sorted.length; i += 1) {
+    const last = merged[merged.length - 1];
+    if (sorted[i][0] <= last[1] + 2) {
+      last[1] = Math.max(last[1], sorted[i][1]);
+    } else {
+      merged.push([sorted[i][0], sorted[i][1]]);
+    }
+  }
+  return merged;
+};
+
+const findOpenHorizontalChannels = (nodes: readonly ExplorerNode[]): number[] => {
+  const bands = mergeIntervals(nodes.map((n) => [n.y, n.y + n.height]));
+  if (bands.length === 0) return [];
+  const channels: number[] = [bands[0][0] - 20];
+  for (let i = 0; i < bands.length - 1; i += 1) {
+    const gapStart = bands[i][1];
+    const gapEnd = bands[i + 1][0];
+    if (gapEnd - gapStart >= 10) {
+      channels.push((gapStart + gapEnd) / 2);
+    }
+  }
+  channels.push(bands[bands.length - 1][1] + 20);
+  return channels;
+};
+
+const findOpenVerticalChannels = (nodes: readonly ExplorerNode[]): number[] => {
+  const bands = mergeIntervals(nodes.map((n) => [n.x, n.x + n.width]));
+  if (bands.length === 0) return [];
+  const channels: number[] = [bands[0][0] - 22];
+  for (let i = 0; i < bands.length - 1; i += 1) {
+    const gapStart = bands[i][1];
+    const gapEnd = bands[i + 1][0];
+    if (gapEnd - gapStart >= 10) {
+      channels.push((gapStart + gapEnd) / 2);
+    }
+  }
+  channels.push(bands[bands.length - 1][1] + 22);
+  return channels;
+};
+
+const findBestOpenSegmentMidpoint = (
+  points: readonly ExplorerPoint[],
+  nodeBoxes: readonly BoxRect[],
+): ExplorerPoint => {
+  const segs = getPolylineSegments(points);
+  if (segs.length === 0) return getPolylineMidpoint(points);
+
+  // Prefer the longest interior gutter segment (does not touch source/target borders)
+  const interior = segs.length > 2 ? segs.slice(1, -1) : segs;
+  const ranked = [...interior].sort(
+    (a, b) =>
+      Math.hypot(b.x2 - b.x1, b.y2 - b.y1) -
+      Math.hypot(a.x2 - a.x1, a.y2 - a.y1),
+  );
+
+  for (const seg of ranked) {
+    const mid = { x: (seg.x1 + seg.x2) / 2, y: (seg.y1 + seg.y2) / 2 };
+    const box: BoxRect = {
+      x: mid.x - EXPLORER_PILL_SIZE / 2,
+      y: mid.y - EXPLORER_PILL_SIZE / 2,
+      width: EXPLORER_PILL_SIZE,
+      height: EXPLORER_PILL_SIZE,
+    };
+    if (!nodeBoxes.some((nb) => rectsOverlap(box, nb, 6))) {
+      return mid;
+    }
+  }
+
+  return getPolylineMidpoint(points);
 };
 
 /**
@@ -465,8 +613,9 @@ export const layoutExplorerGraph = (
 };
 
 /**
- * Deterministic orthogonal edge routing with per-edge channel offsets so no two
- * edges share a collinear segment longer than 12px, and collision-free pill placement.
+ * Deterministic obstacle-free orthogonal edge routing strictly through open
+ * vertical/horizontal gutters (never crossing over any node card), with
+ * per-edge channel separation and collision-free pill placement.
  */
 export const routeExplorerEdges = (
   nodes: readonly ExplorerNode[],
@@ -480,6 +629,8 @@ export const routeExplorerEdges = (
     height: n.height,
   }));
 
+  const openYs = findOpenHorizontalChannels(nodes);
+  const openXs = findOpenVerticalChannels(nodes);
   const placedSegments: Segment[] = [];
   const placedPills: BoxRect[] = [];
   const arrowheadBoxes: BoxRect[] = [];
@@ -492,10 +643,12 @@ export const routeExplorerEdges = (
     if (count === 0) return 0;
     const sign = count % 2 === 1 ? 1 : -1;
     const step = Math.ceil(count / 2);
-    return sign * step * 16;
+    return sign * step * 10;
   };
 
-  const hasOverlap = (candidatePoints: readonly ExplorerPoint[]): boolean => {
+  const hasCollinearOverlap = (
+    candidatePoints: readonly ExplorerPoint[],
+  ): boolean => {
     const segs = getPolylineSegments(candidatePoints);
     for (const seg of segs) {
       for (const existing of placedSegments) {
@@ -506,6 +659,22 @@ export const routeExplorerEdges = (
     }
     return false;
   };
+
+  const nearestOpenX = (targetX: number, minX?: number, maxX?: number): number => {
+    const pool = openXs.filter(
+      (x) =>
+        (minX === undefined || x >= minX) &&
+        (maxX === undefined || x <= maxX),
+    );
+    const list = pool.length > 0 ? pool : openXs;
+    if (list.length === 0) return targetX;
+    return [...list].sort(
+      (a, b) => Math.abs(a - targetX) - Math.abs(b - targetX),
+    )[0];
+  };
+
+  const sortedOpenYsNear = (targetY: number): number[] =>
+    [...openYs].sort((a, b) => Math.abs(a - targetY) - Math.abs(b - targetY));
 
   const routed: ExplorerEdge[] = [];
 
@@ -518,95 +687,228 @@ export const routeExplorerEdges = (
 
     const dx = tgt.x - src.x;
     const dy = tgt.y - src.y;
+    const sameColumn = Math.abs(dx) < 24;
 
-    let sourceHandle: "top" | "right" | "bottom" | "left" = "right";
-    let targetHandle: "top" | "right" | "bottom" | "left" = "left";
+    const hasIntermediateInColumn =
+      sameColumn &&
+      nodes.some(
+        (n) =>
+          n.id !== src.id &&
+          n.id !== tgt.id &&
+          Math.abs(n.x - src.x) < src.width * 0.8 &&
+          n.y + n.height > Math.min(src.y, tgt.y) + 2 &&
+          n.y < Math.max(src.y + src.height, tgt.y + tgt.height) - 2,
+      );
 
-    if (Math.abs(dx) < 20) {
-      // Same column: use bottom -> top or top -> bottom
-      if (dy >= 0) {
-        sourceHandle = "bottom";
-        targetHandle = "top";
-      } else {
-        sourceHandle = "top";
-        targetHandle = "bottom";
-      }
-    } else if (dx > 0) {
-      sourceHandle = "right";
-      targetHandle = "left";
-    } else {
-      // Backward / retry / cycle edge
-      sourceHandle = dy >= 0 ? "bottom" : "top";
-      targetHandle = dy >= 0 ? "top" : "bottom";
+    interface RouteCandidate {
+      readonly sourceHandle: "top" | "right" | "bottom" | "left";
+      readonly targetHandle: "top" | "right" | "bottom" | "left";
+      readonly points: ExplorerPoint[];
+      readonly offset: number;
     }
 
-    const srcPortOffset = nextPortOffset(src.id, sourceHandle);
-    const tgtPortOffset = nextPortOffset(tgt.id, targetHandle);
-    const start = getHandlePoint(src, sourceHandle, srcPortOffset);
-    const end = getHandlePoint(tgt, targetHandle, tgtPortOffset);
+    const candidates: RouteCandidate[] = [];
+    const shiftSeq = [0, 1, -1, 2, -2, 3, -3, 4, -4];
 
-    let chosenOffset = 0;
-    let chosenPoints: ExplorerPoint[] = [];
+    if (sameColumn && !hasIntermediateInColumn) {
+      // Adjacent same-column nodes: direct bottom -> top or top -> bottom
+      const sH: "bottom" | "top" = dy >= 0 ? "bottom" : "top";
+      const tH: "top" | "bottom" = dy >= 0 ? "top" : "bottom";
+      const start = getHandlePoint(src, sH, nextPortOffset(src.id, sH));
+      const end = getHandlePoint(tgt, tH, nextPortOffset(tgt.id, tH));
+      const baseY = (start.y + end.y) / 2;
+      for (const s of shiftSeq) {
+        const off = s * 10;
+        const pts: ExplorerPoint[] =
+          Math.abs(start.x - end.x) < 1 && s === 0
+            ? [start, end]
+            : [
+                start,
+                { x: start.x, y: baseY + off },
+                { x: end.x, y: baseY + off },
+                end,
+              ];
+        candidates.push({ sourceHandle: sH, targetHandle: tH, points: pts, offset: off });
+      }
+    }
 
-    const buildWaypoints = (channelIdx: number): ExplorerPoint[] => {
-      const sign = channelIdx === 0 ? 0 : channelIdx % 2 === 1 ? 1 : -1;
-      const mag = Math.ceil(channelIdx / 2) * CHANNEL_SPACING;
-      const offset = sign * mag;
+    if (sameColumn && hasIntermediateInColumn) {
+      // Same-column non-adjacent (e.g. row 1 -> row 3): route strictly out into the vertical gutter beside the column
+      const rightBaseGutter = nearestOpenX(
+        src.x + src.width + 24,
+        src.x + src.width + 8,
+      );
+      const leftBaseGutter = nearestOpenX(src.x - 24, undefined, src.x - 8);
+      const startR = getHandlePoint(src, "right", nextPortOffset(src.id, "right"));
+      const endR = getHandlePoint(tgt, "right", nextPortOffset(tgt.id, "right"));
+      const startL = getHandlePoint(src, "left", nextPortOffset(src.id, "left"));
+      const endL = getHandlePoint(tgt, "left", nextPortOffset(tgt.id, "left"));
 
-      if (sourceHandle === "right" && targetHandle === "left") {
-        const midX = (start.x + end.x) / 2 + offset;
-        if (Math.abs(start.y - end.y) < 1 && channelIdx === 0) {
-          return [start, end];
+      for (const s of shiftSeq) {
+        const off = s * 14;
+        const gxR = rightBaseGutter + off;
+        candidates.push({
+          sourceHandle: "right",
+          targetHandle: "right",
+          points: [startR, { x: gxR, y: startR.y }, { x: gxR, y: endR.y }, endR],
+          offset: off,
+        });
+        const gxL = leftBaseGutter - off;
+        candidates.push({
+          sourceHandle: "left",
+          targetHandle: "left",
+          points: [startL, { x: gxL, y: startL.y }, { x: gxL, y: endL.y }, endL],
+          offset: -off,
+        });
+      }
+    }
+
+    if (!sameColumn && dx > 0) {
+      // Forward cross-column edge
+      const start = getHandlePoint(src, "right", nextPortOffset(src.id, "right"));
+      const end = getHandlePoint(tgt, "left", nextPortOffset(tgt.id, "left"));
+
+      // 1. Direct 2-bend through an open vertical gutter between src and tgt
+      const midBaseX = nearestOpenX(
+        (start.x + end.x) / 2,
+        start.x + 12,
+        end.x - 12,
+      );
+      for (const s of shiftSeq) {
+        const off = s * CHANNEL_SPACING;
+        const mx = midBaseX + off;
+        if (mx <= start.x + 6 || mx >= end.x - 6) continue;
+        const pts: ExplorerPoint[] =
+          Math.abs(start.y - end.y) < 1 && s === 0
+            ? [start, end]
+            : [start, { x: mx, y: start.y }, { x: mx, y: end.y }, end];
+        candidates.push({
+          sourceHandle: "right",
+          targetHandle: "left",
+          points: pts,
+          offset: off,
+        });
+      }
+
+      // 2. 4-bend gutter detour via open vertical gutters + open horizontal row/lane gap
+      const srcGutter = nearestOpenX(src.x + src.width + 20, src.x + src.width + 8);
+      const tgtGutter = nearestOpenX(tgt.x - 20, undefined, tgt.x - 8);
+      const yChannels = sortedOpenYsNear((start.y + end.y) / 2);
+      for (const baseY of yChannels) {
+        for (const s of [0, 1, -1, 2, -2]) {
+          const yOff = s * 8;
+          const xOff = s * 10;
+          const gx1 = srcGutter + xOff;
+          const gx2 = tgtGutter - xOff;
+          const sy = baseY + yOff;
+          candidates.push({
+            sourceHandle: "right",
+            targetHandle: "left",
+            points: [
+              start,
+              { x: gx1, y: start.y },
+              { x: gx1, y: sy },
+              { x: gx2, y: sy },
+              { x: gx2, y: end.y },
+              end,
+            ],
+            offset: xOff || yOff,
+          });
         }
-        return [
-          start,
-          { x: midX, y: start.y },
-          { x: midX, y: end.y },
-          end,
-        ];
       }
+    }
 
-      if (
-        (sourceHandle === "bottom" && targetHandle === "top") ||
-        (sourceHandle === "top" && targetHandle === "bottom")
-      ) {
-        const midY = (start.y + end.y) / 2 + offset;
-        if (Math.abs(start.x - end.x) < 1 && channelIdx === 0) {
-          return [start, end];
+    if (!sameColumn && dx < 0) {
+      // Backward / retry / cycle edge: route strictly through horizontal lane gaps
+      const goDown = dy >= 0;
+      const sH: "bottom" | "top" = goDown ? "bottom" : "top";
+      const tH: "top" | "bottom" = goDown ? "top" : "bottom";
+      const startV = getHandlePoint(src, sH, nextPortOffset(src.id, sH));
+      const endV = getHandlePoint(tgt, tH, nextPortOffset(tgt.id, tH));
+      const startR = getHandlePoint(src, "right", nextPortOffset(src.id, "right"));
+      const endL = getHandlePoint(tgt, "left", nextPortOffset(tgt.id, "left"));
+
+      const yChannels = sortedOpenYsNear((startV.y + endV.y) / 2);
+      for (const baseY of yChannels) {
+        for (const s of [0, 1, -1, 2, -2]) {
+          const sy = baseY + s * 8;
+          candidates.push({
+            sourceHandle: sH,
+            targetHandle: tH,
+            points: [
+              startV,
+              { x: startV.x, y: sy },
+              { x: endV.x, y: sy },
+              endV,
+            ],
+            offset: s * 8,
+          });
         }
-        return [
+      }
+
+      const srcGutter = nearestOpenX(src.x + src.width + 20, src.x + src.width + 8);
+      const tgtGutter = nearestOpenX(tgt.x - 20, undefined, tgt.x - 8);
+      for (const baseY of yChannels) {
+        for (const s of [0, 1, -1, 2, -2]) {
+          const sy = baseY + s * 8;
+          const gx1 = srcGutter + s * 10;
+          const gx2 = tgtGutter - s * 10;
+          candidates.push({
+            sourceHandle: "right",
+            targetHandle: "left",
+            points: [
+              startR,
+              { x: gx1, y: startR.y },
+              { x: gx1, y: sy },
+              { x: gx2, y: sy },
+              { x: gx2, y: endL.y },
+              endL,
+            ],
+            offset: s * 10,
+          });
+        }
+      }
+    }
+
+    // Priority 1: zero node intersections AND zero collinear overlap (>12px)
+    let chosen: RouteCandidate | undefined = candidates.find(
+      (c) =>
+        !polylineCrossesAnyNode(c.points, nodes, src.id, tgt.id, 2) &&
+        !hasCollinearOverlap(c.points),
+    );
+
+    // Priority 2: zero node intersections (never cross a node card!)
+    if (!chosen) {
+      chosen = candidates.find(
+        (c) => !polylineCrossesAnyNode(c.points, nodes, src.id, tgt.id, 1),
+      );
+    }
+
+    // Guaranteed outer-channel fallback if graph is unusually tight
+    if (!chosen) {
+      const topY = (openYs[0] ?? CANVAS_ORIGIN_Y - 20) - (idx + 1) * 10;
+      const start = getHandlePoint(src, "right", 0);
+      const end = getHandlePoint(tgt, "left", 0);
+      const gx1 = nearestOpenX(src.x + src.width + 18, src.x + src.width + 6);
+      const gx2 = nearestOpenX(tgt.x - 18, undefined, tgt.x - 6);
+      chosen = {
+        sourceHandle: "right",
+        targetHandle: "left",
+        points: [
           start,
-          { x: start.x, y: midY },
-          { x: end.x, y: midY },
+          { x: gx1, y: start.y },
+          { x: gx1, y: topY },
+          { x: gx2, y: topY },
+          { x: gx2, y: end.y },
           end,
-        ];
-      }
-
-      const midX = (start.x + end.x) / 2 + offset;
-      return [
-        start,
-        { x: midX, y: start.y },
-        { x: midX, y: end.y },
-        end,
-      ];
-    };
-
-    for (let attempt = 0; attempt < 16; attempt += 1) {
-      const candidate = buildWaypoints(attempt);
-      if (!hasOverlap(candidate)) {
-        chosenPoints = candidate;
-        chosenOffset =
-          attempt === 0
-            ? 0
-            : (attempt % 2 === 1 ? 1 : -1) * Math.ceil(attempt / 2) * CHANNEL_SPACING;
-        break;
-      }
+        ],
+        offset: (idx + 1) * 10,
+      };
     }
 
-    if (chosenPoints.length === 0) {
-      chosenOffset = (idx + 1) * CHANNEL_SPACING;
-      chosenPoints = buildWaypoints(idx + 1);
-    }
+    const { sourceHandle, targetHandle, points: chosenPoints, offset: chosenOffset } =
+      chosen;
+    const end = chosenPoints[chosenPoints.length - 1];
 
     placedSegments.push(...getPolylineSegments(chosenPoints));
 
@@ -618,13 +920,13 @@ export const routeExplorerEdges = (
       height: 28,
     });
 
-    // Place pill cleanly if this edge has a stepNumber or errorTag
+    // Place numbered step pill centered on the open gutter segment, never overlapping nodes or arrowheads
     let pill: ExplorerPillPlacement | undefined;
     if (edge.stepNumber !== undefined || edge.errorTag) {
-      const mid = getPolylineMidpoint(chosenPoints);
+      const mid = findBestOpenSegmentMidpoint(chosenPoints, nodeBoxes);
       const length = getPolylineLength(chosenPoints);
       const candidateOffsets: readonly (readonly [number, number])[] =
-        length >= 110
+        length >= 100
           ? [
               [0, 0],
               [0, -26],
@@ -661,8 +963,8 @@ export const routeExplorerEdges = (
           height: EXPLORER_PILL_SIZE,
         };
 
-        const hitsNode = nodeBoxes.some((nb) => rectsOverlap(box, nb, 6));
-        const hitsArrow = arrowheadBoxes.some((ab) => rectsOverlap(box, ab, 4));
+        const hitsNode = nodeBoxes.some((nb) => rectsOverlap(box, nb, 8));
+        const hitsArrow = arrowheadBoxes.some((ab) => rectsOverlap(box, ab, 6));
         const hitsPill = placedPills.some((pb) => rectsOverlap(box, pb, 6));
 
         if (!hitsNode && !hitsArrow && !hitsPill) {
@@ -906,12 +1208,12 @@ export interface FileMapLayoutOptions {
   readonly targetAspectRatio?: number;
 }
 
-const FM_NODE_GAP_X = 16;
-const FM_NODE_GAP_Y = 12;
-const FM_GROUP_PAD = 16;
+const FM_NODE_GAP_X = 36; // >= 32px horizontal gap between nodes inside groups
+const FM_NODE_GAP_Y = 28; // >= 24px vertical gap between nodes inside groups
+const FM_GROUP_PAD = 24;
 const FM_GROUP_HEADER_H = 32;
-const FM_STAGE_GUTTER_X = 64;
-const FM_GROUP_GAP_Y = 24;
+const FM_STAGE_GUTTER_X = 88; // >= 80px stage gutter between groups
+const FM_GROUP_GAP_Y = 32;
 
 const defaultGroupCols = (count: number): number =>
   count <= 3 ? 1 : count <= 8 ? 2 : 3;
@@ -1205,8 +1507,8 @@ export const layoutFileMapGraph = (
   const nodeById = new Map(best.nodesOut.map((n) => [n.id, n]));
   const groupById = new Map(best.groupsOut.map((g) => [g.id, g]));
 
-  // Route edges: bundle cross-group edges into 1 trunk per (srcGroup, tgtGroup) when enabled
-  const finalEdges: ExplorerEdge[] = [];
+  // Route edges strictly through open horizontal row gaps and >= 88px vertical stage gutters
+  // so no arrow ever crosses over any node card (bundled or direct).
   const bundledPairs = new Map<string, RawLayoutEdge[]>();
   const directEdges: RawLayoutEdge[] = [];
 
@@ -1223,102 +1525,44 @@ export const layoutFileMapGraph = (
     }
   }
 
-  let channelIdx = 0;
-  const routeBetweenNodes = (
-    id: string,
-    src: ExplorerNode,
-    tgt: ExplorerNode,
-    kind: ExplorerEdgeKind,
-    label?: string,
-    isCycle?: boolean,
-  ): ExplorerEdge => {
-    const offset = ((channelIdx++ % 5) - 2) * 8;
-    const forward = src.x <= tgt.x;
-    const start: ExplorerPoint = {
-      x: forward ? src.x + src.width : src.x,
-      y: src.y + src.height / 2 + offset * 0.4,
-    };
-    const end: ExplorerPoint = {
-      x: forward ? tgt.x : tgt.x + tgt.width,
-      y: tgt.y + tgt.height / 2 + offset * 0.4,
-    };
-    const midX = (start.x + end.x) / 2 + offset;
-    const waypoints: ExplorerPoint[] = [
-      start,
-      { x: midX, y: start.y },
-      { x: midX, y: end.y },
-      end,
-    ];
-    return {
-      id,
-      source: src.id,
-      target: tgt.id,
-      sourceHandle: forward ? "right" : "left",
-      targetHandle: forward ? "left" : "right",
-      kind,
-      label,
-      isCycle,
-      channelOffset: offset,
-      waypoints,
-    };
-  };
-
-  for (const e of directEdges) {
-    const src = nodeById.get(e.source);
-    const tgt = nodeById.get(e.target);
-    if (!src || !tgt) continue;
-    finalEdges.push(
-      routeBetweenNodes(e.id, src, tgt, e.kind, e.label, e.isCycle),
-    );
-  }
+  const edgesToRoute: RawLayoutEdge[] = [...directEdges];
 
   for (const [pairKey, list] of bundledPairs) {
     const rep = list[0];
-    const src = nodeById.get(rep.source);
-    const tgt = nodeById.get(rep.target);
-    if (!src || !tgt) continue;
-    const sg = groupById.get(src.groupId);
-    const tg = groupById.get(tgt.groupId);
-    const countLabel =
-      list.length === 1
-        ? rep.label ?? "1 import"
-        : `${list.length} imports`;
-    const forward = (sg?.x ?? src.x) <= (tg?.x ?? tgt.x);
-    const offset = ((channelIdx++ % 5) - 2) * 8;
-    const start: ExplorerPoint = {
-      x: forward ? src.x + src.width : src.x,
-      y: src.y + src.height / 2,
-    };
-    const end: ExplorerPoint = {
-      x: forward ? tgt.x : tgt.x + tgt.width,
-      y: tgt.y + tgt.height / 2,
-    };
-    // Route trunk cleanly through the 64px stage gutter
-    const gutterX =
-      sg && tg && forward
-        ? sg.x + sg.width + FM_STAGE_GUTTER_X / 2 + offset
-        : sg && tg && !forward
-          ? tg.x + tg.width + FM_STAGE_GUTTER_X / 2 + offset
-          : (start.x + end.x) / 2 + offset;
+    const sg = groupById.get(groupByNodeId.get(rep.source) ?? "");
+    const tg = groupById.get(groupByNodeId.get(rep.target) ?? "");
+    const forward = (sg?.x ?? 0) <= (tg?.x ?? 0);
 
-    finalEdges.push({
+    // Pick boundary-facing source/target representatives from the bundle when possible
+    // so trunks exit cleanly into the vertical stage gutter.
+    const sortedSrc = [...list]
+      .map((item) => nodeById.get(item.source))
+      .filter((n): n is ExplorerNode => Boolean(n))
+      .sort((a, b) => (forward ? b.x - a.x : a.x - b.x));
+    const sortedTgt = [...list]
+      .map((item) => nodeById.get(item.target))
+      .filter((n): n is ExplorerNode => Boolean(n))
+      .sort((a, b) => (forward ? a.x - b.x : b.x - a.x));
+
+    const src = sortedSrc[0] ?? nodeById.get(rep.source);
+    const tgt = sortedTgt[0] ?? nodeById.get(rep.target);
+    if (!src || !tgt) continue;
+
+    const countLabel =
+      list.length === 1 ? rep.label ?? "1 import" : `${list.length} imports`;
+
+    edgesToRoute.push({
       id: `bundle::${pairKey}`,
       source: src.id,
       target: tgt.id,
-      sourceHandle: forward ? "right" : "left",
-      targetHandle: forward ? "left" : "right",
       kind: rep.kind,
       label: countLabel,
       isCycle: list.some((item) => item.isCycle),
-      channelOffset: offset,
-      waypoints: [
-        start,
-        { x: gutterX, y: start.y },
-        { x: gutterX, y: end.y },
-        end,
-      ],
+      alwaysShowVerb: false,
     });
   }
+
+  const finalEdges = routeExplorerEdges(best.nodesOut, edgesToRoute);
 
   const groupSummaries: ExplorerGroupSummary[] = best.groupsOut.map((g) => {
     const members = best.nodesOut

@@ -11,7 +11,9 @@ import {
   isRectInside,
   layoutExplorerGraph,
   layoutFileMapGraph,
+  polylineCrossesAnyNode,
   rectsOverlap,
+  segmentIntersectsRect,
 } from "./explorerLayout.utils";
 import type { RawLayoutEdge, RawLayoutNode } from "./explorerLayout.utils";
 
@@ -234,7 +236,110 @@ describe("explorerLayout.utils", () => {
     expect(uiHelper && writeHandler && uiHelper.y < writeHandler.y).toBe(true);
   });
 
-  it("lays out File Map groups left-to-right with 64px gutters, bundled cross-group trunks, and separated Unconnected nodes", () => {
+  it("routes edges strictly through open gutters so zero arrows ever cross over any node card", () => {
+    for (const count of [4, 6, 14]) {
+      const { nodes: rawNodes, edges: rawEdges } = buildSampleGraph(count);
+      const { nodes, edges } = layoutExplorerGraph(rawNodes, rawEdges);
+
+      for (const edge of edges) {
+        expect(
+          polylineCrossesAnyNode(edge.waypoints, nodes, edge.source, edge.target),
+        ).toBe(false);
+      }
+    }
+  });
+
+  it("routes same-column non-adjacent edges (row 1 -> row 3) out into the vertical gutter without touching row 2", () => {
+    const rawNodes: RawLayoutNode[] = [
+      {
+        id: "r1",
+        title: "Row 1",
+        groupId: "API",
+        groupLabel: "API",
+        groupTone: "blue",
+        groupIconKey: "api",
+      },
+      {
+        id: "r2",
+        title: "Row 2",
+        groupId: "API",
+        groupLabel: "API",
+        groupTone: "blue",
+        groupIconKey: "api",
+      },
+      {
+        id: "r3",
+        title: "Row 3",
+        groupId: "API",
+        groupLabel: "API",
+        groupTone: "blue",
+        groupIconKey: "api",
+      },
+    ];
+    // Give all 3 nodes the same column rank (in-degree 0 or side-by-side via a shared parent)
+    const parent: RawLayoutNode = {
+      id: "entry",
+      title: "Entry",
+      groupId: "Browser",
+      groupLabel: "Browser",
+      groupTone: "blue",
+      groupIconKey: "client",
+    };
+    const rawEdges: RawLayoutEdge[] = [
+      { id: "e-a", source: "entry", target: "r1", kind: "flow", stepNumber: 1 },
+      { id: "e-b", source: "entry", target: "r2", kind: "flow", stepNumber: 2 },
+      { id: "e-c", source: "entry", target: "r3", kind: "flow", stepNumber: 3 },
+      { id: "e-skip", source: "r1", target: "r3", kind: "branch" },
+    ];
+
+    const { nodes, edges } = layoutExplorerGraph([parent, ...rawNodes], rawEdges);
+    const skipEdge = edges.find((e) => e.id === "e-skip");
+    expect(skipEdge).toBeDefined();
+    expect(
+      polylineCrossesAnyNode(
+        skipEdge!.waypoints,
+        nodes,
+        skipEdge!.source,
+        skipEdge!.target,
+      ),
+    ).toBe(false);
+  });
+
+  it("detours multi-column skip edges around intermediate cards and detects segment intersections accurately", () => {
+    // 4 nodes in a single lane forming cols 0 -> 1 -> 2 -> 3, plus a jump edge 0 -> 3
+    const rawNodes: RawLayoutNode[] = Array.from({ length: 4 }, (_, idx) => ({
+      id: `c-${idx}`,
+      title: `Col ${idx}`,
+      groupId: "Pipeline",
+      groupLabel: "Pipeline",
+      groupTone: "blue" as const,
+      groupIconKey: "api" as const,
+    }));
+    const rawEdges: RawLayoutEdge[] = [
+      { id: "e01", source: "c-0", target: "c-1", kind: "flow", stepNumber: 1 },
+      { id: "e12", source: "c-1", target: "c-2", kind: "flow", stepNumber: 2 },
+      { id: "e23", source: "c-2", target: "c-3", kind: "flow", stepNumber: 3 },
+      { id: "e-jump", source: "c-0", target: "c-3", kind: "branch", label: "fast path" },
+      { id: "e-back", source: "c-3", target: "c-0", kind: "retry", label: "retry" },
+    ];
+
+    const { nodes, edges } = layoutExplorerGraph(rawNodes, rawEdges);
+    for (const edge of edges) {
+      expect(
+        polylineCrossesAnyNode(edge.waypoints, nodes, edge.source, edge.target),
+      ).toBe(false);
+    }
+
+    // Direct unit checks for segmentIntersectsRect (horizontal, vertical, diagonal)
+    const box = { x: 100, y: 100, width: 100, height: 50 };
+    expect(segmentIntersectsRect({ x1: 50, y1: 125, x2: 250, y2: 125 }, box)).toBe(true);
+    expect(segmentIntersectsRect({ x1: 50, y1: 50, x2: 250, y2: 50 }, box)).toBe(false);
+    expect(segmentIntersectsRect({ x1: 150, y1: 50, x2: 150, y2: 200 }, box)).toBe(true);
+    expect(segmentIntersectsRect({ x1: 50, y1: 50, x2: 50, y2: 200 }, box)).toBe(false);
+    expect(segmentIntersectsRect({ x1: 90, y1: 90, x2: 210, y2: 160 }, box)).toBe(true);
+  });
+
+  it("lays out File Map groups left-to-right with >=80px stage gutters, >=32px/24px node gaps, zero arrow-node overlaps, and separated Unconnected nodes", () => {
     const rawNodes: RawLayoutNode[] = [
       ...Array.from({ length: 4 }, (_, i) => ({
         id: `app-${i}`,
@@ -292,10 +397,22 @@ describe("explorerLayout.utils", () => {
       "src/lib",
     ]);
 
-    // Left-to-right stage ordering with 64px gutters
+    // Left-to-right stage ordering with >= 80px gutters (88px)
     const [gApp, gFeat, gLib] = result.groups;
-    expect(gFeat.x - (gApp.x + gApp.width)).toBe(64);
-    expect(gLib.x - (gFeat.x + gFeat.width)).toBe(64);
+    expect(gFeat.x - (gApp.x + gApp.width)).toBe(88);
+    expect(gLib.x - (gFeat.x + gFeat.width)).toBe(88);
+
+    // Zero edges cross over any node card in File Map (bundled & unbundled)
+    for (const edge of result.edges) {
+      expect(
+        polylineCrossesAnyNode(
+          edge.waypoints,
+          result.nodes,
+          edge.source,
+          edge.target,
+        ),
+      ).toBe(false);
+    }
 
     // Cross-group edges bundled into 1 trunk per pair ("2 imports")
     expect(result.edges).toHaveLength(2);
@@ -311,6 +428,16 @@ describe("explorerLayout.utils", () => {
     });
     expect(unbundled.edges).toHaveLength(4);
     expect(unbundled.groups.length).toBe(3);
+    for (const edge of unbundled.edges) {
+      expect(
+        polylineCrossesAnyNode(
+          edge.waypoints,
+          unbundled.nodes,
+          edge.source,
+          edge.target,
+        ),
+      ).toBe(false);
+    }
 
     // Verify only-unconnected input returns empty connected graph + unconnectedNodes
     const onlyIso = layoutFileMapGraph([rawNodes[rawNodes.length - 1]], []);

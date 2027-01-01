@@ -348,7 +348,7 @@ function ExplorerCanvasInner({
       draggable: false,
       selectable: false,
       focusable: false,
-      zIndex: -1,
+      zIndex: 0,
       style: {
         width: group.width,
         height: group.height,
@@ -363,7 +363,7 @@ function ExplorerCanvasInner({
       position: { x: node.x, y: node.y },
       draggable: false,
       selectable: true,
-      zIndex: 5,
+      zIndex: 10,
       data: {
         node,
         store,
@@ -394,11 +394,19 @@ function ExplorerCanvasInner({
           source: edge.source,
           target: edge.target,
           sourceHandle:
-            edge.sourceHandle === "top" ? "top-src" : edge.sourceHandle,
+            edge.sourceHandle === "top"
+              ? "top-src"
+              : edge.sourceHandle === "left"
+                ? "left-src"
+                : edge.sourceHandle,
           targetHandle:
-            edge.targetHandle === "bottom" ? "bottom-tgt" : edge.targetHandle,
+            edge.targetHandle === "bottom"
+              ? "bottom-tgt"
+              : edge.targetHandle === "right"
+                ? "right-tgt"
+                : edge.targetHandle,
           type: "explorerEdge",
-          zIndex: 10,
+          zIndex: 1,
           markerEnd: {
             type: MarkerType.ArrowClosed,
             color: stroke,
@@ -505,6 +513,7 @@ function ExplorerCanvasInner({
         onPaneClick={() => onSelectNode(null, false)}
         nodesDraggable={false}
         nodesConnectable={false}
+        elevateEdgesOnSelect={false}
         elementsSelectable={true}
         panOnDrag={!isViewportLocked}
         zoomOnScroll={isFullView && !isViewportLocked}

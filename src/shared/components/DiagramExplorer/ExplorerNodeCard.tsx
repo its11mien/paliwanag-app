@@ -125,6 +125,8 @@ function ExplorerNodeCardInner({ data }: NodeProps) {
       <Handle id="bottom" type="source" position={Position.Bottom} className={HANDLE_CLASS} />
       <Handle id="top-src" type="source" position={Position.Top} className={HANDLE_CLASS} />
       <Handle id="bottom-tgt" type="target" position={Position.Bottom} className={HANDLE_CLASS} />
+      <Handle id="right-tgt" type="target" position={Position.Right} className={HANDLE_CLASS} />
+      <Handle id="left-src" type="source" position={Position.Left} className={HANDLE_CLASS} />
 
       {/* Row 1 (20px): kind icon + single-line middle-truncated title + 6px visited dot top-right */}
       <div className="flex h-5 items-center justify-between gap-1.5">
