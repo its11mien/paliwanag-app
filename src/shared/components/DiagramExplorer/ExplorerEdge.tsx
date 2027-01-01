@@ -20,17 +20,19 @@ function ExplorerEdgeInner({ id, markerEnd, data }: EdgeProps) {
   const { edge, store } = data as ExplorerCustomEdgeData;
   const snap = useExplorerStoreState(store);
 
+  const isHoveredEdge = snap.hoveredEdgeId === edge.id;
   const isActiveStepEdge =
     snap.isStepping &&
     Boolean(snap.activeStepNodeId) &&
     edge.target === snap.activeStepNodeId;
   const isHighlighted =
-    snap.hoveredEdgeId === edge.id ||
+    isHoveredEdge ||
     snap.tracedEdgeIds.has(edge.id) ||
     isActiveStepEdge;
   const hasTrace = snap.tracedEdgeIds.size > 0 || snap.tracedNodeIds.size > 0;
   const isDimmed = hasTrace && !isHighlighted;
   const isMainFlowEdge = edge.kind === "flow";
+  const shouldAnimateFlow = !isDimmed && (isMainFlowEdge || isHighlighted);
 
   const isDotted =
     edge.kind === "inferred" || Boolean(edge.isInferred);
@@ -64,6 +66,8 @@ function ExplorerEdgeInner({ id, markerEnd, data }: EdgeProps) {
     Boolean(edge.label) && (Boolean(edge.alwaysShowVerb) || isHighlighted);
 
   const path = buildRoundedOrthogonalPath(edge.waypoints, 8);
+  const shouldShowTravelingDot =
+    !isDimmed && Boolean(path) && (isActiveStepEdge || isHoveredEdge);
   const AlertIcon = EXPLORER_ICONS.ALERT;
   const ErrorIcon = EXPLORER_ICONS.ERROR;
 
@@ -96,29 +100,33 @@ function ExplorerEdgeInner({ id, markerEnd, data }: EdgeProps) {
         }}
       />
 
-      {/* Calm marching overlay ONLY on main path flow edges (source -> target) */}
-      {isMainFlowEdge && !isDimmed && (
+      {/* Animated dashed overlay on Request Flow main-path edges and hovered/active edges (source -> target) */}
+      {shouldAnimateFlow && path && (
         <path
           d={path}
           fill="none"
-          stroke={isHighlighted ? EXPLORER_EDGE_COLORS.ACTIVE : stroke}
+          stroke={
+            isHighlighted
+              ? EXPLORER_EDGE_COLORS.FLOW_PULSE
+              : EXPLORER_EDGE_COLORS.FLOW_PULSE
+          }
           strokeWidth={isHighlighted ? 2 : 1.5}
-          strokeDasharray="6 18"
+          strokeDasharray="6 6"
           strokeLinecap="round"
-          opacity={isHighlighted ? 0.75 : 0.45}
+          opacity={isHighlighted ? 0.9 : 0.65}
           className="explorer-edge-march pointer-events-none"
         />
       )}
 
-      {/* Single crisp moving pulse dot on active / hovered step edge */}
-      {isHighlighted && !isDimmed && path && (
+      {/* Crisp 4px traveling dot on the active step edge or hovered edge */}
+      {shouldShowTravelingDot && (
         <circle
-          r={3.5}
-          fill={stroke}
+          r={4}
+          fill={EXPLORER_EDGE_COLORS.FLOW_PULSE}
           className="explorer-edge-pulse pointer-events-none"
         >
           <animateMotion
-            dur="1.4s"
+            dur="1.2s"
             repeatCount="indefinite"
             path={path}
           />

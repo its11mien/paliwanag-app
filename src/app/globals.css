@@ -222,13 +222,30 @@
   background-color: var(--surface-2) !important;
 }
 
+/* Strict React Flow layer stacking: lanes (0) < edges (1) < nodes (10) < edge labels (20) */
+.react-flow__edges {
+  z-index: 1 !important;
+}
+
+.react-flow__nodes {
+  z-index: auto;
+}
+
+.react-flow__node-explorerLane {
+  z-index: 0 !important;
+}
+
+.react-flow__node-explorerNode {
+  z-index: 10 !important;
+}
+
 .react-flow__edgelabel-renderer {
-  z-index: 30 !important;
+  z-index: 20 !important;
 }
 
 @keyframes explorer-flow-march {
   from {
-    stroke-dashoffset: 24;
+    stroke-dashoffset: 12;
   }
   to {
     stroke-dashoffset: 0;
@@ -236,7 +253,7 @@
 }
 
 .explorer-edge-march {
-  animation: explorer-flow-march 1.6s linear infinite;
+  animation: explorer-flow-march 1.2s linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {

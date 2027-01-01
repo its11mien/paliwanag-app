@@ -39,6 +39,7 @@ export const EXPLORER_STYLES = {
 export const EXPLORER_EDGE_COLORS = {
   DEFAULT: "var(--text-2)",
   ACTIVE: "var(--text-1)",
+  FLOW_PULSE: "var(--color-primary)",
   MUTED: "var(--text-3)",
   RETRY: "var(--sem-amber-rule)",
   ERROR: "var(--sem-red-rule)",
