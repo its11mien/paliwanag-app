@@ -9,13 +9,13 @@ import type {
   ExplorerTone,
 } from "./explorer.types";
 
-export const EXPLORER_NODE_WIDTH = 224;
-export const EXPLORER_NODE_HEIGHT = 84;
-export const EXPLORER_PILL_SIZE = 24;
+export const EXPLORER_NODE_WIDTH = 220;
+export const EXPLORER_NODE_HEIGHT = 72;
+export const EXPLORER_PILL_SIZE = 22;
 export const EXPLORER_MIN_EDGE_LENGTH = 96;
 
-const COL_GAP = 336; // 336 - 224 = 112px horizontal gap (>= 96px min edge length)
-const ROW_GAP = 114;
+const COL_GAP = 324; // 324 - 220 = 104px horizontal gap (>= 96px min edge length)
+const ROW_GAP = 96; // 72px node + 24px vertical breathing room
 const LANE_HEADER_H = 36;
 const LANE_PAD_X = 28;
 const LANE_PAD_TOP = 16;
@@ -35,6 +35,7 @@ export interface BoxRect {
 export interface RawLayoutNode {
   readonly id: string;
   readonly title: string;
+  readonly titlePrefix?: string;
   readonly subtitle?: string;
   readonly groupId: string;
   readonly groupLabel: string;
@@ -45,6 +46,7 @@ export interface RawLayoutNode {
   readonly roleTag?: string;
   readonly fanInCount?: number;
   readonly rankBadge?: number;
+  readonly nodeState?: "found_in_code" | "inferred" | "external" | "not_scanned";
   readonly isEntry?: boolean;
   readonly isCycle?: boolean;
   readonly isUnscanned?: boolean;
@@ -414,6 +416,7 @@ export const layoutExplorerGraph = (
     return {
       id: n.id,
       title: n.title,
+      titlePrefix: n.titlePrefix,
       subtitle: n.subtitle,
       groupId: n.groupId,
       x,
@@ -425,6 +428,7 @@ export const layoutExplorerGraph = (
       roleTag: n.roleTag,
       fanInCount: n.fanInCount,
       rankBadge: n.rankBadge,
+      nodeState: n.nodeState,
       isEntry: n.isEntry,
       isCycle: n.isCycle,
       isUnscanned: n.isUnscanned,

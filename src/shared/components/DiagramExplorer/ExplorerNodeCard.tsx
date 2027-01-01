@@ -5,12 +5,14 @@ import { Handle, Position } from "@xyflow/react";
 import type { NodeProps } from "@xyflow/react";
 import { cn } from "@/shared/utils/cn.utils";
 import {
+  EXPLORER_COPY,
   EXPLORER_ICONS,
   EXPLORER_NODE_ICONS,
 } from "./explorer.constants";
 import { useExplorerStoreState } from "./explorerStore";
 import type { ExplorerInteractionStore } from "./explorerStore";
-import type { ExplorerNode } from "./explorer.types";
+import type { ExplorerNode, ExplorerNodeState } from "./explorer.types";
+import { MiddleTruncate } from "./MiddleTruncate";
 
 export interface ExplorerNodeCardData extends Record<string, unknown> {
   readonly node: ExplorerNode;
@@ -20,11 +22,13 @@ export interface ExplorerNodeCardData extends Record<string, unknown> {
   readonly onHover: (nodeId: string | null) => void;
 }
 
-const HIDDEN_HANDLE_STYLE = {
-  opacity: 0,
-  width: 6,
-  height: 6,
-  pointerEvents: "none" as const,
+const HANDLE_CLASS =
+  "!h-1.5 !w-1.5 !border-0 !bg-text-2 opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100 pointer-events-none";
+
+const resolveNodeState = (node: ExplorerNode): ExplorerNodeState => {
+  if (node.nodeState) return node.nodeState;
+  if (node.isUnscanned) return "not_scanned";
+  return "found_in_code";
 };
 
 function ExplorerNodeCardInner({ data }: NodeProps) {
@@ -38,9 +42,6 @@ function ExplorerNodeCardInner({ data }: NodeProps) {
   const isVisited = snap.visitedNodeIds.has(node.id);
   const isWrongPick = snap.wrongPickNodeId === node.id;
 
-  // Dimming rules:
-  // 1. Hover trace or Shift+Click path trace -> dim nodes outside trace to 35%
-  // 2. Focus mode (H) with a selected node -> dim nodes outside selected + direct neighbors to 35%
   const hasTrace = snap.tracedNodeIds.size > 0;
   const isDimmedByTrace = hasTrace && !snap.tracedNodeIds.has(node.id);
   const isDimmedByFocus =
@@ -53,16 +54,41 @@ function ExplorerNodeCardInner({ data }: NodeProps) {
   const isHiddenByRecall =
     snap.recallMode && !snap.revealedNodeIds.has(node.id);
 
+  const state = resolveNodeState(node);
   const KindIcon = node.iconKey ? EXPLORER_NODE_ICONS[node.iconKey] : null;
   const CheckIcon = EXPLORER_ICONS.CHECK;
+  const AlertIcon = EXPLORER_ICONS.ALERT;
+  const ExternalIcon = EXPLORER_ICONS.EXTERNAL_LINK;
+
+  // Four distinct states: border style + background + icon + word (never opacity fading for not_scanned)
+  const containerStateClass =
+    state === "not_scanned"
+      ? "border border-dotted border-line bg-transparent"
+      : state === "external"
+        ? "border border-dashed border-line bg-transparent"
+        : state === "inferred"
+          ? "border border-line border-l-[3px] border-l-sem-amber-rule bg-surface-2"
+          : "border border-line bg-surface-2";
+
+  const titleColorClass =
+    state === "not_scanned" ? "text-text-2" : "text-text-1";
+
+  const fullTitle = node.titlePrefix
+    ? `${node.titlePrefix} ${node.title}`
+    : node.title;
 
   return (
     <div
       style={{ width: node.width, height: node.height }}
+      title={
+        state === "not_scanned"
+          ? `${fullTitle} — ${EXPLORER_COPY.NOT_SCANNED_TOOLTIP}`
+          : fullTitle
+      }
       className={cn(
-        "relative flex flex-col justify-center rounded-lg border bg-surface px-3 py-2.5 text-left transition-opacity duration-200 select-none",
-        node.isUnscanned ? "border-dashed border-line" : "border-line",
-        isSelected && "outline outline-2 outline-offset-0 outline-text-1",
+        "group relative flex flex-col justify-center gap-0.5 rounded-lg px-3 py-2 text-left transition-opacity duration-200 select-none",
+        containerStateClass,
+        isSelected && "outline outline-2 outline-offset-2 outline-text-1",
         !isSelected &&
           (isHovered || isActiveStep) &&
           "outline outline-1 outline-offset-0 outline-text-2",
@@ -72,7 +98,9 @@ function ExplorerNodeCardInner({ data }: NodeProps) {
       )}
       role="button"
       tabIndex={0}
-      aria-label={isHiddenByRecall ? `Hidden node ${node.stepNumber ?? ""}` : node.title}
+      aria-label={
+        isHiddenByRecall ? `Hidden node ${node.stepNumber ?? ""}` : node.title
+      }
       aria-pressed={isSelected}
       onMouseEnter={() => onHover(node.id)}
       onMouseLeave={() => onHover(null)}
@@ -91,49 +119,46 @@ function ExplorerNodeCardInner({ data }: NodeProps) {
         }
       }}
     >
-      <Handle id="top" type="target" position={Position.Top} style={HIDDEN_HANDLE_STYLE} />
-      <Handle id="left" type="target" position={Position.Left} style={HIDDEN_HANDLE_STYLE} />
-      <Handle id="right" type="source" position={Position.Right} style={HIDDEN_HANDLE_STYLE} />
-      <Handle id="bottom" type="source" position={Position.Bottom} style={HIDDEN_HANDLE_STYLE} />
-      <Handle id="top-src" type="source" position={Position.Top} style={HIDDEN_HANDLE_STYLE} />
-      <Handle id="bottom-tgt" type="target" position={Position.Bottom} style={HIDDEN_HANDLE_STYLE} />
+      <Handle id="top" type="target" position={Position.Top} className={HANDLE_CLASS} />
+      <Handle id="left" type="target" position={Position.Left} className={HANDLE_CLASS} />
+      <Handle id="right" type="source" position={Position.Right} className={HANDLE_CLASS} />
+      <Handle id="bottom" type="source" position={Position.Bottom} className={HANDLE_CLASS} />
+      <Handle id="top-src" type="source" position={Position.Top} className={HANDLE_CLASS} />
+      <Handle id="bottom-tgt" type="target" position={Position.Bottom} className={HANDLE_CLASS} />
 
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex min-w-0 items-start gap-1.5">
-          {node.stepNumber !== undefined && (
-            <span className="mt-0.5 inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded bg-surface-2 px-1 font-mono text-xs font-semibold text-text-2">
-              {node.stepNumber}
-            </span>
-          )}
-          {KindIcon && !node.roleTag && (
+      {/* Row 1 (20px): kind icon + single-line middle-truncated title + 6px visited dot top-right */}
+      <div className="flex h-5 items-center justify-between gap-1.5">
+        <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden">
+          {KindIcon && (
             <KindIcon
               aria-hidden="true"
-              className="mt-0.5 h-3.5 w-3.5 shrink-0 text-text-2"
+              className="h-4 w-4 shrink-0 text-text-2"
             />
           )}
-          <span
+          {!isHiddenByRecall && node.titlePrefix && (
+            <span className="shrink-0 whitespace-nowrap font-mono text-[13px] font-normal text-text-2">
+              {node.titlePrefix}
+            </span>
+          )}
+          <MiddleTruncate
+            text={isHiddenByRecall ? "Click to reveal" : node.title}
+            maxChars={node.titlePrefix ? 16 : 22}
             className={cn(
-              "line-clamp-2 break-words text-[13.5px] font-semibold leading-snug text-text-1",
+              "text-[14px] font-semibold leading-5",
+              titleColorClass,
               node.filePath && !node.stepNumber && "font-mono",
             )}
-          >
-            {isHiddenByRecall ? "Click to reveal" : node.title}
-          </span>
+          />
         </div>
 
         <div className="flex shrink-0 items-center gap-1">
           {node.rankBadge !== undefined && (
-            <span className="rounded border border-sem-blue-border bg-sem-blue-bg px-1 py-0.5 font-mono text-[11px] font-semibold text-sem-blue-text">
+            <span className="rounded border border-sem-blue-border bg-sem-blue-bg px-1 font-mono text-[11px] font-semibold text-sem-blue-text">
               #{node.rankBadge}
             </span>
           )}
-          {node.roleTag && !isHiddenByRecall && (
-            <span className="rounded border border-line bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] font-medium text-text-2">
-              {node.roleTag}
-            </span>
-          )}
           {node.isCycle && (
-            <span className="rounded border border-sem-amber-border bg-sem-amber-bg px-1 py-0.5 font-mono text-[11px] font-semibold text-sem-amber-text">
+            <span className="rounded border border-sem-amber-border bg-sem-amber-bg px-1 font-mono text-[11px] font-semibold text-sem-amber-text">
               cycle
             </span>
           )}
@@ -141,29 +166,81 @@ function ExplorerNodeCardInner({ data }: NodeProps) {
             <span
               title="Explored"
               aria-label="Explored"
-              className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-sem-emerald-bg text-sem-emerald-rule"
-            >
-              <CheckIcon aria-hidden="true" className="h-2.5 w-2.5" />
-            </span>
+              className="inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-text-2"
+            />
           )}
         </div>
       </div>
 
-      <div className="mt-1 flex items-center justify-between gap-2 text-xs text-text-3">
-        <span className="truncate font-mono text-xs leading-tight">
-          {isHiddenByRecall
-            ? isWrongPick
-              ? "Not yet"
-              : "Recall mode"
-            : (node.subtitle ?? "")}
-        </span>
-        {!isHiddenByRecall &&
-          node.fanInCount !== undefined &&
-          node.fanInCount > 0 && (
-            <span className="shrink-0 font-mono text-xs text-text-2">
-              imported by {node.fanInCount}
-            </span>
+      {/* Row 2 (16px): path tail, 12px mono text-3, single line */}
+      <div className="h-4 overflow-hidden whitespace-nowrap font-mono text-[12px] leading-4 text-text-3">
+        {isHiddenByRecall
+          ? isWrongPick
+            ? "Not yet"
+            : "Recall mode"
+          : (node.subtitle ?? "\u00A0")}
+      </div>
+
+      {/* Row 3 (16px): state marker (icon + word) + neutral role tag + fan-in right */}
+      <div className="flex h-4 items-center justify-between gap-2 text-[12px] leading-4">
+        <span
+          className={cn(
+            "inline-flex min-w-0 items-center gap-1 whitespace-nowrap font-medium",
+            state === "found_in_code" && "text-sem-emerald-text",
+            state === "inferred" && "text-sem-amber-text",
+            state === "external" && "text-text-2",
+            state === "not_scanned" && "text-text-3",
           )}
+        >
+          {state === "found_in_code" && (
+            <>
+              <CheckIcon
+                aria-hidden="true"
+                className="h-3 w-3 shrink-0 text-sem-emerald-rule"
+              />
+              <span>{EXPLORER_COPY.FOUND_IN_CODE}</span>
+            </>
+          )}
+          {state === "inferred" && (
+            <>
+              <AlertIcon
+                aria-hidden="true"
+                className="h-3 w-3 shrink-0 text-sem-amber-rule"
+              />
+              <span>{EXPLORER_COPY.INFERRED}</span>
+            </>
+          )}
+          {state === "external" && (
+            <>
+              <ExternalIcon aria-hidden="true" className="h-3 w-3 shrink-0" />
+              <span>{EXPLORER_COPY.EXTERNAL}</span>
+            </>
+          )}
+          {state === "not_scanned" && (
+            <>
+              <span aria-hidden="true" className="font-mono leading-none">
+                ○
+              </span>
+              <span>{EXPLORER_COPY.NOT_SCANNED}</span>
+            </>
+          )}
+        </span>
+
+        <div className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-text-2">
+          {node.roleTag && !isHiddenByRecall && (
+            <span className="font-medium text-text-2">{node.roleTag}</span>
+          )}
+          {!isHiddenByRecall &&
+            node.fanInCount !== undefined &&
+            node.fanInCount > 0 && (
+              <span
+                title={`imported by ${node.fanInCount} ${node.fanInCount === 1 ? "file" : "files"}`}
+                className="font-mono text-text-2"
+              >
+                ← {node.fanInCount}
+              </span>
+            )}
+        </div>
       </div>
     </div>
   );

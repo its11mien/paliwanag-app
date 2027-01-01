@@ -6,6 +6,10 @@ import {
 import type { FileMapGraph } from "@/lib/github/fileMap.github";
 import { layoutExplorerGraph } from "./explorerLayout.utils";
 import type { RawLayoutEdge, RawLayoutNode } from "./explorerLayout.utils";
+import {
+  computeDuplicateBasenamePrefixes,
+  formatPathTail,
+} from "./MiddleTruncate";
 import type {
   ExplorerAdapterOutput,
   ExplorerCrossLink,
@@ -152,8 +156,16 @@ export const buildFileMapAdapter = (
     };
   }
 
+  const visibleFileNodes = options.showNotScanned
+    ? fileMap.nodes
+    : fileMap.nodes.filter((n) => !n.isUnscanned);
+  const visibleNodeIdSet = new Set(visibleFileNodes.map((n) => n.id));
+  const duplicatePrefixes = computeDuplicateBasenamePrefixes(
+    visibleFileNodes.map((n) => n.path),
+  );
+
   // Place truly isolated files (degree === 0) into an "Unconnected" tray
-  const rawLayoutNodes: RawLayoutNode[] = fileMap.nodes.map((node) => {
+  const rawLayoutNodes: RawLayoutNode[] = visibleFileNodes.map((node) => {
     const roleTag = inferFileRoleTag(node.path, node.isEntry);
     const groupLabel =
       node.degree === 0
@@ -161,17 +173,21 @@ export const buildFileMapAdapter = (
         : options.groupBy === "layer"
           ? getLayerGroup(node.path, roleTag)
           : getFolderGroup(node.path);
+    const titlePrefix = duplicatePrefixes.get(node.path) || undefined;
     return {
       id: node.id,
       title: node.label,
-      subtitle: node.path,
+      titlePrefix,
+      subtitle: formatPathTail(node.path) || node.path,
       groupId: groupLabel,
       groupLabel,
       groupTone: "neutral",
       groupIconKey: "folder",
+      iconKey: "file",
       roleTag,
       fanInCount: fanInMap.get(node.id) ?? 0,
       rankBadge: fanInRankById.get(node.id),
+      nodeState: node.isUnscanned ? "not_scanned" : "found_in_code",
       isEntry: node.isEntry,
       isCycle: node.isInCycle,
       isUnscanned: node.isUnscanned,
@@ -179,16 +195,21 @@ export const buildFileMapAdapter = (
     };
   });
 
-  // Unnumbered File Map edges (imports have no execution order)
-  const rawLayoutEdges: RawLayoutEdge[] = fileMap.edges.map((edge) => ({
-    id: edge.id,
-    source: edge.source,
-    target: edge.target,
-    kind: edge.kind,
-    label: edge.label,
-    isCycle: edge.isCycle,
-    alwaysShowVerb: edge.kind === "framework" || edge.kind === "navigates",
-  }));
+  // Unnumbered File Map edges — no resting canvas text clutter (hover tooltip explains kind)
+  const rawLayoutEdges: RawLayoutEdge[] = fileMap.edges
+    .filter(
+      (edge) =>
+        visibleNodeIdSet.has(edge.source) && visibleNodeIdSet.has(edge.target),
+    )
+    .map((edge) => ({
+      id: edge.id,
+      source: edge.source,
+      target: edge.target,
+      kind: edge.kind,
+      label: edge.label,
+      isCycle: edge.isCycle,
+      alwaysShowVerb: false,
+    }));
 
   const uniqueConnectedGroups = Array.from(
     new Set(

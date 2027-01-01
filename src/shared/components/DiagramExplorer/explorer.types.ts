@@ -37,6 +37,11 @@ export type ExplorerEdgeKind =
 
 export type ExplorerReadingLevel = "simple" | "technical";
 export type ExplorerFileGroupBy = "folder" | "layer";
+export type ExplorerNodeState =
+  | "found_in_code"
+  | "inferred"
+  | "external"
+  | "not_scanned";
 
 export interface ExplorerGroup {
   readonly id: string;
@@ -52,6 +57,7 @@ export interface ExplorerGroup {
 export interface ExplorerNode {
   readonly id: string;
   readonly title: string;
+  readonly titlePrefix?: string;
   readonly subtitle?: string;
   readonly groupId: string;
   readonly x: number;
@@ -63,6 +69,7 @@ export interface ExplorerNode {
   readonly roleTag?: string;
   readonly fanInCount?: number;
   readonly rankBadge?: number;
+  readonly nodeState?: ExplorerNodeState;
   readonly isEntry?: boolean;
   readonly isCycle?: boolean;
   readonly isUnscanned?: boolean;

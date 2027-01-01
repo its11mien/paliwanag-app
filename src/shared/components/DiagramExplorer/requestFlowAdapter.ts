@@ -156,6 +156,13 @@ export const buildRequestFlowAdapter = (
   const dynamicLaneIndex = new Map(dynamicLanes.map((l, idx) => [l, idx]));
 
   const layoutNodesInput: RawLayoutNode[] = rawSourceNodes.map((node, idx) => {
+    const nodeState =
+      node.kind === "external"
+        ? "external"
+        : node.tag === "inferred"
+          ? "inferred"
+          : "found_in_code";
+
     if (hasDynamicLanes) {
       const laneLabel = node.lane ?? dynamicLanes[0];
       const laneIdx = dynamicLaneIndex.get(laneLabel) ?? 0;
@@ -174,6 +181,7 @@ export const buildRequestFlowAdapter = (
         groupIconKey: iconKey,
         stepNumber: idx + 1,
         iconKey,
+        nodeState,
         filePath: node.fileRef,
       };
     }
@@ -190,6 +198,7 @@ export const buildRequestFlowAdapter = (
       groupIconKey: meta.iconKey,
       stepNumber: idx + 1,
       iconKey: mapNodeKindToIcon(node.kind),
+      nodeState,
       filePath: node.fileRef,
     };
   });
