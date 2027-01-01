@@ -298,6 +298,117 @@ const parseGaps = (raw: unknown): readonly string[] | undefined => {
   return entries.length > 0 ? entries : undefined;
 };
 
+const normalizeRepoPath = (value: string): string =>
+  value.trim().replace(/^\.\/+/, "").replace(/^\/+/, "");
+
+const resolveIndexedFilePath = (
+  candidate: unknown,
+  indexedFilePaths: readonly string[],
+): string | undefined => {
+  if (typeof candidate === "number") {
+    if (
+      Number.isInteger(candidate) &&
+      candidate >= 0 &&
+      candidate < indexedFilePaths.length
+    ) {
+      return indexedFilePaths[candidate];
+    }
+    return undefined;
+  }
+
+  if (typeof candidate !== "string") {
+    return undefined;
+  }
+
+  const trimmed = candidate.trim();
+  if (!trimmed) {
+    return undefined;
+  }
+
+  // Accept stringified numeric indices (e.g. "3") emitted by compact models
+  if (/^\d+$/.test(trimmed)) {
+    const idx = Number(trimmed);
+    if (
+      Number.isInteger(idx) &&
+      idx >= 0 &&
+      idx < indexedFilePaths.length
+    ) {
+      return indexedFilePaths[idx];
+    }
+    return undefined;
+  }
+
+  const normalized = normalizeRepoPath(trimmed);
+  if (!normalized) {
+    return undefined;
+  }
+
+  if (indexedFilePaths.length === 0) {
+    return normalized;
+  }
+
+  // 1. Exact normalized path match
+  const exactMatch = indexedFilePaths.find(
+    (p) => normalizeRepoPath(p) === normalized,
+  );
+  if (exactMatch) {
+    return exactMatch;
+  }
+
+  // 2. Case-insensitive exact match
+  const lower = normalized.toLowerCase();
+  const ciMatch = indexedFilePaths.find(
+    (p) => normalizeRepoPath(p).toLowerCase() === lower,
+  );
+  if (ciMatch) {
+    return ciMatch;
+  }
+
+  // 3. Unique path-suffix match (e.g. "worker.ts" -> "src/queue/worker.ts")
+  const suffixMatches = indexedFilePaths.filter((p) => {
+    const normP = normalizeRepoPath(p).toLowerCase();
+    return normP === lower || normP.endsWith(`/${lower}`);
+  });
+  if (suffixMatches.length === 1) {
+    return suffixMatches[0];
+  }
+
+  return undefined;
+};
+
+const resolveCompactLane = (
+  rawLane: unknown,
+  lanes: readonly string[],
+): string | undefined => {
+  if (lanes.length === 0) {
+    return typeof rawLane === "string" && rawLane.trim()
+      ? rawLane.trim()
+      : undefined;
+  }
+  if (
+    typeof rawLane === "number" &&
+    Number.isInteger(rawLane) &&
+    rawLane >= 0 &&
+    rawLane < lanes.length
+  ) {
+    return lanes[rawLane];
+  }
+  if (typeof rawLane === "string") {
+    const trimmed = rawLane.trim();
+    if (/^\d+$/.test(trimmed)) {
+      const idx = Number(trimmed);
+      if (idx >= 0 && idx < lanes.length) {
+        return lanes[idx];
+      }
+    }
+    const named = lanes.find((l) => l.toLowerCase() === trimmed.toLowerCase());
+    if (named) {
+      return named;
+    }
+  }
+  return lanes[0];
+};
+
 const parseDataFlowNode = (
   raw: unknown,
   lanes: readonly string[],
@@ -312,47 +423,44 @@ const parseDataFlowNode = (
   const isCompact =
     typeof raw.t === "string" ||
     typeof raw.k === "string" ||
-    typeof raw.l === "number";
+    typeof raw.l === "number" ||
+    raw.f !== undefined;
 
   if (isCompact) {
-    const title = nonEmptyString(raw.t) ?? "";
-    const summary = nonEmptyString(raw.d) ?? "";
-    const kind = isDataFlowNodeKind(raw.k) ? raw.k : "logic";
-    if (!id || !title || !summary) {
+    const title = nonEmptyString(raw.t) ?? nonEmptyString(raw.title) ?? "";
+    if (!id || !title) {
       return null;
     }
 
-    const canOmitFile = kind === "actor" || kind === "external";
-    let fileRef: string | undefined;
+    const kind = isDataFlowNodeKind(raw.k)
+      ? raw.k
+      : isDataFlowNodeKind(raw.kind)
+        ? raw.kind
+        : "logic";
 
-    if (typeof raw.f === "number") {
-      if (
-        !Number.isInteger(raw.f) ||
-        raw.f < 0 ||
-        raw.f >= indexedFilePaths.length
-      ) {
-        // Drop invalid `f` references
-        return null;
-      }
-      fileRef = indexedFilePaths[raw.f];
-    } else if (!canOmitFile && indexedFilePaths.length > 0) {
-      // Only actor and external nodes may omit `f`
-      return null;
-    }
+    // Accept numeric f indices, stringified numeric indices, and matching file-path strings.
+    // Never drop a valid titled node solely because `f` is missing or unresolved.
+    const fileRef =
+      resolveIndexedFilePath(raw.f, indexedFilePaths) ??
+      resolveIndexedFilePath(raw.fileRef, indexedFilePaths);
 
-    const laneIdx =
-      typeof raw.l === "number" &&
-      Number.isInteger(raw.l) &&
-      raw.l >= 0 &&
-      raw.l < lanes.length
-        ? raw.l
-        : 0;
-    const lane = lanes[laneIdx];
+    const summary =
+      nonEmptyString(raw.d) ??
+      nonEmptyString(raw.summary) ??
+      fileRef ??
+      title;
+    const lane = resolveCompactLane(raw.l ?? raw.lane, lanes);
 
     return {
       id,
       title,
-      subtitle: fileRef ?? (kind === "external" ? "External service" : kind === "actor" ? "User" : undefined),
+      subtitle:
+        fileRef ??
+        (kind === "external"
+          ? "External service"
+          : kind === "actor"
+            ? "User"
+            : undefined),
       kind,
       ...(lane ? { lane } : {}),
       summary,
@@ -364,20 +472,22 @@ const parseDataFlowNode = (
   }
 
   const title = nonEmptyString(raw.title) ?? "";
-  const summary = nonEmptyString(raw.summary) ?? "";
-  const explanation = nonEmptyString(raw.explanation) ?? summary;
-  const interviewTakeaway = nonEmptyString(raw.interviewTakeaway) ?? "";
-
-  if (!id || !title || !summary) {
+  if (!id || !title) {
     return null;
   }
+
+  const fileRef =
+    resolveIndexedFilePath(raw.fileRef, indexedFilePaths) ??
+    nonEmptyString(raw.fileRef);
+  const summary = nonEmptyString(raw.summary) ?? fileRef ?? title;
+  const explanation = nonEmptyString(raw.explanation) ?? summary;
+  const interviewTakeaway = nonEmptyString(raw.interviewTakeaway) ?? "";
 
   const subtitle = nonEmptyString(raw.subtitle);
   const kind = isDataFlowNodeKind(raw.kind) ? raw.kind : undefined;
   const lane = nonEmptyString(raw.lane);
   const codeSnippet = nonEmptyString(raw.codeSnippet);
   const codeLanguage = nonEmptyString(raw.codeLanguage);
-  const fileRef = nonEmptyString(raw.fileRef);
   const tag = isConfidenceTag(raw.tag) ? raw.tag : undefined;
 
   return {
@@ -467,14 +577,14 @@ const parseDataFlowGraph = (
         .slice(0, MAX_DATA_FLOW_EDGES)
     : [];
 
-  // Drop orphan nodes whenever edges exist
+  // Only prune completely disconnected nodes when there are already >= 4 connected nodes
   const connectedIds = new Set<string>();
   for (const edge of edges) {
     connectedIds.add(edge.source);
     connectedIds.add(edge.target);
   }
   const nodes =
-    edges.length > 0
+    connectedIds.size >= 4
       ? parsedNodes.filter((node) => connectedIds.has(node.id))
       : parsedNodes;
 

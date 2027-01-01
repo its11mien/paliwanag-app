@@ -86,6 +86,51 @@ const buildGitHubFileUrl = (
   return `${cleanUrl}/blob/${encodeURIComponent(ref)}/${cleanPath}`;
 };
 
+const normalizeScannedPath = (value: string): string =>
+  value.trim().replace(/^\.\/+/, "").replace(/^\/+/, "");
+
+const resolveNodeFileRef = (
+  rawFileRef: string | undefined,
+  scannedPaths: readonly string[],
+): string | undefined => {
+  if (!rawFileRef) return undefined;
+  const trimmed = rawFileRef.trim();
+  if (!trimmed) return undefined;
+
+  if (scannedPaths.length === 0) {
+    return normalizeScannedPath(trimmed);
+  }
+
+  // Handle stringified numeric index if passed through
+  if (/^\d+$/.test(trimmed)) {
+    const idx = Number(trimmed);
+    if (Number.isInteger(idx) && idx >= 0 && idx < scannedPaths.length) {
+      return scannedPaths[idx];
+    }
+    return undefined;
+  }
+
+  const normalized = normalizeScannedPath(trimmed);
+  const exact = scannedPaths.find((p) => normalizeScannedPath(p) === normalized);
+  if (exact) return exact;
+
+  const lower = normalized.toLowerCase();
+  const ci = scannedPaths.find(
+    (p) => normalizeScannedPath(p).toLowerCase() === lower,
+  );
+  if (ci) return ci;
+
+  const suffixMatches = scannedPaths.filter((p) => {
+    const normP = normalizeScannedPath(p).toLowerCase();
+    return normP === lower || normP.endsWith(`/${lower}`);
+  });
+  if (suffixMatches.length === 1) {
+    return suffixMatches[0];
+  }
+
+  return rawFileRef;
+};
+
 export const buildRequestFlowAdapter = (
   input: ExplorerInputData,
   options: ExplorerViewOptions,
@@ -98,15 +143,50 @@ export const buildRequestFlowAdapter = (
     input.dataFlow?.edges ?? [],
   );
   const activeStory = stories[Math.min(flowIndex, Math.max(0, stories.length - 1))];
+  const scannedPaths = (input.repoFiles ?? []).map((f) => f.path);
 
-  const rawSourceNodes = activeStory?.nodes ?? [];
-  const rawSourceEdges = (activeStory?.edges ?? []).filter((edge) => {
+  // Never drop titled nodes solely because fileRef or edge quote failed verification.
+  const titledNodes = (activeStory?.nodes ?? [])
+    .filter((node) => node.title.trim().length > 0)
+    .map((node) => {
+      const resolvedFileRef = resolveNodeFileRef(node.fileRef, scannedPaths);
+      if (resolvedFileRef === node.fileRef) {
+        return node;
+      }
+      return {
+        ...node,
+        ...(resolvedFileRef ? { fileRef: resolvedFileRef } : { fileRef: undefined }),
+      };
+    });
+
+  const validNodeIds = new Set(titledNodes.map((n) => n.id));
+  const allStoryEdges = (activeStory?.edges ?? []).filter(
+    (edge) =>
+      edge.source !== edge.target &&
+      validNodeIds.has(edge.source) &&
+      validNodeIds.has(edge.target),
+  );
+
+  const filteredEdges = allStoryEdges.filter((edge) => {
     if (options.showFailurePaths) return true;
     if (edge.edgeType === "error") return false;
     return !/retry|dlq|fail|error|429|blocked/i.test(edge.label ?? "");
   });
+  const rawSourceEdges =
+    filteredEdges.length > 0 ? filteredEdges : allStoryEdges;
 
-  if (rawSourceNodes.length < 3 || rawSourceEdges.length === 0) {
+  // Only drop completely disconnected nodes when >= 4 connected nodes already exist
+  const connectedNodeIds = new Set<string>();
+  for (const edge of rawSourceEdges) {
+    connectedNodeIds.add(edge.source);
+    connectedNodeIds.add(edge.target);
+  }
+  const rawSourceNodes =
+    connectedNodeIds.size >= 4
+      ? titledNodes.filter((node) => connectedNodeIds.has(node.id))
+      : titledNodes;
+
+  if (rawSourceNodes.length < 2 || rawSourceEdges.length === 0) {
     const fallbackItems = (input.fallbackItems ?? []).map((item, idx) => ({
       id: `fallback-${idx + 1}`,
       title: item.title,

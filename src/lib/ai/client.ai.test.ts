@@ -458,7 +458,7 @@ describe("client.ai", () => {
     expect(notes.sections[0].items[0].fileRef).toBeUndefined();
   });
 
-  it("parses compact index-grounded dataFlow schema, drops invalid f indices & orphans, and verifies edge quotes", () => {
+  it("parses compact dataFlow accepting numeric f, stringified f, file-path strings, and keeps nodes with missing f without collapsing", () => {
     const compactPayload = JSON.stringify({
       sections: [
         DEMO_NOTES.sections[0],
@@ -471,15 +471,19 @@ describe("client.ai", () => {
           dataFlow: {
             lanes: ["Intake", "Processing", "External"],
             nodes: [
-              { id: "n1", l: 0, k: "actor", t: "User", d: "Submits job" },
-              { id: "n2", l: 1, k: "logic", t: "Worker", f: 3, d: "Claims pending job" },
-              { id: "n3", l: 2, k: "external", t: "Postgres", d: "Persists queue" },
-              { id: "n-bad-f", l: 1, k: "logic", t: "Invalid Ref", f: 99, d: "Out of bounds" },
+              { id: "n1", l: "0", k: "actor", t: "User", d: "Submits job" },
+              { id: "n2", l: "Processing", k: "logic", t: "Enqueue API", f: "2", d: "Validates request" },
+              { id: "n3", l: 1, k: "logic", t: "Worker", f: 3 },
+              { id: "n4", l: 1, k: "logic", t: "Retry Policy", f: "retryPolicy.ts", d: "Computes backoff" },
+              { id: "n5", l: 2, k: "logic", t: "Secret Redaction", f: 99, d: "Out of bounds index stays as inferred" },
+              { id: "n-no-title", l: 0, k: "logic", t: "   ", d: "Dropped because no title" },
               { id: "n-orphan", l: 0, k: "external", t: "Orphan", d: "No edges" },
             ],
             edges: [
-              { a: "n1", b: "n2", v: "claims job", type: "main", q: "FOR UPDATE SKIP LOCKED" },
-              { a: "n2", b: "n3", v: "retries on fail", type: "branch", q: "nonexistent_symbol()" },
+              { a: "n1", b: "n2", v: "submits job", type: "main", q: "POST /jobs" },
+              { a: "n2", b: "n3", v: "claims job", type: "main", q: "FOR UPDATE SKIP LOCKED" },
+              { a: "n3", b: "n4", v: "retries on fail", type: "branch", q: "nonexistent_symbol()" },
+              { a: "n4", b: "n5", v: "sanitizes output", type: "main", q: "redact" },
             ],
           },
         },
@@ -491,10 +495,46 @@ describe("client.ai", () => {
     const parsed = parseAndValidateNotesJson(compactPayload, DEMO_REPO, "gemini");
     const df = parsed.sections.find((s) => s.key === "data_flow")?.dataFlow;
     expect(df?.lanes).toEqual(["Intake", "Processing", "External"]);
-    expect(df?.nodes.map((n) => n.id)).toEqual(["n1", "n2", "n3"]);
-    expect(df?.nodes[1].fileRef).toBe(DEMO_REPO.highSignalFiles[3].path);
-    expect(df?.edges).toHaveLength(2);
+    // All 5 connected nodes kept; orphan dropped only because >= 4 connected nodes exist
+    expect(df?.nodes.map((n) => n.id)).toEqual(["n1", "n2", "n3", "n4", "n5"]);
+    expect(df?.nodes[1].fileRef).toBe(DEMO_REPO.highSignalFiles[2].path);
+    expect(df?.nodes[2].fileRef).toBe(DEMO_REPO.highSignalFiles[3].path);
+    expect(df?.nodes[3].fileRef).toBe("src/queue/retryPolicy.ts");
+    expect(df?.nodes[4].tag).toBe("inferred");
+    expect(df?.edges).toHaveLength(4);
     expect(df?.edges[0].edgeType).toBe("main");
-    expect(df?.edges[1].edgeType).toBe("branch");
+    expect(df?.edges[2].edgeType).toBe("branch");
+  });
+
+  it("keeps disconnected nodes when fewer than 4 connected nodes exist so sparse graphs do not collapse", () => {
+    const sparsePayload = JSON.stringify({
+      sections: [
+        DEMO_NOTES.sections[0],
+        DEMO_NOTES.sections[1],
+        {
+          key: "data_flow",
+          title: "How — Core Data Flow",
+          summary: "Small flow",
+          items: DEMO_NOTES.sections[2].items,
+          dataFlow: {
+            lanes: ["Intake", "Processing"],
+            nodes: [
+              { id: "n1", l: 0, k: "ui", t: "Form", f: 0, d: "Collects URL" },
+              { id: "n2", l: 1, k: "logic", t: "Scanner", f: 1, d: "Scans repo" },
+              { id: "n3", l: 1, k: "logic", t: "Secret Redaction", d: "Redacts keys" },
+            ],
+            edges: [
+              { a: "n1", b: "n2", v: "triggers scan", type: "main", q: "scan" },
+            ],
+          },
+        },
+        DEMO_NOTES.sections[3],
+      ],
+      qas: DEMO_NOTES.qas,
+    });
+
+    const parsed = parseAndValidateNotesJson(sparsePayload, DEMO_REPO, "gemini");
+    const df = parsed.sections.find((s) => s.key === "data_flow")?.dataFlow;
+    expect(df?.nodes.map((n) => n.id)).toEqual(["n1", "n2", "n3"]);
   });
 });
