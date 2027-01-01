@@ -347,7 +347,8 @@ export const useNotesPage = (): UseNotesPageResult => {
   const handleCancelGeneration = useCallback(() => {
     manualCancelControllerRef.current = activeControllerRef.current;
     activeControllerRef.current?.abort();
-  }, []);
+    handleBackToKey();
+  }, [handleBackToKey]);
 
   return {
     repo,

@@ -16,6 +16,8 @@ import {
 } from "@/lib/ai/models.ai";
 import { DEMO_NOTES } from "@/lib/demo/note.demo";
 import { DEMO_REPO } from "@/lib/demo/repo.demo";
+import { buildKeylessPromptPack } from "@/lib/export/mcpPack.export";
+import { estimateTextTokens } from "@/lib/github/transform.github";
 import { Alert } from "@/shared/components/Alert/Alert";
 import { Button } from "@/shared/components/Button/Button";
 import { DemoTour } from "@/shared/components/DemoTour/DemoTour";
@@ -134,12 +136,26 @@ export function NotesView({
   }, [resolvedNotes]);
 
   if (!hasExplicitData && page.isLoading) {
-    const attemptSubtitle = page.attemptInfo
-      ? `${NOTES_CONSTANTS.ERROR_CARD.formatAttemptStatus(
-          page.attemptInfo.attempt,
-          page.attemptInfo.maxAttempts,
-        )} · ${NOTES_CONSTANTS.LOADING_OVERLAY.SUBTITLE}`
-      : NOTES_CONSTANTS.LOADING_OVERLAY.SUBTITLE;
+    const providerLabel = getModelDisplayLabel(
+      page.activeProvider,
+      page.activeModelOverride ?? undefined,
+    );
+    const repoMetaSubtitle = `${resolvedRepo.owner}/${resolvedRepo.name} · ${providerLabel} · ${resolvedRepo.highSignalFiles.length} files`;
+    const retryMessage =
+      page.attemptInfo && page.attemptInfo.attempt > 1
+        ? NOTES_CONSTANTS.ERROR_CARD.formatAttemptStatus(
+            page.attemptInfo.attempt,
+            page.attemptInfo.maxAttempts,
+          )
+        : null;
+
+    const handleCopyFallbackPromptPack = async (): Promise<number | null> => {
+      const pack = buildKeylessPromptPack(resolvedRepo);
+      if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(pack);
+      }
+      return estimateTextTokens(pack);
+    };
 
     return (
       <div className="min-h-[calc(100svh-4rem)] w-full bg-background">
@@ -151,11 +167,15 @@ export function NotesView({
         <LoadingOverlay
           isOpen={true}
           title={NOTES_CONSTANTS.LOADING_OVERLAY.TITLE}
-          subtitle={attemptSubtitle}
+          subtitle={repoMetaSubtitle}
+          providerLabel={providerLabel}
+          retryMessage={retryMessage}
           steps={NOTES_CONSTANTS.LOADING_OVERLAY.STEPS}
           currentStepIndex={page.generationStepIndex}
           cancelLabel={NOTES_CONSTANTS.ERROR_CARD.CANCEL_LABEL}
           onCancel={page.handleCancelGeneration}
+          onRetry={page.handleRetry}
+          onCopyPromptPack={handleCopyFallbackPromptPack}
         />
       </div>
     );

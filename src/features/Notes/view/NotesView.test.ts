@@ -81,9 +81,11 @@ describe("NotesView", () => {
       screen.getByText("Generating interview notes..."),
     ).toBeInTheDocument();
     expect(
-      screen.getByText("Sending context to AI provider..."),
-    ).toBeInTheDocument();
-    expect(screen.getByText(/Attempt 2 of 3/)).toBeInTheDocument();
+      screen.getAllByText("Sending context to AI provider...").length,
+    ).toBeGreaterThanOrEqual(1);
+    expect(
+      screen.getAllByText(/Attempt 2 of 3/).length,
+    ).toBeGreaterThanOrEqual(1);
   });
 
   it("renders error alert and back button when generation fails", () => {
