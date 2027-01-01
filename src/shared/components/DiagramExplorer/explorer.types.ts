@@ -52,6 +52,19 @@ export interface ExplorerGroup {
   readonly height: number;
   readonly tone: ExplorerTone;
   readonly iconKey: ExplorerIconKey;
+  readonly fileCount?: number;
+}
+
+export interface ExplorerGroupSummary {
+  readonly id: string;
+  readonly label: string;
+  readonly fileCount: number;
+  readonly topFiles: readonly string[];
+  readonly roleSummary: string;
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
 }
 
 export interface ExplorerNode {
@@ -185,6 +198,8 @@ export interface ExplorerAdapterOutput {
   readonly lifecycle?: JobLifecycleSummary | null;
   readonly overflowCount?: number;
   readonly cycleCount?: number;
+  readonly unconnectedNodes?: readonly ExplorerNode[];
+  readonly groupSummaries?: readonly ExplorerGroupSummary[];
   readonly fallbackList?: {
     readonly heading: string;
     readonly explanation: string;

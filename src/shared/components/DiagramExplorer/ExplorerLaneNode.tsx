@@ -27,20 +27,27 @@ function ExplorerLaneNodeInner({ data }: NodeProps) {
         pointerEvents: "none",
       }}
       className={cn(
-        "rounded-lg border border-t-[3px] select-none",
+        "rounded-xl border border-t-[3px] select-none",
         visual.borderClass,
         visual.topRuleClass,
         visual.tintClass,
       )}
     >
-      <div
-        className={cn(
-          "inline-flex items-center gap-1.5 px-3 pt-2 font-mono text-xs font-semibold tracking-wide",
-          visual.headerTextClass,
+      <div className="flex h-8 items-center justify-between gap-2 px-4">
+        <span
+          className={cn(
+            "inline-flex min-w-0 items-center gap-1.5 truncate font-mono text-xs font-semibold tracking-wide",
+            visual.headerTextClass,
+          )}
+        >
+          <Icon aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+          <span className="truncate">{group.label}</span>
+        </span>
+        {group.fileCount !== undefined && (
+          <span className="shrink-0 font-mono text-xs text-text-3">
+            {group.fileCount} {group.fileCount === 1 ? "file" : "files"}
+          </span>
         )}
-      >
-        <Icon aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
-        <span>{group.label}</span>
       </div>
     </div>
   );

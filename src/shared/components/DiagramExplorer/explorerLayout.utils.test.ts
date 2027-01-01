@@ -10,6 +10,7 @@ import {
   getPolylineSegments,
   isRectInside,
   layoutExplorerGraph,
+  layoutFileMapGraph,
   rectsOverlap,
 } from "./explorerLayout.utils";
 import type { RawLayoutEdge, RawLayoutNode } from "./explorerLayout.utils";
@@ -231,5 +232,89 @@ describe("explorerLayout.utils", () => {
     const uiHelper = nodes.find((n) => n.id === "mid-to-browser");
     const writeHandler = nodes.find((n) => n.id === "mid-to-store");
     expect(uiHelper && writeHandler && uiHelper.y < writeHandler.y).toBe(true);
+  });
+
+  it("lays out File Map groups left-to-right with 64px gutters, bundled cross-group trunks, and separated Unconnected nodes", () => {
+    const rawNodes: RawLayoutNode[] = [
+      ...Array.from({ length: 4 }, (_, i) => ({
+        id: `app-${i}`,
+        title: `page-${i}.tsx`,
+        groupId: "src/app",
+        groupLabel: "src/app",
+        groupTone: "neutral" as const,
+        groupIconKey: "folder" as const,
+        roleTag: "Entry",
+      })),
+      ...Array.from({ length: 5 }, (_, i) => ({
+        id: `feat-${i}`,
+        title: `hook-${i}.ts`,
+        groupId: "src/features",
+        groupLabel: "src/features",
+        groupTone: "neutral" as const,
+        groupIconKey: "folder" as const,
+        roleTag: "Module",
+      })),
+      ...Array.from({ length: 4 }, (_, i) => ({
+        id: `lib-${i}`,
+        title: `client-${i}.ts`,
+        groupId: "src/lib",
+        groupLabel: "src/lib",
+        groupTone: "neutral" as const,
+        groupIconKey: "folder" as const,
+        roleTag: "Data",
+      })),
+      {
+        id: "iso-1",
+        title: "orphan.ts",
+        groupId: "Unconnected",
+        groupLabel: "Unconnected",
+        groupTone: "neutral" as const,
+        groupIconKey: "folder" as const,
+        roleTag: "Module",
+      },
+    ];
+    const rawEdges: RawLayoutEdge[] = [
+      { id: "e1", source: "app-0", target: "feat-0", kind: "import" },
+      { id: "e2", source: "app-1", target: "feat-1", kind: "import" },
+      { id: "e3", source: "feat-0", target: "lib-0", kind: "import" },
+      { id: "e4", source: "feat-1", target: "lib-1", kind: "import" },
+    ];
+
+    const result = layoutFileMapGraph(rawNodes, rawEdges, {
+      bundleFolderEdges: true,
+    });
+
+    // Unconnected separated out of main canvas groups
+    expect(result.unconnectedNodes).toHaveLength(1);
+    expect(result.groups.map((g) => g.id)).toEqual([
+      "src/app",
+      "src/features",
+      "src/lib",
+    ]);
+
+    // Left-to-right stage ordering with 64px gutters
+    const [gApp, gFeat, gLib] = result.groups;
+    expect(gFeat.x - (gApp.x + gApp.width)).toBe(64);
+    expect(gLib.x - (gFeat.x + gFeat.width)).toBe(64);
+
+    // Cross-group edges bundled into 1 trunk per pair ("2 imports")
+    expect(result.edges).toHaveLength(2);
+    expect(result.edges.every((e) => e.label === "2 imports")).toBe(true);
+
+    // Group summaries built for semantic zoom
+    expect(result.groupSummaries).toHaveLength(3);
+
+    // Also verify unbundled mode + aspect-ratio balancing on a tall single-stage graph
+    const unbundled = layoutFileMapGraph(rawNodes, rawEdges, {
+      bundleFolderEdges: false,
+      targetAspectRatio: 2.2,
+    });
+    expect(unbundled.edges).toHaveLength(4);
+    expect(unbundled.groups.length).toBe(3);
+
+    // Verify only-unconnected input returns empty connected graph + unconnectedNodes
+    const onlyIso = layoutFileMapGraph([rawNodes[rawNodes.length - 1]], []);
+    expect(onlyIso.nodes).toHaveLength(0);
+    expect(onlyIso.unconnectedNodes).toHaveLength(1);
   });
 });

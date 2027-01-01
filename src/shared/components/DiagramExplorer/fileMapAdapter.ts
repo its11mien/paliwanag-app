@@ -4,7 +4,7 @@ import {
   inferFileRoleTag,
 } from "@/lib/github/fileMap.github";
 import type { FileMapGraph } from "@/lib/github/fileMap.github";
-import { layoutExplorerGraph } from "./explorerLayout.utils";
+import { layoutFileMapGraph } from "./explorerLayout.utils";
 import type { RawLayoutEdge, RawLayoutNode } from "./explorerLayout.utils";
 import {
   computeDuplicateBasenamePrefixes,
@@ -211,29 +211,19 @@ export const buildFileMapAdapter = (
       alwaysShowVerb: false,
     }));
 
-  const uniqueConnectedGroups = Array.from(
-    new Set(
-      rawLayoutNodes
-        .map((n) => n.groupId)
-        .filter((gid) => gid !== "Unconnected"),
-    ),
-  );
-  const groupOrder =
-    options.groupBy === "layer"
-      ? [
-          "Entry & Routes",
-          "Core Logic",
-          "Data & Schema",
-          "Config & Support",
-          "Unconnected",
-        ]
-      : [...uniqueConnectedGroups, "Unconnected"];
-
-  const { nodes, edges, groups } = layoutExplorerGraph(
-    rawLayoutNodes,
-    rawLayoutEdges,
-    groupOrder,
-  );
+  const { nodes, edges, groups, unconnectedNodes, groupSummaries } =
+    layoutFileMapGraph(rawLayoutNodes, rawLayoutEdges, {
+      groupOrder:
+        options.groupBy === "layer"
+          ? [
+              "Entry & Routes",
+              "Core Logic",
+              "Data & Schema",
+              "Config & Support",
+            ]
+          : undefined,
+      bundleFolderEdges: options.bundleFolderEdges,
+    });
 
   // Build "Reading path" steps from notes.readFirst (or fallback to entry + fan-in order)
   const nodeIdSet = new Set(nodes.map((n) => n.id));
@@ -352,5 +342,7 @@ export const buildFileMapAdapter = (
     mermaidSource: exportFileMapAsMermaid(fileMap),
     overflowCount: fileMap.overflowCount,
     cycleCount: fileMap.cycles.length,
+    unconnectedNodes,
+    groupSummaries,
   };
 };

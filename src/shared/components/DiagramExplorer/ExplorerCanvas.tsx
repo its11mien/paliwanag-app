@@ -12,6 +12,7 @@ import {
   Background,
   BackgroundVariant,
   MarkerType,
+  MiniMap,
   ReactFlow,
   ReactFlowProvider,
   useNodesInitialized,
@@ -157,6 +158,7 @@ function ExplorerCanvasInner({
     width: 800,
     height: 480,
   });
+  const [unconnectedExpanded, setUnconnectedExpanded] = useState(false);
 
   const syncPopoverGeometry = useCallback(() => {
     setPopoverViewport(getViewport());
@@ -520,7 +522,114 @@ function ExplorerCanvasInner({
           color="var(--line)"
           className="opacity-60"
         />
+        {adapter.nodes.length > 0 && (
+          <MiniMap
+            pannable
+            zoomable
+            position="bottom-right"
+            style={{
+              width: 160,
+              height: 96,
+              backgroundColor: "var(--surface)",
+              border: "1px solid var(--line)",
+              borderRadius: 8,
+            }}
+            maskColor="rgba(0,0,0,0.08)"
+            nodeColor="var(--text-3)"
+            className="hidden sm:block"
+          />
+        )}
       </ReactFlow>
+
+      {/* Semantic zoom group overview when File Map zoom drops below 0.6 */}
+      {adapter.id === "file_map" &&
+        popoverViewport.zoom < 0.6 &&
+        adapter.groupSummaries &&
+        adapter.groupSummaries.length > 0 && (
+          <div
+            aria-label="Folder group overview"
+            className="pointer-events-auto absolute inset-4 z-20 flex flex-wrap content-start gap-3 overflow-y-auto rounded-lg border border-line bg-surface-page/95 p-4"
+          >
+            {adapter.groupSummaries.map((summary) => (
+              <button
+                key={summary.id}
+                type="button"
+                onClick={() => {
+                  void setCenter(
+                    summary.x + summary.width / 2,
+                    summary.y + summary.height / 2,
+                    { zoom: 0.95, duration: 320 },
+                  );
+                  setPopoverViewport((prev) => ({ ...prev, zoom: 0.95 }));
+                }}
+                className="flex w-[240px] flex-col gap-1.5 rounded-lg border border-line bg-surface p-3 text-left hover:border-text-2 cursor-pointer"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate font-mono text-xs font-semibold text-text-1">
+                    {summary.label}
+                  </span>
+                  <span className="shrink-0 font-mono text-xs text-text-3">
+                    {summary.fileCount} {summary.fileCount === 1 ? "file" : "files"}
+                  </span>
+                </div>
+                <p className="line-clamp-1 text-xs text-text-2">
+                  {summary.roleSummary}
+                </p>
+                {summary.topFiles.length > 0 && (
+                  <p className="truncate font-mono text-[11px] text-text-3">
+                    {summary.topFiles.join(" · ")}
+                  </p>
+                )}
+              </button>
+            ))}
+          </div>
+        )}
+
+      {/* Collapsed Unconnected files pill at bottom of File Map (collapsed by default) */}
+      {adapter.id === "file_map" &&
+        adapter.unconnectedNodes &&
+        adapter.unconnectedNodes.length > 0 && (
+          <div className="pointer-events-auto absolute bottom-3 left-14 right-48 z-20 max-w-3xl">
+            <div className="overflow-hidden rounded-lg border border-line bg-surface/95 shadow-sm">
+              <button
+                type="button"
+                aria-expanded={unconnectedExpanded}
+                onClick={() => setUnconnectedExpanded((prev) => !prev)}
+                className="flex h-9 w-full items-center justify-between gap-2 px-3 text-left font-mono text-xs font-medium text-text-2 hover:bg-surface-2 hover:text-text-1 cursor-pointer"
+              >
+                <span>
+                  {unconnectedExpanded ? "▾" : "▸"} Unconnected files (
+                  {adapter.unconnectedNodes.length})
+                </span>
+                <span className="text-[11px] text-text-3">
+                  {unconnectedExpanded ? "Hide" : "Show"}
+                </span>
+              </button>
+              {unconnectedExpanded && (
+                <div className="flex max-h-36 flex-wrap gap-2 overflow-y-auto border-t border-line p-2.5">
+                  {adapter.unconnectedNodes.map((uNode) => (
+                    <button
+                      key={uNode.id}
+                      type="button"
+                      onClick={() => onSelectNode(uNode.id, false)}
+                      className="flex h-10 w-[220px] items-center justify-between gap-2 rounded-md border border-line bg-surface-page px-2.5 text-left font-mono text-xs text-text-1 hover:border-text-2 cursor-pointer"
+                    >
+                      <span className="truncate font-medium">
+                        {uNode.titlePrefix ? `${uNode.titlePrefix}` : ""}
+                        {uNode.title}
+                      </span>
+                      {uNode.roleTag && (
+                        <span className="shrink-0 text-[11px] text-text-3">
+                          {uNode.roleTag}
+                        </span>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
 
       {/* Bottom-left vertical zoom/fit/lock control stack (36px buttons) */}
       <div className={EXPLORER_STYLES.CANVAS_CONTROLS_STACK}>

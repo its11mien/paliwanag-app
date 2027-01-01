@@ -2,6 +2,7 @@ import type {
   ExplorerEdge,
   ExplorerEdgeKind,
   ExplorerGroup,
+  ExplorerGroupSummary,
   ExplorerIconKey,
   ExplorerNode,
   ExplorerPillPlacement,
@@ -897,4 +898,459 @@ export const computeHoverTrace = (
   }
 
   return { nodeIds, edgeIds };
+};
+
+export interface FileMapLayoutOptions {
+  readonly groupOrder?: readonly string[];
+  readonly bundleFolderEdges?: boolean;
+  readonly targetAspectRatio?: number;
+}
+
+const FM_NODE_GAP_X = 16;
+const FM_NODE_GAP_Y = 12;
+const FM_GROUP_PAD = 16;
+const FM_GROUP_HEADER_H = 32;
+const FM_STAGE_GUTTER_X = 64;
+const FM_GROUP_GAP_Y = 24;
+
+const defaultGroupCols = (count: number): number =>
+  count <= 3 ? 1 : count <= 8 ? 2 : 3;
+
+/**
+ * Deterministic left-to-right layered compound layout for File Map (zero external deps):
+ * - Separates Unconnected files out of the main canvas so they render in a collapsed bottom pill.
+ * - Places folder/layer groups left-to-right by import direction (64px stage gutters).
+ * - Sizes each group from `cols = n <= 3 ? 1 : n <= 8 ? 2 : 3` and runs up to 3 aspect-ratio
+ *   balancing iterations targeting the canvas aspect ratio (+/- 20%).
+ * - Optionally bundles cross-group edges into one trunk per group pair routed inside the 64px gutter.
+ */
+export const layoutFileMapGraph = (
+  rawNodes: readonly RawLayoutNode[],
+  rawEdges: readonly RawLayoutEdge[],
+  options: FileMapLayoutOptions = {},
+): {
+  readonly nodes: readonly ExplorerNode[];
+  readonly edges: readonly ExplorerEdge[];
+  readonly groups: readonly ExplorerGroup[];
+  readonly unconnectedNodes: readonly ExplorerNode[];
+  readonly groupSummaries: readonly ExplorerGroupSummary[];
+} => {
+  const {
+    groupOrder,
+    bundleFolderEdges = true,
+    targetAspectRatio = 1.65,
+  } = options;
+
+  const isUnconnected = (gid: string) => gid.toLowerCase() === "unconnected";
+  const connectedRaw = rawNodes.filter((n) => !isUnconnected(n.groupId));
+  const unconnectedRaw = rawNodes.filter((n) => isUnconnected(n.groupId));
+
+  const unconnectedNodes: ExplorerNode[] = unconnectedRaw.map((n, idx) => ({
+    id: n.id,
+    title: n.title,
+    titlePrefix: n.titlePrefix,
+    subtitle: n.subtitle,
+    groupId: n.groupId,
+    x: idx * (EXPLORER_NODE_WIDTH + FM_NODE_GAP_X),
+    y: 0,
+    width: EXPLORER_NODE_WIDTH,
+    height: 40,
+    iconKey: n.iconKey,
+    roleTag: n.roleTag,
+    fanInCount: n.fanInCount,
+    rankBadge: n.rankBadge,
+    nodeState: n.nodeState,
+    isEntry: n.isEntry,
+    isCycle: n.isCycle,
+    isUnscanned: n.isUnscanned,
+    filePath: n.filePath,
+  }));
+
+  if (connectedRaw.length === 0) {
+    return {
+      nodes: [],
+      edges: [],
+      groups: [],
+      unconnectedNodes,
+      groupSummaries: [],
+    };
+  }
+
+  const connectedIdSet = new Set(connectedRaw.map((n) => n.id));
+  const validEdges = rawEdges.filter(
+    (e) =>
+      e.source !== e.target &&
+      connectedIdSet.has(e.source) &&
+      connectedIdSet.has(e.target),
+  );
+
+  // Group member buckets
+  const membersByGroup = new Map<string, RawLayoutNode[]>();
+  const groupIds: string[] = [];
+  for (const n of connectedRaw) {
+    if (!membersByGroup.has(n.groupId)) {
+      membersByGroup.set(n.groupId, []);
+      groupIds.push(n.groupId);
+    }
+    membersByGroup.get(n.groupId)!.push(n);
+  }
+
+  // Compute left-to-right stage index per group from inter-group import direction
+  const groupByNodeId = new Map(connectedRaw.map((n) => [n.id, n.groupId]));
+  const groupOut = new Map<string, Set<string>>();
+  const groupInDeg = new Map<string, number>();
+  for (const gid of groupIds) {
+    groupOut.set(gid, new Set());
+    groupInDeg.set(gid, 0);
+  }
+  for (const e of validEdges) {
+    const sg = groupByNodeId.get(e.source);
+    const tg = groupByNodeId.get(e.target);
+    if (sg && tg && sg !== tg && !groupOut.get(sg)!.has(tg)) {
+      groupOut.get(sg)!.add(tg);
+      groupInDeg.set(tg, (groupInDeg.get(tg) ?? 0) + 1);
+    }
+  }
+
+  const stageByGroup = new Map<string, number>();
+  if (groupOrder && groupOrder.length > 0) {
+    // Respect explicit layer order when provided
+    const filteredOrder = groupOrder.filter((g) => membersByGroup.has(g));
+    filteredOrder.forEach((gid, idx) => stageByGroup.set(gid, idx));
+  }
+
+  if (stageByGroup.size === 0) {
+    const queue: string[] = [];
+    for (const gid of groupIds) {
+      if ((groupInDeg.get(gid) ?? 0) === 0) {
+        stageByGroup.set(gid, 0);
+        queue.push(gid);
+      }
+    }
+    if (queue.length === 0 && groupIds[0]) {
+      stageByGroup.set(groupIds[0], 0);
+      queue.push(groupIds[0]);
+    }
+    let head = 0;
+    while (head < queue.length) {
+      const u = queue[head++];
+      const uStage = stageByGroup.get(u) ?? 0;
+      for (const v of groupOut.get(u) ?? []) {
+        const nextStage = Math.min(groupIds.length - 1, uStage + 1);
+        if ((stageByGroup.get(v) ?? -1) < nextStage) {
+          stageByGroup.set(v, nextStage);
+          queue.push(v);
+        }
+      }
+    }
+    // Assign any unvisited (cycle-only) groups cleanly across stages
+    let fallbackStage = 0;
+    for (const gid of groupIds) {
+      if (!stageByGroup.has(gid)) {
+        stageByGroup.set(gid, fallbackStage % Math.max(1, Math.min(3, groupIds.length)));
+        fallbackStage += 1;
+      }
+    }
+  }
+
+  // Group into ordered stages
+  const stageMap = new Map<number, string[]>();
+  for (const gid of groupIds) {
+    const st = stageByGroup.get(gid) ?? 0;
+    const list = stageMap.get(st) ?? [];
+    list.push(gid);
+    stageMap.set(st, list);
+  }
+  const orderedStages = Array.from(stageMap.keys())
+    .sort((a, b) => a - b)
+    .map((k) => stageMap.get(k)!);
+
+  // Aspect-ratio balancing loop (up to 3 iterations)
+  const colsByGroup = new Map<string, number>();
+  for (const gid of groupIds) {
+    colsByGroup.set(gid, defaultGroupCols(membersByGroup.get(gid)!.length));
+  }
+
+  const measureGeometry = (colsMap: Map<string, number>) => {
+    const groupsOut: ExplorerGroup[] = [];
+    const nodesOut: ExplorerNode[] = [];
+    let cursorX = CANVAS_ORIGIN_X;
+    let maxBottom = CANVAS_ORIGIN_Y;
+
+    for (const stageGroups of orderedStages) {
+      let stageMaxW = 0;
+      let cursorY = CANVAS_ORIGIN_Y;
+
+      const stageBoxes = stageGroups.map((gid) => {
+        const members = membersByGroup.get(gid)!;
+        const cols = Math.max(1, Math.min(3, colsMap.get(gid) ?? 1));
+        const rows = Math.ceil(members.length / cols);
+        const w =
+          cols * EXPLORER_NODE_WIDTH +
+          (cols - 1) * FM_NODE_GAP_X +
+          FM_GROUP_PAD * 2;
+        const h =
+          FM_GROUP_HEADER_H +
+          rows * EXPLORER_NODE_HEIGHT +
+          Math.max(0, rows - 1) * FM_NODE_GAP_Y +
+          FM_GROUP_PAD * 2;
+        if (w > stageMaxW) stageMaxW = w;
+        return { gid, members, cols, w, h };
+      });
+
+      for (const box of stageBoxes) {
+        const sample = box.members[0];
+        const gx = cursorX;
+        const gy = cursorY;
+        groupsOut.push({
+          id: box.gid,
+          label: sample.groupLabel,
+          x: gx,
+          y: gy,
+          width: box.w,
+          height: box.h,
+          tone: sample.groupTone,
+          iconKey: sample.groupIconKey,
+          fileCount: box.members.length,
+        });
+
+        box.members.forEach((m, idx) => {
+          const col = idx % box.cols;
+          const row = Math.floor(idx / box.cols);
+          const nx = gx + FM_GROUP_PAD + col * (EXPLORER_NODE_WIDTH + FM_NODE_GAP_X);
+          const ny =
+            gy +
+            FM_GROUP_HEADER_H +
+            FM_GROUP_PAD +
+            row * (EXPLORER_NODE_HEIGHT + FM_NODE_GAP_Y);
+          nodesOut.push({
+            id: m.id,
+            title: m.title,
+            titlePrefix: m.titlePrefix,
+            subtitle: m.subtitle,
+            groupId: m.groupId,
+            x: nx,
+            y: ny,
+            width: EXPLORER_NODE_WIDTH,
+            height: EXPLORER_NODE_HEIGHT,
+            stepNumber: m.stepNumber,
+            iconKey: m.iconKey,
+            roleTag: m.roleTag,
+            fanInCount: m.fanInCount,
+            rankBadge: m.rankBadge,
+            nodeState: m.nodeState,
+            isEntry: m.isEntry,
+            isCycle: m.isCycle,
+            isUnscanned: m.isUnscanned,
+            filePath: m.filePath,
+          });
+        });
+
+        cursorY += box.h + FM_GROUP_GAP_Y;
+        if (gy + box.h > maxBottom) maxBottom = gy + box.h;
+      }
+
+      cursorX += stageMaxW + FM_STAGE_GUTTER_X;
+    }
+
+    const totalW = Math.max(1, cursorX - FM_STAGE_GUTTER_X - CANVAS_ORIGIN_X);
+    const totalH = Math.max(1, maxBottom - CANVAS_ORIGIN_Y);
+    return {
+      groupsOut,
+      nodesOut,
+      aspect: totalW / totalH,
+    };
+  };
+
+  let best = measureGeometry(colsByGroup);
+  let bestErr = Math.abs(best.aspect - targetAspectRatio);
+  const workingCols = new Map(colsByGroup);
+
+  for (let iter = 0; iter < 3; iter += 1) {
+    if (
+      best.aspect >= targetAspectRatio * 0.8 &&
+      best.aspect <= targetAspectRatio * 1.2
+    ) {
+      break;
+    }
+    let changed = false;
+    if (best.aspect < targetAspectRatio * 0.8) {
+      // Too tall: widen the tallest group with cols < 3
+      const tallest = [...best.groupsOut]
+        .filter((g) => (workingCols.get(g.id) ?? 1) < 3 && (g.fileCount ?? 0) > (workingCols.get(g.id) ?? 1))
+        .sort((a, b) => b.height - a.height)[0];
+      if (tallest) {
+        workingCols.set(tallest.id, (workingCols.get(tallest.id) ?? 1) + 1);
+        changed = true;
+      }
+    } else if (best.aspect > targetAspectRatio * 1.2) {
+      // Too wide: narrow the widest group with cols > 1
+      const widest = [...best.groupsOut]
+        .filter((g) => (workingCols.get(g.id) ?? 1) > 1)
+        .sort((a, b) => b.width - a.width)[0];
+      if (widest) {
+        workingCols.set(widest.id, (workingCols.get(widest.id) ?? 2) - 1);
+        changed = true;
+      }
+    }
+    if (!changed) break;
+    const candidate = measureGeometry(workingCols);
+    const err = Math.abs(candidate.aspect - targetAspectRatio);
+    if (err < bestErr) {
+      best = candidate;
+      bestErr = err;
+    }
+  }
+
+  const nodeById = new Map(best.nodesOut.map((n) => [n.id, n]));
+  const groupById = new Map(best.groupsOut.map((g) => [g.id, g]));
+
+  // Route edges: bundle cross-group edges into 1 trunk per (srcGroup, tgtGroup) when enabled
+  const finalEdges: ExplorerEdge[] = [];
+  const bundledPairs = new Map<string, RawLayoutEdge[]>();
+  const directEdges: RawLayoutEdge[] = [];
+
+  for (const e of validEdges) {
+    const sg = groupByNodeId.get(e.source);
+    const tg = groupByNodeId.get(e.target);
+    if (bundleFolderEdges && sg && tg && sg !== tg) {
+      const pairKey = `${sg}::${tg}`;
+      const list = bundledPairs.get(pairKey) ?? [];
+      list.push(e);
+      bundledPairs.set(pairKey, list);
+    } else {
+      directEdges.push(e);
+    }
+  }
+
+  let channelIdx = 0;
+  const routeBetweenNodes = (
+    id: string,
+    src: ExplorerNode,
+    tgt: ExplorerNode,
+    kind: ExplorerEdgeKind,
+    label?: string,
+    isCycle?: boolean,
+  ): ExplorerEdge => {
+    const offset = ((channelIdx++ % 5) - 2) * 8;
+    const forward = src.x <= tgt.x;
+    const start: ExplorerPoint = {
+      x: forward ? src.x + src.width : src.x,
+      y: src.y + src.height / 2 + offset * 0.4,
+    };
+    const end: ExplorerPoint = {
+      x: forward ? tgt.x : tgt.x + tgt.width,
+      y: tgt.y + tgt.height / 2 + offset * 0.4,
+    };
+    const midX = (start.x + end.x) / 2 + offset;
+    const waypoints: ExplorerPoint[] = [
+      start,
+      { x: midX, y: start.y },
+      { x: midX, y: end.y },
+      end,
+    ];
+    return {
+      id,
+      source: src.id,
+      target: tgt.id,
+      sourceHandle: forward ? "right" : "left",
+      targetHandle: forward ? "left" : "right",
+      kind,
+      label,
+      isCycle,
+      channelOffset: offset,
+      waypoints,
+    };
+  };
+
+  for (const e of directEdges) {
+    const src = nodeById.get(e.source);
+    const tgt = nodeById.get(e.target);
+    if (!src || !tgt) continue;
+    finalEdges.push(
+      routeBetweenNodes(e.id, src, tgt, e.kind, e.label, e.isCycle),
+    );
+  }
+
+  for (const [pairKey, list] of bundledPairs) {
+    const rep = list[0];
+    const src = nodeById.get(rep.source);
+    const tgt = nodeById.get(rep.target);
+    if (!src || !tgt) continue;
+    const sg = groupById.get(src.groupId);
+    const tg = groupById.get(tgt.groupId);
+    const countLabel =
+      list.length === 1
+        ? rep.label ?? "1 import"
+        : `${list.length} imports`;
+    const forward = (sg?.x ?? src.x) <= (tg?.x ?? tgt.x);
+    const offset = ((channelIdx++ % 5) - 2) * 8;
+    const start: ExplorerPoint = {
+      x: forward ? src.x + src.width : src.x,
+      y: src.y + src.height / 2,
+    };
+    const end: ExplorerPoint = {
+      x: forward ? tgt.x : tgt.x + tgt.width,
+      y: tgt.y + tgt.height / 2,
+    };
+    // Route trunk cleanly through the 64px stage gutter
+    const gutterX =
+      sg && tg && forward
+        ? sg.x + sg.width + FM_STAGE_GUTTER_X / 2 + offset
+        : sg && tg && !forward
+          ? tg.x + tg.width + FM_STAGE_GUTTER_X / 2 + offset
+          : (start.x + end.x) / 2 + offset;
+
+    finalEdges.push({
+      id: `bundle::${pairKey}`,
+      source: src.id,
+      target: tgt.id,
+      sourceHandle: forward ? "right" : "left",
+      targetHandle: forward ? "left" : "right",
+      kind: rep.kind,
+      label: countLabel,
+      isCycle: list.some((item) => item.isCycle),
+      channelOffset: offset,
+      waypoints: [
+        start,
+        { x: gutterX, y: start.y },
+        { x: gutterX, y: end.y },
+        end,
+      ],
+    });
+  }
+
+  const groupSummaries: ExplorerGroupSummary[] = best.groupsOut.map((g) => {
+    const members = best.nodesOut
+      .filter((n) => n.groupId === g.id)
+      .sort((a, b) => (b.fanInCount ?? 0) - (a.fanInCount ?? 0));
+    const topFiles = members.slice(0, 3).map((m) =>
+      m.titlePrefix ? `${m.titlePrefix}${m.title}` : m.title,
+    );
+    const roles = Array.from(
+      new Set(members.map((m) => m.roleTag).filter((r): r is string => Boolean(r))),
+    );
+    return {
+      id: g.id,
+      label: g.label,
+      fileCount: members.length,
+      topFiles,
+      roleSummary:
+        roles.length > 0
+          ? `${roles.slice(0, 3).join(", ")} modules`
+          : "Repository modules",
+      x: g.x,
+      y: g.y,
+      width: g.width,
+      height: g.height,
+    };
+  });
+
+  return {
+    nodes: best.nodesOut,
+    edges: finalEdges,
+    groups: best.groupsOut,
+    unconnectedNodes,
+    groupSummaries,
+  };
 };

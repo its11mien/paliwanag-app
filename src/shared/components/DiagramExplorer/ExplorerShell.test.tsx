@@ -15,6 +15,7 @@ vi.mock("@xyflow/react", () => ({
   Background: () => null,
   BackgroundVariant: { Dots: "dots" },
   Controls: () => <div data-testid="explorer-controls" />,
+  MiniMap: () => <div data-testid="explorer-minimap" />,
   Handle: () => null,
   Position: { Top: "top", Right: "right", Bottom: "bottom", Left: "left" },
   MarkerType: { ArrowClosed: "arrowclosed" },
@@ -270,10 +271,13 @@ describe("ExplorerShell parity & unified interactions", () => {
     fireEvent.click(screen.getByRole("button", { name: "Play" }));
     fireEvent.click(screen.getByRole("button", { name: "Pause" }));
 
-    // View menu: Failure paths + Focus mode + Recall mode + Check order
+    // View menu: Failure paths + Show legend + Focus mode + Recall mode + Check order
     fireEvent.click(screen.getByRole("button", { name: "View" }));
     fireEvent.click(
       screen.getByRole("menuitemcheckbox", { name: "Failure paths" }),
+    );
+    fireEvent.click(
+      screen.getByRole("menuitemcheckbox", { name: "Show legend" }),
     );
     fireEvent.click(
       screen.getByRole("menuitemcheckbox", { name: /Focus mode/i }),
@@ -291,11 +295,17 @@ describe("ExplorerShell parity & unified interactions", () => {
     }
     fireEvent.click(screen.getByRole("button", { name: "Show all" }));
 
-    // Switch to File Map and exercise Group by layer + Most imported
+    // Switch to File Map and exercise Group by layer + Show not-scanned + Bundle edges + Most imported
     fireEvent.click(screen.getByRole("tab", { name: "File Map" }));
     fireEvent.click(screen.getByRole("button", { name: "View" }));
     fireEvent.click(
       screen.getByRole("menuitemradio", { name: "Group by layer" }),
+    );
+    fireEvent.click(
+      screen.getByRole("menuitemcheckbox", { name: "Show not-scanned files" }),
+    );
+    fireEvent.click(
+      screen.getByRole("menuitemcheckbox", { name: "Bundle edges by folder" }),
     );
     fireEvent.click(
       screen.getByRole("menuitemcheckbox", { name: "Most imported" }),
@@ -359,9 +369,15 @@ describe("ExplorerShell parity & unified interactions", () => {
     render(<ExplorerShell input={sparseInput} />);
     expect(screen.getByText("Request steps")).toBeInTheDocument();
 
-    // File Map stays a graph by default (putting isolated files in Unconnected lane)
+    // File Map stays a graph by default with collapsed Unconnected files pill
     fireEvent.click(screen.getByRole("tab", { name: "File Map" }));
     expect(screen.getByTestId("explorer-reactflow")).toBeInTheDocument();
+    const unconnectedBtn = screen.getByRole("button", {
+      name: /Unconnected files \(1\)/i,
+    });
+    expect(unconnectedBtn).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(unconnectedBtn);
+    expect(unconnectedBtn).toHaveAttribute("aria-expanded", "true");
     expect(screen.queryByText("Files and roles")).not.toBeInTheDocument();
 
     // Explicit View menu toggle switches File Map to "Files and roles" list
